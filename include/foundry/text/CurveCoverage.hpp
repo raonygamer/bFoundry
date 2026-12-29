@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <runner/shader/nv2a/FragmentShaderTranslator.hpp>
+#include <foundry/host/shader/nv2a/FragmentShaderTranslator.hpp>
 
 namespace foundry::text
 {
@@ -21,5 +21,5 @@ namespace foundry::text
     ///        sample the pixel's centre); y, how far partial coverage steepens toward a smooth
     ///        step.
     /// @return The colour: white, with the coverage as alpha, or the atlas's texel.
-    FOUNDRY_API runner::shader::ShaderValue WriteCurveCoverage(runner::shader::ShaderWriter& writer, runner::shader::ShaderWriter::ID sampler, runner::shader::ShaderValue coordinates, runner::shader::ShaderValue parameters);
+    FOUNDRY_API foundry::host::shader::ShaderValue WriteCurveCoverage(foundry::host::shader::ShaderWriter& writer, foundry::host::shader::ShaderWriter::ID sampler, foundry::host::shader::ShaderValue coordinates, foundry::host::shader::ShaderValue parameters);
 }

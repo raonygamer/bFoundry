@@ -4,7 +4,7 @@
 
 #include <foundry/Logger.hpp>
 
-#include <runner/platform/Window.hpp>
+#include <foundry/host/platform/Window.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -14,7 +14,7 @@
 
 namespace foundry::mods
 {
-    ModImports::ModImports(ModManager& modManager, runner::platform::Window* dialogWindow) :
+    ModImports::ModImports(ModManager& modManager, foundry::host::platform::Window* dialogWindow) :
         manager(modManager),
         window(dialogWindow)
     {
@@ -40,7 +40,7 @@ namespace foundry::mods
         }
     }
 
-    void ModImports::SetAssets(std::filesystem::path folder)
+    void ModImports::SetAssets(runner::package::Path folder)
     {
         shared->Assets = std::move(folder);
     }

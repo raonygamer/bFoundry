@@ -50,7 +50,7 @@ namespace foundry::input
         /// Routes sensor readings, extra button changes and disconnections to the tracker.
         ///
         /// @param event Host controller event. Readings are ignored while disabled.
-        void Receive(const runner::ControllerEvent& event);
+        void Receive(const foundry::host::ControllerEvent& event);
 
         /// Consumes motion gathered since the previous camera update.
         ///

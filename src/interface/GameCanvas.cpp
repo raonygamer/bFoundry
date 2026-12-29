@@ -10,7 +10,7 @@
 #include <foundry/GAllocator.hpp>
 #include <foundry/Runner.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -510,7 +510,7 @@ namespace foundry::interface
 
     void GameCanvas::NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont)
     {
-        runner::Presentation* const presentation = foundry::GetRunner().Presentation;
+        foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
         if (!inPass || !presentation || text.empty() || colour[3] <= 0.f)
         {
             return;
@@ -565,19 +565,19 @@ namespace foundry::interface
             const float top = std::round((y + offset) * unit * targetDown) / targetDown;
             for (const text::NativeGlyph& glyph : glyphs)
             {
-                const runner::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * unit, glyph.U0, glyph.V0, packed };
-                const runner::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * unit, glyph.U1, glyph.V0, packed };
-                const runner::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * unit, glyph.U0, glyph.V1, packed };
-                const runner::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * unit, glyph.U1, glyph.V1, packed };
+                const foundry::host::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * unit, glyph.U0, glyph.V0, packed };
+                const foundry::host::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * unit, glyph.U1, glyph.V0, packed };
+                const foundry::host::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * unit, glyph.U0, glyph.V1, packed };
+                const foundry::host::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * unit, glyph.U1, glyph.V1, packed };
                 nativeBatch.insert(nativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
             }
         }
     }
 
-    runner::nv2a::NativeClip GameCanvas::GetNativeClip() const
+    foundry::host::nv2a::NativeClip GameCanvas::GetNativeClip() const
     {
         const auto [width, height] = GetViewport();
-        runner::nv2a::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
+        foundry::host::nv2a::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
         const float across = unit * narrow;
         for (const ClipBox& box : clips)
         {
@@ -592,18 +592,18 @@ namespace foundry::interface
         {
             return;
         }
-        runner::Presentation* const presentation = foundry::GetRunner().Presentation;
+        foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
         const std::uint32_t image = presentation ? nativeFont->Image(*presentation) : 0;
         if (image != 0)
         {
             // The glyphs' places on the image as large as it is now.
             const float scale = 1.f / static_cast<float>(nativeFont->GetExtent());
-            for (runner::nv2a::NativeVertex& vertex : nativeBatch)
+            for (foundry::host::nv2a::NativeVertex& vertex : nativeBatch)
             {
                 vertex.U *= scale;
                 vertex.V *= scale;
             }
-            const runner::nv2a::NativeClip clip = GetNativeClip();
+            const foundry::host::nv2a::NativeClip clip = GetNativeClip();
             if (clip.Left < clip.Right && clip.Top < clip.Bottom)
             {
                 presentation->DrawNative(image, nativeBatch, clip);

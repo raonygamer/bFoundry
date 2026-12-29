@@ -12,8 +12,8 @@
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/ButtonGlyphs.hpp>
 
-#include <runner/Input.hpp>
-#include <runner/Presentation.hpp>
+#include <foundry/host/Input.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -62,7 +62,7 @@ namespace foundry::ui::scene
         };
     }
 
-    SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* gameCanvas, runner::Presentation* display, runner::Input* hostInput, input::Controls* playerControls) :
+    SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* gameCanvas, foundry::host::Presentation* display, foundry::host::Input* hostInput, input::Controls* playerControls) :
         canvas(gameCanvas),
         presentation(display),
         input(hostInput),

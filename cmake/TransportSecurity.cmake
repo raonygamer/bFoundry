@@ -1,0 +1,26 @@
+# Mbed TLS stays private to the runtime. Its release tag uses generated
+# dispatch tables, including when the build host is Windows.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/mbedtls/tf-psa-crypto/framework/CMakeLists.txt")
+    message(FATAL_ERROR "Missing Mbed TLS sources. Run git submodule update --init --recursive vendor/mbedtls")
+endif()
+
+block()
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import jinja2, jsonschema"
+                    RESULT_VARIABLE foundry_generator_status ERROR_QUIET)
+    if(NOT foundry_generator_status EQUAL 0)
+        message(FATAL_ERROR "Mbed TLS requires Jinja2 and jsonschema on the build host. Activate the build environment or set Python3_EXECUTABLE to its Python interpreter.")
+    endif()
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(ENABLE_PROGRAMS OFF)
+    set(ENABLE_TESTING OFF)
+    set(GEN_FILES ON)
+    set(MBEDTLS_FATAL_WARNINGS OFF)
+    set(TF_PSA_CRYPTO_FATAL_WARNINGS OFF)
+    set(DISABLE_PACKAGE_CONFIG_AND_INSTALL ON)
+    set(USE_STATIC_MBEDTLS_LIBRARY ON)
+    set(USE_SHARED_MBEDTLS_LIBRARY OFF)
+    add_subdirectory(vendor/mbedtls EXCLUDE_FROM_ALL SYSTEM)
+endblock()

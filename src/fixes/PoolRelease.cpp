@@ -6,8 +6,8 @@
 
 #include <foundry/HookGroup.hpp>
 
-#include <runner/d3d/D3DLayout.hpp>
-#include <runner/d3d/VerticalBlank.hpp>
+#include <foundry/host/d3d/D3DLayout.hpp>
+#include <foundry/host/d3d/VerticalBlank.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -42,7 +42,7 @@ namespace foundry::fixes
         ///       (nv2a::GPUThread::Present), which reads title memory as it draws.
         constexpr std::uint32_t Swaps = 3;
         /// Longest wait, the four vertical blanks of the original.
-        constexpr auto Longest = 4 * runner::d3d::VerticalBlank::ConsolePeriod;
+        constexpr auto Longest = 4 * foundry::host::d3d::VerticalBlank::ConsolePeriod;
         constexpr auto Nap = std::chrono::microseconds(250); ///< Pause between checks of the swap count.
 
         /// Reads the device's count of finished frames.
@@ -50,7 +50,7 @@ namespace foundry::fixes
         /// @return Swaps so far, which each swap raises once the frame is queued.
         std::uint32_t GetSwaps()
         {
-            auto& device = *bjit::guest::ToPointer<runner::d3d::layout::Device>(runner::d3d::layout::Device::Instance);
+            auto& device = *bjit::guest::ToPointer<foundry::host::d3d::layout::Device>(foundry::host::d3d::layout::Device::Instance);
             return std::atomic_ref(device.SwapCount).load(std::memory_order_acquire);
         }
 
@@ -72,7 +72,7 @@ namespace foundry::fixes
     void EmptyPoolsAfterFrames(HookGroup& hooks)
     {
         constexpr std::array Sites = { BlankWait, PoolReset };
-        if (GetRunner().Direct3D && game::Present(game::CodeSearch(*GetRunner().Machine), "the memory pools' wait", Sites))
+        if (GetHost().Direct3D && game::Present(game::CodeSearch(*GetRunner().Machine), "the memory pools' wait", Sites))
         {
             hooks.HookInstruction(BlankWait.Address, &WaitForFrames);
         }

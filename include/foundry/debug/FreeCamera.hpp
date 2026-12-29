@@ -10,7 +10,7 @@
 #include <optional>
 
 /// Host services used by the runtime and its mods.
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -67,7 +67,7 @@ namespace foundry::debug
         /// @param hostInput Borrowed keyboard, or null.
         /// @param inputControls Borrowed input capture and mouse source, or null.
         /// @param sceneHeld Optional predicate that pauses motion while a scene takes input.
-        FreeCamera(runner::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld);
+        FreeCamera(foundry::host::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld);
         /// Lands and releases any diverted controls.
         ~FreeCamera();
         /// Keeps control capture and hook callbacks on their original instance.
@@ -155,7 +155,7 @@ namespace foundry::debug
         /// @param frame Live frame after the game's update.
         void Fly(black::CameraFrame& frame);
 
-        runner::Input* input;                      ///< Borrowed physical key state, possibly absent.
+        foundry::host::Input* input;               ///< Borrowed physical key state, possibly absent.
         input::Controls* controls;                 ///< Borrowed controls used to divert the mouse and capture the pad.
         std::function<bool()> held;                ///< Optional scene input ownership query.
         std::atomic<bool> available = false;       ///< Whether takeoff was possible on the last frame.

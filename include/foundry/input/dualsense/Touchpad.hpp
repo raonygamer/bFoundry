@@ -2,7 +2,7 @@
 
 #include <foundry/input/controls/Chord.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <chrono>
@@ -18,7 +18,7 @@ namespace foundry::input
 
         /// @param event Finger, surface click or rear button event for this controller.
         /// @param now Time the host drained this report.
-        void Receive(const runner::ControllerEvent& event, Time now) noexcept;
+        void Receive(const foundry::host::ControllerEvent& event, Time now) noexcept;
         /// @param now Current monotonic time.
         /// @param doubleTap Wait for a possible second contact before emitting a tap.
         /// @return Extra physical buttons and recognized gestures as one binding sample.

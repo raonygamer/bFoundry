@@ -4,7 +4,7 @@
 #include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/input/keyboard/KeyboardPad.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <utility>
 
@@ -18,7 +18,7 @@ namespace foundry::input
         constexpr std::chrono::milliseconds RelativeTimeout = std::chrono::milliseconds(250);
     }
 
-    DesktopWindow::DesktopWindow(runner::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept :
+    DesktopWindow::DesktopWindow(foundry::host::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept :
         input(hostInput),
         device(activeDevice),
         keys(desktopKeys),
@@ -66,7 +66,7 @@ namespace foundry::input
         }
         focused = true;
         const std::uint32_t pressedButtons = input.GetMouseButtons();
-        const runner::MouseMotion motion = input.TakeMouseMotion();
+        const foundry::host::MouseMotion motion = input.TakeMouseMotion();
         const PointerPacket packet = { .Down = pressedButtons & ~buttons, .Up = buttons & ~pressedButtons, .MotionOrWheel = motion.X != 0.f || motion.Y != 0.f || motion.Wheel != 0 };
         buttons = pressedButtons;
         if ((packet.Down != 0 || packet.Up != 0 || packet.MotionOrWheel) && device.Pointer(packet))

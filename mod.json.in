@@ -2,6 +2,7 @@
   "schema_version": 1,
   "api_version": @MOD_API_VERSION@,
   "id": "@MOD_ID@",
+  "namespace": "foundry",
   "uuid": "@MOD_UUID@",
   "name": "@MOD_NAME@",
   "version": "@MOD_VERSION@",
@@ -9,6 +10,10 @@
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [],
+  "declared_dependencies": [
+    "miniz", "Asio", "Mbed TLS", "SDL3", "FreeType", "Potrace", "libhat", "nlohmann/json",
+    "Zydis", "Capstone (ARM64)", "libcurl (Linux)", "OpenSSL (Linux)"
+  ],
   "default_enabled": true,
   "always_active": true,
   "is_runtime": true,

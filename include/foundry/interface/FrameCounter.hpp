@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -34,7 +34,7 @@ namespace foundry::interface
         /// Creates a counter for the host presentation rate.
         ///
         /// @param display Borrowed presentation target, null when no frames are shown.
-        explicit FrameCounter(runner::Presentation* display) noexcept :
+        explicit FrameCounter(foundry::host::Presentation* display) noexcept :
             presentation(display)
         {
         }
@@ -90,8 +90,8 @@ namespace foundry::interface
         /// @param details History when the expanded view is enabled, otherwise null.
         void Draw(text::NativeFont* font, FrameStatistics* details);
 
-        runner::Presentation* presentation; ///< Borrowed source of the measured host frame rate.
-        GameCanvas* canvas = nullptr;       ///< Target borrowed on installation.
+        foundry::host::Presentation* presentation; ///< Borrowed source of the measured host frame rate.
+        GameCanvas* canvas = nullptr;              ///< Target borrowed on installation.
         /// The rate the text shows, in tenths, so that it is written again only as it changes.
         std::int32_t shown = -1;
         std::int32_t output = -1; ///< Measured output rate in tenths, zero without frame generation.

@@ -6,7 +6,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Physics.hpp>
 
-#include <runner/dsound/DSoundLayout.hpp>
+#include <foundry/host/dsound/DSoundLayout.hpp>
 
 #include <algorithm>
 #include <array>
@@ -332,11 +332,11 @@ namespace black
     ///       or hands Placement to Buffer (0x8F7D4).
     struct SoundVoice
     {
-        Padding<0x28> Unknown0;                     ///< Unmapped bytes before Flags.
-        std::uint32_t Flags;                        ///< How it plays: placed, panned by the game, changed this frame.
-        Padding<0xBC - 0x2C> Unknown2C;             ///< Unmapped bytes before Buffer.
-        GPointer<void> Buffer;                      ///< The IDirectSoundBuffer it plays through; null once released.
-        runner::dsound::layout::Buffer3D Placement; ///< Its DS3DBUFFER, where its sound comes from.
+        Padding<0x28> Unknown0;                            ///< Unmapped bytes before Flags.
+        std::uint32_t Flags;                               ///< How it plays: placed, panned by the game, changed this frame.
+        Padding<0xBC - 0x2C> Unknown2C;                    ///< Unmapped bytes before Buffer.
+        GPointer<void> Buffer;                             ///< The IDirectSoundBuffer it plays through; null once released.
+        foundry::host::dsound::layout::Buffer3D Placement; ///< Its DS3DBUFFER, where its sound comes from.
 
         /// @param flags Where a voice's Flags are, as the frame update keeps them in EBP (0x8F29F).
         /// @return The voice.
@@ -365,6 +365,8 @@ namespace black
 
         /// The PCM codec's GUID, which Codec points at for PCM samples (0x1413C3, 0x141AE9).
         FOUNDRY_API static GPointer<const void>::Resolved PCM;
+        /// The Xbox ADPCM codec GUID. USA 0x7E4D0 selects entry four of the table at 0x2982D0.
+        FOUNDRY_API static GPointer<const void>::Resolved ADPCM;
     };
 
     static_assert(offsetof(WaveFormat, Codec) == 0x4 && offsetof(WaveFormat, Size) == 0x8 && offsetof(WaveFormat, Channels) == 0xD && sizeof(WaveFormat) == 0x1C);
@@ -608,6 +610,8 @@ namespace black
         /// The group of what passes the listener, the bullet-by's (0x14DE68), whose pitch and gain scales the
         /// groups' table at 0x2F3A58 holds.
         static constexpr std::uint8_t PassByGroup = 15;
+        /// Positional character animation sounds, selected by 0x14D79C.
+        static constexpr std::uint8_t WorldFoleyGroup = 13;
 
         Padding<0x30> Unknown0; ///< Unmapped bytes before Position.
         Vector4 Position;       ///< Where it sounds.

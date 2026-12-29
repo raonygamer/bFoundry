@@ -9,7 +9,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -33,7 +33,7 @@ namespace foundry::input
         ///
         /// @param hostInput Borrowed host input and effect service.
         /// @param triggerSettings Profile source retained for the controller lifetime.
-        AdaptiveTriggers(runner::Input& hostInput, const TriggerSettings& triggerSettings) noexcept;
+        AdaptiveTriggers(foundry::host::Input& hostInput, const TriggerSettings& triggerSettings) noexcept;
         /// Requests neutral effects on the last active controller.
         ~AdaptiveTriggers();
         /// Keeps one owner of motor output and port state.
@@ -55,7 +55,7 @@ namespace foundry::input
         /// @param bindings Sixteen physical bindings in action order.
         /// @param playing Whether the player is using a controller in gameplay.
         /// @return Current left and right gauges.
-        TriggerGauges Update(const runner::ControllerInfo& device, std::string_view bindings, bool playing);
+        TriggerGauges Update(const foundry::host::ControllerInfo& device, std::string_view bindings, bool playing);
 
         /// Snapshots the last motor update.
         ///
@@ -93,7 +93,7 @@ namespace foundry::input
         /// @param weapon Game profile index.
         void Equip(std::int32_t weapon);
 
-        runner::Input& input;            ///< Host device properties and motor output.
+        foundry::host::Input& input;     ///< Host device properties and motor output.
         const TriggerSettings& settings; ///< Borrowed profile source.
         std::mutex stateMutex;           ///< Guards trigger gates, equipment deadlines and event sequencing.
         mutable std::mutex motorMutex;   ///< Serializes motor output, release and HUD snapshots.

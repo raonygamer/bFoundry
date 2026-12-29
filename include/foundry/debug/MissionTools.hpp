@@ -64,7 +64,7 @@ namespace foundry::debug
         /// @param input Optional keyboard input for flight.
         /// @param controls Optional input capture and mouse source.
         /// @param held Predicate reporting when a scene needs input.
-        MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held);
+        MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, foundry::host::Input* input, input::Controls* controls, std::function<bool()> held);
         /// Keeps the frame callback bound to a single instance.
         MissionTools(const MissionTools&) = delete;
         /// Keeps the frame callback bound to a single instance.

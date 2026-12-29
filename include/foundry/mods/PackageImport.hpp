@@ -17,7 +17,7 @@
 namespace foundry::mods
 {
     /// Stages a .bmod ZIP containing mod.json and the host library, or a .bpack ZIP of .bmods. Accepted packages
-    /// are installed under `uuid@version`. Equal or older versions are skipped. Mods that would stop loading
+    /// are installed as the original archives. Equal or older versions are skipped. Mods that would stop loading
     /// after an update are disabled. A pack can include the matching runtime. It is checked as
     /// the dependency provider for the next launch and never appears in its own mod list.
     ///
@@ -30,7 +30,7 @@ namespace foundry::mods
         ///
         /// @note May run on a worker with a stable snapshot of the catalog inputs.
         /// @param file Selected .bmod or .bpack file.
-        /// @param mods Installation root used for temporary and final directories.
+        /// @param mods Installation root used for staging and the committed archive.
         /// @param runtime Runtime identity for discovery and dependency checks.
         /// @param preferences Snapshot of the user's current choices.
         /// @return A staging session, throwing for unsupported, empty, invalid or incompatible packages.
@@ -75,8 +75,8 @@ namespace foundry::mods
         {
             if (committed)
                 for (const auto& item : items)
-                    if (item.Info.IsRuntime)
-                        return item.Info.VersionText;
+                    if (item.IsRuntime)
+                        return item.VersionText;
             return {};
         }
 
@@ -88,15 +88,6 @@ namespace foundry::mods
         std::uint32_t Commit(ModPreferences& preferences);
 
     private:
-        /// Proposed installation of one package version.
-        struct Item
-        {
-            Manifest Info; ///< Validated metadata for the proposed version.
-            /// Temporary directory holding the extracted files.
-            std::filesystem::path Staged;
-            std::filesystem::path Target; ///< Final installation directory.
-        };
-
         /// Creates a private staging directory under the installation root.
         ///
         /// @param modsFolder Destination containing user mods.
@@ -104,8 +95,11 @@ namespace foundry::mods
         PackageImport(const std::filesystem::path& modsFolder, const Manifest& ownManifest);
         /// Validates one mod's identity and library, skipping versions that would not upgrade it.
         ///
-        /// @param archive Individual .bmod archive, possibly extracted from a pack.
-        void Stage(const std::filesystem::path& archive);
+        /// @param folder Read-only mod root inside the staged archive.
+        void Inspect(const runner::package::Path& folder);
+        /// Checks the full archive and computes a destination without changing installed files.
+        /// @param name Selected filename, used to identify packs in the mods folder.
+        void Review(const std::filesystem::path& name);
         /// Rebuilds the preview and proposed choices, rejecting conflicts with always-active packages.
         ///
         /// @param preferences Preferences against which to plan changes.
@@ -115,15 +109,15 @@ namespace foundry::mods
         std::filesystem::path stage;                 ///< Session directory removed on destruction.
         Manifest runtime;                            ///< Copy of the dependency provider's manifest.
         Manifest latest;                             ///< Newest installed runtime when the preview was built, including pending updates.
-        std::vector<Item> items;                     ///< Changes proposed for this import, excluding already selected versions.
+        std::vector<Manifest> items;                 ///< Changes proposed for this import, excluding already selected versions.
         std::vector<std::string> summary;            ///< Player-facing lines describing the proposed changes.
         std::map<std::string, InstalledMod> current; ///< Installations selected when preparation began.
         ModPreferences chosen;                       ///< Preferences to write if the player accepts the preview.
         std::set<std::string> uuids;                 ///< Identities already encountered in the package.
         std::set<std::string> ids;                   ///< Nonempty mod names used to detect duplicate identities.
-        /// Uncompressed byte budget shared by all files including nested archives.
-        std::uint64_t remaining = 16ull << 30;
-        bool confirm = false;   ///< Whether the changes require explicit acceptance.
-        bool committed = false; ///< Prevents installing the same staged changes twice.
+        std::filesystem::path staged;                ///< Complete private copy reviewed before publication.
+        std::filesystem::path target;                ///< One final filename, including for a multi-mod pack.
+        bool confirm = false;                        ///< Whether the changes require explicit acceptance.
+        bool committed = false;                      ///< Prevents installing the same staged changes twice.
     };
 }

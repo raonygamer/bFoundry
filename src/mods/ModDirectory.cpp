@@ -2,15 +2,15 @@
 
 #include <foundry/mods/ModVersion.hpp>
 #include <foundry/platform/HTTPS.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <format>
-#include <fstream>
 #include <optional>
+#include <runner/package/Input.hpp>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -29,7 +29,7 @@ namespace foundry::mods
         /// @return Service platform name shared by listing, history and revision checks.
         std::string_view Platform()
         {
-            const auto host = platform::SharedLibrary::GetSystemName();
+            const auto host = runner::platform::SharedLibrary::GetSystemName();
             return host.starts_with("linux") ? "linux" : host;
         }
 
@@ -248,10 +248,10 @@ namespace foundry::mods
         return host == "mod.io" || host.ends_with(".mod.io") || host.ends_with(".modapi.io") || host.ends_with(".modcdn.io");
     }
 
-    ModDirectory ModDirectory::Open(const std::filesystem::path& mods, const std::filesystem::path& assets, Fetch transfer)
+    ModDirectory ModDirectory::Open(const std::filesystem::path& mods, const runner::package::Path& assets, Fetch transfer)
     {
         const auto local = mods / "data" / "bfoundry" / "modio.json";
-        std::ifstream input(std::filesystem::exists(local) ? local : assets / "modio.json");
+        runner::package::Input input(std::filesystem::exists(local) ? runner::package::Path(local) : assets / "modio.json");
         if (!input)
             throw std::runtime_error("mod.io is not configured");
         try

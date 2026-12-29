@@ -64,7 +64,7 @@ namespace foundry::input
         /// @param extra Additional switches and gesture state.
         /// @param enabled Whether the gameplay layer may consume this report.
         /// @return Resolved desktop inputs for the primary player.
-        DesktopActions Filter(std::uint32_t port, std::uint32_t device, const DesktopKeys* keys, const KeyboardMapping* mapping, runner::ControllerPad& pad, ButtonMask extra, bool enabled) noexcept;
+        DesktopActions Filter(std::uint32_t port, std::uint32_t device, const DesktopKeys* keys, const KeyboardMapping* mapping, foundry::host::ControllerPad& pad, ButtonMask extra, bool enabled) noexcept;
         /// @param port Title port.
         /// @return Most recent gesture and extra buttons for capture.
         ButtonMask GetExtra(std::uint32_t port) const;

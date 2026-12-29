@@ -2,7 +2,7 @@
 
 #include <foundry/input/controls/ActiveDevice.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -178,7 +178,7 @@ namespace foundry::input
         }
     }
 
-    DesktopKeys::DesktopKeys(runner::Input& hostInput, const ActiveDevice& activeDevice) noexcept :
+    DesktopKeys::DesktopKeys(foundry::host::Input& hostInput, const ActiveDevice& activeDevice) noexcept :
         input(hostInput),
         device(activeDevice)
     {
@@ -211,7 +211,7 @@ namespace foundry::input
         {
             return {};
         }
-        const char32_t typed = key < keys::MouseKeys ? input.KeyCharacter(static_cast<runner::KeyPosition>(key)) : 0;
+        const char32_t typed = key < keys::MouseKeys ? input.KeyCharacter(static_cast<foundry::host::KeyPosition>(key)) : 0;
         if (typed <= U' ' || typed >= 0x7F)
         {
             return std::string(named);
@@ -251,7 +251,7 @@ namespace foundry::input
         case keys::Alt:
             return input.IsKeyHeld(keys::LeftAlt) || input.IsKeyHeld(keys::RightAlt);
         default:
-            return key != 0 && key < keys::MouseKeys && input.IsKeyHeld(static_cast<runner::KeyPosition>(key));
+            return key != 0 && key < keys::MouseKeys && input.IsKeyHeld(static_cast<foundry::host::KeyPosition>(key));
         }
     }
 

@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -57,7 +57,7 @@ namespace foundry::input
         constexpr KeyCode RightShift = 0xE5;   ///< Right Shift position for side-specific bindings.
         constexpr KeyCode RightAlt = 0xE6;     ///< Right Alt or AltGr position.
 
-        /// The mouse's buttons, in runner::MouseButton's order, from here.
+        /// The mouse's buttons, in foundry::host::MouseButton's order, from here.
         constexpr KeyCode MouseKeys = 0x200;
         constexpr KeyCode LeftButton = MouseKeys;        ///< Primary mouse click.
         constexpr KeyCode MiddleButton = MouseKeys + 1;  ///< Mouse wheel click.
@@ -83,7 +83,7 @@ namespace foundry::input
         ///
         /// @param hostInput Borrowed host keyboard and mouse state.
         /// @param activeDevice Tracker supplying touchpad button suppression.
-        DesktopKeys(runner::Input& hostInput, const ActiveDevice& activeDevice) noexcept;
+        DesktopKeys(foundry::host::Input& hostInput, const ActiveDevice& activeDevice) noexcept;
 
         /// Resolves a binding name without regard to case.
         ///
@@ -139,8 +139,8 @@ namespace foundry::input
         /// Monotonic time base for short wheel presses.
         using Clock = std::chrono::steady_clock;
 
-        runner::Input& input;       ///< Host keyboard layout and physical input state.
-        const ActiveDevice& device; ///< Source of suppressed mouse button bits.
+        foundry::host::Input& input; ///< Host keyboard layout and physical input state.
+        const ActiveDevice& device;  ///< Source of suppressed mouse button bits.
         /// When the wheel last turned up and down.
         std::array<std::atomic<Clock::rep>, 2> notches = {};
     };

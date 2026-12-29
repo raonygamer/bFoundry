@@ -46,7 +46,8 @@ namespace black
         /// The view's turn and tilt, in degrees.
         float Yaw;
         float Pitch;                    ///< Vertical tilt in degrees.
-        Padding<0x45 - 0x20> Unknown20; ///< Unmapped bytes before AimWanted.
+        float Speed;                    ///< Movement rate read from the active controller at 0x1F0A59.
+        Padding<0x45 - 0x24> Unknown24; ///< Unmapped bytes before AimWanted.
         /// Whether the player aims down the sight, which the aim button toggles.
         std::uint8_t AimWanted;
         Padding<0x8C - 0x46> Unknown46; ///< Unmapped bytes before Body.
@@ -64,7 +65,9 @@ namespace black
         /// The stick's deflection this frame, which the weapon's sway follows.
         float StickYaw;
         float StickPitch;                  ///< Vertical deflection used by the view this frame.
-        Padding<0x101 - 0xE0> UnknownE0;   ///< Unmapped bytes before InvertY.
+        float Strafe;                      ///< Right minus left after action mapping at 0x1EC5EB.
+        float Forward;                     ///< Forward minus reverse after action mapping at 0x1EC5A5.
+        Padding<0x101 - 0xE8> UnknownE8;   ///< Unmapped bytes before InvertY.
         std::uint8_t InvertY;              ///< Whether vertical stick input reverses tilt.
         Padding<0x104 - 0x102> Unknown102; ///< Unmapped bytes before AimHeld.
         /// Whether the aim button is held.
@@ -97,6 +100,7 @@ namespace black
     static_assert(offsetof(LookController, Body) == 0x8C && offsetof(LookController, DeathSequence) == 0x110);
     static_assert(offsetof(LookController, Yaw) == 0x18 && offsetof(LookController, Pitch) == 0x1C);
     static_assert(offsetof(LookController, AimWanted) == 0x45 && offsetof(LookController, AimHeld) == 0x104);
+    static_assert(offsetof(LookController, Speed) == 0x20 && offsetof(LookController, Strafe) == 0xE0 && offsetof(LookController, Forward) == 0xE4);
     static_assert(offsetof(LookController, Pad) == 0xA8);
     static_assert(offsetof(LookController, YawSpeed) == 0xB8 && offsetof(LookController, PitchSpeed) == 0xBC);
     static_assert(offsetof(LookController, StickCurve) == 0xC8 && offsetof(LookController, StickYaw) == 0xD8);

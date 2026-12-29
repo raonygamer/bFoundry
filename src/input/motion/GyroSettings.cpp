@@ -16,7 +16,7 @@ namespace foundry::input
 
         /// Horizontal rotation choices in option order.
         constexpr std::array<std::string_view, 3> Axes = { "YAW", "ROLL", "WORLD" };
-        /// None, then runner::ControllerEvent's extra buttons.
+        /// None, then foundry::host::ControllerEvent's extra buttons.
         constexpr std::array<std::string_view, 7> Buttons = { "NONE", "TOUCHPAD", "MISC", "RIGHT PADDLE 1", "LEFT PADDLE 1", "RIGHT PADDLE 2", "LEFT PADDLE 2" };
         /// Choices for restricting motion to aimed views.
         constexpr std::array<std::string_view, 2> Activations = { "ALWAYS", "WHILE AIMING" };
@@ -114,9 +114,9 @@ namespace foundry::input
         return options.Enabled;
     }
 
-    void GyroSettings::Receive(const runner::ControllerEvent& event)
+    void GyroSettings::Receive(const foundry::host::ControllerEvent& event)
     {
-        using Kind = runner::ControllerEvent::Kind;
+        using Kind = foundry::host::ControllerEvent::Kind;
         std::scoped_lock lock(mutex);
         switch (event.Type)
         {

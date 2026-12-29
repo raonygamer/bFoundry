@@ -46,7 +46,7 @@ namespace foundry::debug
         return found != MissionNames.end() ? found->Name : std::string_view("?");
     }
 
-    MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held) :
+    MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, foundry::host::Input* input, input::Controls* controls, std::function<bool()> held) :
         scene(placement, machine),
         units(placement, scene),
         camera(input, controls, std::move(held)),

@@ -20,7 +20,7 @@ namespace foundry
         /// @note Valid once the runtime has started, as it asks GetRunner.
         operator bjit::guest::Address() const noexcept
         {
-            return GetRunner().Address(Value);
+            return GetHost().Address(Value);
         }
 
         /// The USA release's address @p offset bytes further on.

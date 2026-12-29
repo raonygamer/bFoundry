@@ -33,7 +33,11 @@ namespace black
         std::uint32_t Mode;                          ///< Zero for one shot, one and two for crossings, three for continuous, four for visibility.
         Action Operation;                            ///< What an entry does.
         foundry::Padding<8> Unknown128;              ///< Unmapped bytes before Half.
-        std::array<float, 3> Half;                   ///< Box half sizes in local space.
+        std::array<float, 3> Half;                   ///< Upper extents in local space at 0x1BF560.
+        foundry::Padding<4> Unknown13C;              ///< Fourth lane of the upper bound.
+        std::array<float, 3> Minimum;                ///< Lower extents at 0x1BF517, 0x1BF540 and 0x1BF54D.
+        foundry::Padding<4> Unknown14C;              ///< Fourth lane of the lower bound.
+        std::uint8_t PointOnly;                      ///< Test the end alone instead of sweeping both positions at 0x1C92DC.
 
         FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods; ///< Type 11 dispatch table.
 
@@ -55,6 +59,8 @@ namespace black
 
     static_assert(offsetof(AreaTrigger, Inverse) == 0x70 && offsetof(AreaTrigger, Armed) == 0x11C && offsetof(AreaTrigger, Inside) == 0x11D);
     static_assert(offsetof(AreaTrigger, Mode) == 0x120 && offsetof(AreaTrigger, Operation) == 0x124 && offsetof(AreaTrigger, Half) == 0x130);
+
+    static_assert(offsetof(AreaTrigger, Minimum) == 0x140 && offsetof(AreaTrigger, PointOnly) == 0x150);
 
     /// Area outputs selecting the scene for the local viewpoint.
     ///

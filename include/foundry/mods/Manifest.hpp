@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/mods/ModVersion.hpp>
@@ -39,6 +41,7 @@ namespace foundry::mods
         /// Lowercase letters, digits and single hyphens starting with a letter, empty for legacy UUID-only
         /// manifests.
         std::string ID;
+        std::string Namespace; ///< Required snake_case prefix of identifiers owned by this package.
         /// Normalized lowercase identity shared by all package versions.
         std::string UUID;
         std::string Name;        ///< Display label in the MODS list.
@@ -69,7 +72,13 @@ namespace foundry::mods
         ///
         /// @param path Path to the package's mod.json.
         /// @return Validated metadata or the reason reading or validation failed.
-        static std::expected<Manifest, std::string> Read(const std::filesystem::path& path);
+        static std::expected<Manifest, std::string> Read(const runner::package::Path& path);
+
+        /// Reads the optional "declared_dependencies" labels for the MODS browser.
+        ///
+        /// @param path Path to the package's mod.json.
+        /// @return Display names in manifest order. These never participate in load order or version checks.
+        static std::vector<std::string> ReadDeclaredDependencies(const runner::package::Path& path);
 
         /// Looks up the current host in the executable map.
         ///

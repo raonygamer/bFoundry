@@ -1,10 +1,11 @@
 #include <foundry/mods/ModDirectory.hpp>
 #include <foundry/mods/PackageImport.hpp>
 #include <foundry/platform/HTTPS.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
 #include <foundry/ui/mods/ModBrowserView.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/platform/SharedLibrary.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <chrono>
 #include <fstream>
@@ -32,7 +33,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     using namespace foundry::mods;
     using foundry::ui::mods::ModBrowserView;
@@ -70,20 +71,20 @@ int main()
         ModDirectory::Open(mods, assets);
     });
     const std::string uuid = "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd";
-    const std::string system(foundry::platform::SharedLibrary::GetSystemName());
+    const std::string system(runner::platform::SharedLibrary::GetSystemName());
     const JSON config = { { "game_id", 42 }, { "api_key", std::string(32, 'a') }, { "sources", { { uuid, 51 } } } };
     std::ofstream(assets / "modio.json") << config;
     const auto live = mods / "bundled/runtime";
     fs::create_directories(live);
     JSON manifest = {
-        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "uuid", uuid }, { "name", "bFoundry" }, { "author", "Publisher" }, { "description", "Test" }, { "version", "1.0.0" }, { "executables", { { system, "runtime.so" } } }
+        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", uuid }, { "name", "bFoundry" }, { "author", "Publisher" }, { "description", "Test" }, { "version", "1.0.0" }, { "executables", { { system, "runtime.so" } } }
     };
     std::ofstream(live / "mod.json") << manifest;
     std::ofstream(live / "runtime.so").put('a');
     const auto runtime = Manifest::Read(live / "mod.json").value();
     manifest["version"] = "1.0.1";
     const auto text = manifest.dump();
-    const auto file = mods / "source.bmod";
+    const auto file = mods / "source.zip";
     mz_zip_archive zip = {};
     if (!mz_zip_writer_init_file(&zip, file.string().c_str(), 0) || !mz_zip_writer_add_mem(&zip, "mod.json", text.data(), text.size(), 0) || !mz_zip_writer_add_mem(&zip, "runtime.so", "b", 1, 0) || !mz_zip_writer_finalize_archive(&zip) || !mz_zip_writer_end(&zip))
         throw std::runtime_error("Cannot create fixture");
@@ -208,15 +209,18 @@ int main()
     {
         PackageImport::PrepareOnline(community, releases.front(), mods, runtime, choices, {});
     });
-    const auto target = mods / (uuid + "@1.0.1");
+    const auto target = mods / (uuid + "@1.0.1.bmod");
     if (!prepare()->NeedsConfirmation() || fs::exists(target))
         throw std::runtime_error("Missing mandatory review");
     auto update = prepare();
-    if (!update->GetRuntimeUpdate().empty() || update->Commit(choices) != 1 || update->GetRuntimeUpdate() != "1.0.1" || !fs::exists(target / "runtime.so") || !prepare()->GetSummary().empty())
+    if (!update->GetRuntimeUpdate().empty() || update->Commit(choices) != 1 || update->GetRuntimeUpdate() != "1.0.1" || !fs::is_regular_file(target) || fs::file_size(target) != fs::file_size(file) || !prepare()->GetSummary().empty())
         throw std::runtime_error("Approved update was not installed exactly once");
     update.reset();
     for (const auto& entry : fs::directory_iterator(mods))
         if (entry.path().filename().string().starts_with(".import-"))
             throw std::runtime_error("Download left staging files");
     fs::remove_all(mods);
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

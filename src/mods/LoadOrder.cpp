@@ -58,6 +58,14 @@ namespace foundry::mods
                 }
                 std::optional<std::string> problem = Check(mod);
                 visiting.erase(uuid);
+                if (!problem)
+                {
+                    const auto& space = mod.Info.Namespace;
+                    if (space.empty() || space == runtime.Namespace)
+                        problem = std::format("namespace '{}' is missing or reserved by the runtime", space);
+                    else if (const auto [it, claimed] = owners.emplace(space, uuid); !claimed)
+                        problem = std::format("namespace '{}' is already in use by {}", space, it->second);
+                }
                 if (problem)
                 {
                     failed.emplace(uuid, *problem);
@@ -135,6 +143,7 @@ namespace foundry::mods
             const std::map<std::string, InstalledMod>& installed; ///< The installed mods, by UUID.
             const Manifest& runtime;                              ///< The runtime's manifest.
             std::map<std::string, const InstalledMod*> byID;      ///< The installed mods with an ID, by it.
+            std::map<std::string, std::string> owners;            ///< Namespace to the UUID that actually entered the plan.
             std::set<std::string> added;                          ///< The UUIDs of the mods in the order.
             /// The UUIDs of the mods whose dependencies are being added, to find cycles.
             std::set<std::string> visiting;

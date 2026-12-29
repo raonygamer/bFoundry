@@ -1,8 +1,13 @@
 # bFoundry
 
-bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
+bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-bFoundry 1.1.328 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+Version 1.4.6 uses runtime ABI 3 and mod API 66. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+
+With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+
+
+Use `brunner --headless --game=/path/to/game.iso` for unattended simulations. bFoundry opens no window, graphics device, audio device or physical controllers. The title keeps its normal simulation clock, presentation callbacks and silent audio mixing. Headless runs use a 30 FPS limit independent of display settings unless `--uncapped` is explicitly requested. Mods control the game as usual. The flag alone starts no network service.
 
 ## What it does
 
@@ -35,14 +40,24 @@ bFoundry 1.1.328 requires bRunner 1.0.444 or newer for color depth switching and
 - **The front end's Flash player.** BLACK's menus run on EA's Apt, a Flash player. The runtime names Apt's functions by Apt's own names, which the debug information of another game built on Apt gives (The Sims 2: Castaway, decompiled in [HaydnTrigg/Castaway](https://github.com/HaydnTrigg/Castaway)), and lays out its values and clips in `src/apt/`. Through them it sets and reads ActionScript variables and members, makes strings, calls methods and duplicates clips, as the game's own code does, which the options menus are built on. [docs/apt.md](docs/apt.md) maps where the game meets Apt: its lifecycle, the callbacks the game gives it, the natives and extern variables ActionScript reaches the game through, the methods the game calls in the movies, the page groups and the navigation.
 - **Translations.** The runtime's own texts, the options' labels and values among them, show in English, French, German, Italian or Spanish, from `assets/translations/`; GENERAL's LANGUAGE chooses one, or the system's. A text missing in a language falls back through its parent language to English. The game's own text and speech follow where the disc has them: as the game starts, the runtime finds which languages' strings and speech banks the disc carries, sets the game's language to the one chosen, and plays each mission's speech in it, whatever the language of the game's strings. One hook on the game's string lookup shows the runtime's text in place of the game's strings (`src/i18n/`).
 - **Scenes of its own.** A stack of native scenes, drawn over the game at the end of each frame with the game's own 2D drawing. Modal scenes take the input from the game, and a scene can hide the Apt menus. Each scene holds a tree of nodes, laid out on a canvas of 1080 lines however large the window, which a canvas scaler sets (by height, by width, expanding, fixed or in pixels) and UI SCALE on DISPLAY shrinks or grows, by length, margin, padding and alignment, transformed, and drawn and arranged by plain data components kept in one array per type (`Stack`, `Fill`, `Text`, `Image` and `Selectable` among them, and a mod's own), with a focus that the controller, the keyboard and the mouse move; a node's drawing is recorded once and kept until it changes, and `NodeBlueprint`s build kinds of node whole. Mods use them through `GetRuntime().GetScenes()` (`src/ui/scene/`, [docs/ui-scenes.md](docs/ui-scenes.md)). The loading screen, PRESS START, title menus, [options](docs/front-end-pages.md#options) and native confirmations use this scene stack. The [front-end registry](docs/front-end-pages.md) keeps the game's movie lifecycle.
-- **[Function browser](docs/debug-overlay.md#functions).** F7 → FUNCTIONS searches loaded code by symbol, address or byte pattern. Follow branches between the i386 and native code panes, inspect hook and optimizer changes, emit a missing translation or invalidate a function. The stopped inspector can open the same view at EIP.
+- **[Function browser](docs/debug-overlay.md#functions).** With `--cheats`, F7 → FUNCTIONS searches loaded code by symbol, address or byte pattern. Follow branches between the i386 and native code panes, inspect hook and optimizer changes, emit a missing translation or invalidate a function. The stopped inspector can open the same view at EIP.
 - **[Debugger commands](docs/debug-http.md#commands-from-mods).** Mods can answer requests of their own over the local debugger.
-- **A debug overlay.** F7 opens a workspace. F4 keeps all open tools visible while you play. Start [Checkerboard](docs/debug-overlay.md) from MISSIONS to test placement, collision and physics in a stripped unit. See the [unit tool](docs/debug-overlay.md) and the [prop pointer inventory](docs/prop-pools.md) for level editing. Drag and resize tools, dock them at the edges and pin live readings over gameplay. F6 opens the independent instruction inspector with `--debugger --gpu-threads=2`. The cursor stays available alongside a controller. SETTINGS opens the registered options, including nested controls, rebinding, monitor changes and defaults. The panel starts any of the campaign's missions at any difficulty, from the front end or in a mission, plays, skips, restarts and loops the front end's films, opens any page the front end has loaded, and turns the native pages off to compare them with the game's movies. In a mission it flies a free camera, makes the player invulnerable with endless ammunition, heals them or moves them to the camera, and commands the AI: freezes it, makes it ignore the player, sets characters on each other, carries one in front of the camera, brings or visits it, heals it, arms it with another weapon or takes it out. F8 shows a log console top right and F9 log toasts bottom right, coloured by source: blocks bJIT translates, what Magnum does to them, what the kernel and the game report, and the runtime's and mods' lines ([docs/debug-overlay.md](docs/debug-overlay.md)). An [optional local API](docs/debug-http.md) lets a script inspect and resume a stopped guest.
+- **A debug overlay.** Start with `--cheats` to open the workspace with F7. F4 keeps all open tools visible while you play. Start [Checkerboard](docs/debug-overlay.md) from MISSIONS to test placement, collision and physics in a stripped unit. See the [unit tool](docs/debug-overlay.md) and the [prop pointer inventory](docs/prop-pools.md) for level editing. Drag and resize tools, dock them at the edges and pin live readings over gameplay. F6 opens the independent instruction inspector with `--debugger --gpu-threads=2`. The cursor stays available alongside a controller. SETTINGS opens the registered options, including nested controls, rebinding, monitor changes and defaults. The panel starts any of the campaign's missions at any difficulty, from the front end or in a mission, plays, skips, restarts and loops the front end's films, opens any page the front end has loaded, and turns the native pages off to compare them with the game's movies. In a mission it flies a free camera, makes the player invulnerable with endless ammunition, heals them or moves them to the camera, and commands the AI: freezes it, makes it ignore the player, sets characters on each other, carries one in front of the camera, brings or visits it, heals it, arms it with another weapon or takes it out. F8 shows a log console top right and F9 log toasts bottom right, coloured by source: blocks bJIT translates, what Magnum does to them, what the kernel and the game report, and the runtime's and mods' lines ([docs/debug-overlay.md](docs/debug-overlay.md)). An [optional local API](docs/debug-http.md) lets a script inspect and resume a stopped guest.
 - **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped; those marked `reloadable` start and stop as the user turns them on and off. The [MODS browser](docs/front-end-pages.md#mods-browser) shows installed mods, public mod.io releases and updates as selectable cards. Switch tabs with Q and E or the controller bumpers. Open a card for details or press I on Installed to import a local package.
+
+## Runner updates
+
+bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/releases/latest) in the background after Press Start. The offer appears at the title menu only. **Not Now** dismisses it until the next run. **Skip This Version** remembers the exact release. **Don't Show Again** disables the automatic check. **Options → General** lets you turn it back on or check manually, including skipped releases.
+
+**Update Now** verifies the exact native asset against GitHub's SHA-256 digest before installing it. The desktop updater stages the runner and the bundled runtime beside the executable, keeps rollback copies during replacement and restarts with the original arguments. Android requires system approval. If the update cannot be verified or applied, open the release page to install it manually. The mod.io browser remains responsible for individual mod downloads.
 
 ## Mods
 
-The runtime uses mod ABI 62. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
+The runtime uses mod ABI 66. Rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
+
+Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through Stop. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
+
+[Network contexts](docs/networking.md) let mods advertise services and exchange typed or raw packets over TCP, UDP or both. Use `GetRuntime().GetNetworkContexts()` on the title thread. Context lifecycle events use the event bus. The context has its own listeners for peers and packets.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
@@ -66,6 +81,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 {
   "schema_version": 1,
   "api_version": @MOD_API_VERSION@,
+  "namespace": "example",
   "id": "@MOD_ID@",
   "uuid": "@MOD_UUID@",
   "name": "@MOD_NAME@",
@@ -73,14 +89,17 @@ Its `mod.json.in` is the manifest with what the build fills in:
   "author": "@MOD_AUTHOR@",
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
-  "dependencies": [{ "id": "bfoundry", "version": "^1.1.0" }],
+  "dependencies": [{ "id": "bfoundry", "version": "^1.4.0" }],
+  "declared_dependencies": ["miniz", "SDL3"],
   "default_enabled": true
 }
 ```
 
+`declared_dependencies` is an optional list of display names. The MODS card lists them under **Libraries** alongside the mod requirements. bFoundry never looks them up, loads them, downloads them or checks their versions. Only `dependencies` affects mod selection and load order.
+
 `executables` names the package's library for each system, as `{ "linux": "lib/linux/amd64/libExampleMod.so", "windows": "lib/windows/amd64/ExampleMod.dll", "android": "lib/android/aarch64/libExampleMod.so" }`. The mod's code gets the same as definitions: `FOUNDRY_MOD_ID`, `FOUNDRY_MOD_UUID`, `FOUNDRY_MOD_NAME`, `FOUNDRY_MOD_AUTHOR`, `FOUNDRY_MOD_DESCRIPTION`, `FOUNDRY_MOD_VERSION` and `FOUNDRY_MOD_LIBRARY` as strings, and `FOUNDRY_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `FOUNDRY_MOD_API_VERSION` as numbers. A build leaves other platforms intact. Legacy manifests with single filenames still work. Android also accepts a flat Linux entry from an old ARM package.
 
-`api_version` is the mod ABI, `ModABIVersion` in [include/foundry/Mod.hpp](include/foundry/Mod.hpp): the library exports `FoundryQueryMod`, and its `Start` gets a `ModContext` with bRunner's `runner::Context`, the mod's `HookGroup`, and its view of the symbol table. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
+`api_version` is the mod ABI, `ModABIVersion` in [include/foundry/Mod.hpp](include/foundry/Mod.hpp): the library exports `FoundryQueryMod`, and its `Start` gets a `ModContext` with the core `Runner` and [BLACK-specific `Host`](docs/host.md) contexts, the mod's `HookGroup`, and its view of the symbol table. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
 The game's functions the runtime has inventoried are in namespace `black` ([include/foundry/black/Black.hpp](include/foundry/black/Black.hpp)), by the game's own names where they are known: `black::FrontEnd::Draw`, `black::AptAdvance`, `black::Allocator::Malloc`. Each is found once as the runtime starts, at its place in the release being run where the game's code there is what it expects, and is null otherwise, so that what needs it is left out. A function is a `GFunction<Signature>::Resolved`, called as a `GFunction` is and hooked through `HookGroup` by its own calling convention, with no lookup by name; one whose signature is not known yet, and a variable, is a `GPointer<T>::Resolved`. Their places, code and evidence are in [src/black/Black.cpp](src/black/Black.cpp).
 
@@ -114,7 +133,9 @@ A layout leaves the bytes it does not know as `Padding<Size>` ([include/foundry/
 
 Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.
 
-`enabled.json` in the mods folder stores only the `enabled` map of UUIDs to booleans. The newest installed package for the current platform wins. External copies take precedence on ties. Import skips equal and older versions, including in mixed packs.
+`enabled.json` in the mods folder stores only the `enabled` map of UUIDs to booleans. The newest installed package for the current platform wins. External copies take precedence on ties. Import skips equal and older versions. When a pack contains upgrades, it keeps the full pack intact. The loader selects a single version of each mod at startup.
+
+`ModContext::Directory` is a read-only [package path](https://github.com/raonygamer/bRunner/blob/dev/include/runner/package/Path.hpp). Open files relative to it with `runner::package::Input` for both loose and archived installations. Keep settings and caches in `DataDirectory`.
 
 A mod whose manifest has `"reloadable": true` starts as soon as the user turns it on and stops as soon as they turn it off, without restarting the game, where what it needs is loaded or reloadable too and no loaded mod names it. Once it has stopped, its library is closed, on a thread of its own, after bJIT has seen every game thread leave its hooks and the system lets it go; otherwise the library stays until the game exits and the mod waits for the next run. Such a mod's `Stop` leaves nothing that runs its code: it destroys its `ModSettingsPage`, its `I18n` sources and its event subscriptions, joins its threads, and takes back what it handed the runtime or bRunner. Its hooks and symbols go by themselves. A library loaded again starts with its state anew.
 
@@ -124,13 +145,15 @@ A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"
 
 Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
-Linux builds need the libcurl headers (`libcurl4-openssl-dev` on Ubuntu). The [online browser](docs/front-end-pages.md#connecting-modio) loads `libcurl.so.4` on demand. Windows uses WinHTTP. Android uses the system HTTPS client through bRunner 1.0.448 or newer. Local imports work offline on all three platforms.
+Linux builds need libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu). HTTPS uses `libcurl.so.4` on demand. Runner verification tries system libcrypto first, then the private OpenSSL 3 shared library packaged with its license when available. Neither service is needed to launch a game or import local mods. Windows uses WinHTTP and BCrypt. Android uses the system HTTPS client, MessageDigest and PackageInstaller.
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 
-Use **Mods → Installed → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
+Use **Mods → Installed → Import** to select a trusted `.bmod` or `.bpack` on Linux, Windows or Android. The importer validates the manifests and each entry's checksum. Confirm the change and restart bRunner. A pack can include bFoundry and its dependent mods together. The running copy stays loaded until exit.
 
-To install manually or update an older importer, extract its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
+To install manually, put the archive directly in `mods/` beside `mods/bundled/`. On Android use `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
+
+Initialize all nested dependencies with `git submodule update --init --recursive`. The Mbed TLS build runs Python 3 with Jinja2 and jsonschema on the build host. In the Python environment used for CMake, run `python -m pip install jinja2==3.1.6 jsonschema==4.26.0`. These tools stay on the build machine.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 
@@ -139,7 +162,7 @@ cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBRUNNER_SOURCE_DIR
 cmake --build out/build -j $(( $(nproc) * 4 / 5 ))
 ```
 
-Mods link the `bFoundry::SDK` target, which brings the runtime's, bRunner's and bJIT's headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
+Mods link the `bFoundry::SDK` target, which brings the runtime, bRunner, bJIT and bKRNL headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
 
 ## Status
 

@@ -6,7 +6,7 @@
 
 #include <foundry/Padding.hpp>
 
-#include <runner/d3d/D3DLayout.hpp>
+#include <foundry/host/d3d/D3DLayout.hpp>
 
 #include <array>
 #include <cstddef>
@@ -43,7 +43,7 @@ namespace black
     {
         Padding<0x4> Unknown0; ///< Unmapped bytes before Material.
         /// The texture of the glyphs' bitmaps, DXT3 (the 2D batch's material while it draws the font's text).
-        GPointer<const runner::d3d::layout::Texture> Material;
+        GPointer<const foundry::host::d3d::layout::Texture> Material;
         float ScaleX,         ///< Horizontal glyph scale.
             ScaleY,           ///< Vertical glyph scale.
             Spacing,          ///< Width multiplier for spaced glyphs.

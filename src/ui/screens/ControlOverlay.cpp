@@ -99,7 +99,7 @@ namespace foundry::ui::screens
             .Keyboard = keyboard,
             .Revision = keyboard ? controls.GetMapping().GetRevision() : controls.GetBindings().GetRevision(),
             .Language = GetRuntime().GetTexts().GetRevision(),
-            .Family = keyboard ? runner::ControllerFamily::Generic : controls.GetArtwork().GetFamily(),
+            .Family = keyboard ? foundry::host::ControllerFamily::Generic : controls.GetArtwork().GetFamily(),
             .Layout = keyboard ? input::GamepadLayout() : controls.GetBindings().GetLayout(),
             .Metrics = GetNodes().GetSurface().Text,
         };

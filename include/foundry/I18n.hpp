@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -43,7 +45,7 @@ namespace foundry
     {
         std::string_view Key; ///< Owner and local name separated by a slash, such as `my-mod/greeting`.
         /// A path its domain's user reads: one of the game's disc's, for its text and speech.
-        std::string_view Path;
+        runner::package::Path Path;
         TextDomain Kind; ///< Consumer that interprets the resource path.
     };
 
@@ -118,7 +120,7 @@ namespace foundry
         /// @param id Unique source namespace, usually a mod ID.
         /// @param directory Package directory containing the source's assets.
         /// @return Owned source or null for an empty or duplicate ID.
-        virtual std::unique_ptr<Source> Attach(std::string_view id, const std::filesystem::path& directory) const = 0;
+        virtual std::unique_ptr<Source> Attach(std::string_view id, const runner::package::Path& directory) const = 0;
 
         /// Lists languages and the text and resource domains each can supply.
         ///
@@ -156,8 +158,8 @@ namespace foundry
         /// @param language Desired tag, empty for the active language.
         /// @param key Qualified catalog key.
         /// @param kind Resource domain to search.
-        /// @return Path to the matching resource or an empty string if absent.
-        virtual std::string Resource(std::string_view language, std::string_view key, TextDomain kind) const = 0;
+        /// @return Path to the matching resource or an empty path if absent.
+        virtual runner::package::Path Resource(std::string_view language, std::string_view key, TextDomain kind) const = 0;
         /// Translates a key or the longest matching whole English phrases.
         ///
         /// @param text Catalog key or English caption.

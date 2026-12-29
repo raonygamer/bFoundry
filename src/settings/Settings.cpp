@@ -13,6 +13,8 @@ namespace foundry
     Settings::Settings(std::filesystem::path settingsPath) :
         file(std::move(settingsPath))
     {
+        if (!file.has_filename())
+            return;
         std::ifstream stream(file);
         if (!stream)
         {
@@ -124,7 +126,7 @@ namespace foundry
 
     void Settings::Save()
     {
-        if (!changed)
+        if (!changed || !file.has_filename())
         {
             return;
         }

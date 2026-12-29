@@ -15,16 +15,16 @@ jobs:
   conventions:
     uses: ./.github/workflows/conventions.yml
   native:
-    uses: raonygamer/bRunner/.github/workflows/native.yml@8630482b14b1354d24ee79856cdeceb28c63deb5
+    uses: raonygamer/bRunner/.github/workflows/native.yml@a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
     with:
-      sdk: 8630482b14b1354d24ee79856cdeceb28c63deb5
+      sdk: a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
 
   package:
     needs: native
-    uses: raonygamer/bRunner/.github/workflows/package.yml@8630482b14b1354d24ee79856cdeceb28c63deb5
+    uses: raonygamer/bRunner/.github/workflows/package.yml@a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
     secrets: inherit
     with:
-      sdk: 8630482b14b1354d24ee79856cdeceb28c63deb5
+      sdk: a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
 
   verify:
     if: always()
@@ -41,8 +41,29 @@ jobs:
     needs: [verify, package]
     permissions:
       contents: write
-    uses: raonygamer/bRunner/.github/workflows/publish.yml@8630482b14b1354d24ee79856cdeceb28c63deb5
+    uses: raonygamer/bRunner/.github/workflows/publish.yml@a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
     secrets: inherit
     with:
-      sdk: 8630482b14b1354d24ee79856cdeceb28c63deb5
+      sdk: a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
       version: ${{ needs.package.outputs.version }}
+
+  retention:
+    needs: [verify, release]
+    if: >-
+      always() && github.event_name == 'push' && needs.verify.result == 'success' &&
+      (github.ref == 'refs/heads/dev' || (github.ref == 'refs/heads/main' && needs.release.result == 'success'))
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: raonygamer/bRunner
+          ref: a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Retain this branch's newest verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/ci/retain.py

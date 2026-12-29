@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/GSymbolTable.hpp>
@@ -8,7 +10,7 @@
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <foundry/Mod.hpp>
 
@@ -22,6 +24,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+namespace foundry::network
+{
+    class NetworkService;
+}
 
 namespace foundry::mods
 {
@@ -62,11 +69,12 @@ namespace foundry::mods
     public:
         /// Prepares discovery and the shared services for mod contexts.
         ///
-        /// @param runnerContext Host context kept alive through shutdown.
+        /// @param session Host context kept alive through shutdown.
         /// @param modsFolder Folder containing installed packages and preferences.
         /// @param ownManifest Runtime identity and version used by dependencies.
         /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
-        ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
+        /// @param networks Network lifetime manager for active mods.
+        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, network::NetworkService& networks);
         /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
         /// Keeps running modules and unload workers with one manager.
@@ -79,7 +87,12 @@ namespace foundry::mods
         /// Starts mods with the origin of the runtime selected by bRunner.
         ///
         /// @param runtimeFolder Directory of the active runtime, including an external update or bundled fallback.
-        void Start(const std::filesystem::path& runtimeFolder);
+        void Start(const runner::package::Path& runtimeFolder);
+
+        /// @return The exact running packages in startup order, excluding the runtime itself.
+        /// @note Title thread only. Borrowed until the next mod lifecycle change.
+        ///       Imports waiting for a restart never replace entries in this list.
+        std::vector<const Manifest*> GetLoadedManifests() const;
 
         /// Builds a name-sorted snapshot of current and planned mod states.
         ///
@@ -149,6 +162,9 @@ namespace foundry::mods
             return runtime;
         }
 
+        /// @return Root of the running package, including its archive prefix if packed.
+        const runner::package::Path& GetRuntimeDirectory() const noexcept;
+
         /// @return Whether bRunner loaded the current runtime from its bundled folder.
         bool IsRuntimeBundled() const noexcept
         {
@@ -169,7 +185,7 @@ namespace foundry::mods
         {
             InstalledMod Package; ///< Installation whose code is running, even after a new version is imported.
             /// A reloadable mod's, for it to be closed as it stops.
-            std::optional<platform::SharedLibrary> Library;
+            std::optional<runner::platform::SharedLibrary> Library;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn after Stop.
             std::unique_ptr<ModContext> Context;          ///< Services passed by reference to the module at startup.
             const ModModule* Module = nullptr;            ///< Borrowed entry points valid while the library stays loaded.
@@ -236,10 +252,11 @@ namespace foundry::mods
         /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        runner::Context& runner;    ///< Host services shared with running mods.
-        std::filesystem::path mods; ///< Installation and preferences root.
-        Manifest runtime;           ///< Metadata of the runtime itself.
-        GSymbolTable& symbols;      ///< Game symbol registry shared by mod contexts.
+        host::Context& hostContext;              ///< Host services shared with running mods.
+        std::filesystem::path mods;              ///< Installation and preferences root.
+        Manifest runtime;                        ///< Metadata of the runtime itself.
+        network::NetworkService& networkService; ///< Activates identities and revokes network handles before unload.
+        GSymbolTable& symbols;                   ///< Game symbol registry shared by mod contexts.
         /// In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> started;
         ModPreferences preferences;                    ///< Most recently loaded or successfully saved choices.

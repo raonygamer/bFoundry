@@ -3,7 +3,7 @@
 #include <foundry/Export.hpp>
 #include <foundry/input/controls/Chord.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <cstdint>
 #include <string_view>
@@ -43,12 +43,12 @@ namespace foundry::interface
         /// @param family Host controller family.
         /// @param button Button in console order.
         /// @return The label and icon key in static storage, both empty for indices outside 0 to 15.
-        static ButtonPrompt Resolve(runner::ControllerFamily family, std::int32_t button) noexcept;
+        static ButtonPrompt Resolve(foundry::host::ControllerFamily family, std::int32_t button) noexcept;
 
         /// Queries the active controller through the port table.
         ///
         /// @return Family of the controller in use, falling back to the first port.
-        runner::ControllerFamily GetFamily() const noexcept;
+        foundry::host::ControllerFamily GetFamily() const noexcept;
 
         /// Resolves a button for the current controller.
         ///
@@ -59,7 +59,7 @@ namespace foundry::interface
         /// @param family Controller used to name each physical member.
         /// @param mask Complete binding, including extra controls and touchpad gestures.
         /// @return Printable button names separated by plus signs.
-        static std::string Combination(runner::ControllerFamily family, input::ButtonMask mask);
+        static std::string Combination(foundry::host::ControllerFamily family, input::ButtonMask mask);
 
         /// Maps an action through the active bindings before resolving its prompt.
         ///

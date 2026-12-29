@@ -174,7 +174,7 @@ namespace foundry::debug::http
         auto* debugger = machine.GetDebugger();
         const auto id = Arguments.contains("thread") ? Number("thread") : 0;
         if (Name == "status")
-            return { { "api", 1 }, { "debugger", debugger != nullptr }, { "version", GetRunner().RunnerVersion } };
+            return { { "api", 1 }, { "debugger", debugger != nullptr }, { "version", GetRunner().Startup.RunnerVersion } };
         if (Name == "commands")
             return ModCommand::Describe();
         if (Name == "system")

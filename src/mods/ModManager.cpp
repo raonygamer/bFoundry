@@ -2,12 +2,14 @@
 
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
+#include <runner/runtime/RuntimePackage.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/network/NetworkService.hpp>
 
 #include <bjit/hook/Manager.hpp>
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -21,10 +23,11 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable) :
-        runner(runnerContext),
+    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, network::NetworkService& networks) :
+        hostContext(session),
         mods(std::move(modsFolder)),
         runtime(std::move(ownManifest)),
+        networkService(networks),
         symbols(symbolTable)
     {
     }
@@ -49,6 +52,7 @@ namespace foundry::mods
         for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
             mod->Module->Stop();
+            networkService.Detach(mod->Context->Self);
             mod->Hooks.reset();
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
@@ -58,9 +62,9 @@ namespace foundry::mods
         }
     }
 
-    void ModManager::Start(const std::filesystem::path& runtimeFolder)
+    void ModManager::Start(const runner::package::Path& runtimeFolder)
     {
-        runtimeBundled = runtimeFolder.parent_path() == mods / "bundled";
+        runtimeBundled = runtimeFolder.GetSource().parent_path() == mods / "bundled";
         Start();
     }
 
@@ -195,6 +199,20 @@ namespace foundry::mods
             }
         }
         return {};
+    }
+
+    const runner::package::Path& ModManager::GetRuntimeDirectory() const noexcept
+    {
+        return hostContext.Runner.Startup.Package.Directory;
+    }
+
+    std::vector<const Manifest*> ModManager::GetLoadedManifests() const
+    {
+        std::vector<const Manifest*> result;
+        result.reserve(started.size());
+        for (const auto& mod : started)
+            result.push_back(&mod->Package.Info);
+        return result;
     }
 
     std::vector<ModEntry> ModManager::GetEntries() const
@@ -376,7 +394,7 @@ namespace foundry::mods
 
     bool ModManager::SetHookEnabled(bjit::hook::ID id, bool enabled)
     {
-        return GetHookOwner(id) && runner.Machine->GetHookManager().SetEnabled(id, enabled);
+        return GetHookOwner(id) && hostContext.Runner.Machine->GetHookManager().SetEnabled(id, enabled);
     }
 
     bool ModManager::IsStarted(const std::string& reference) const
@@ -474,6 +492,7 @@ namespace foundry::mods
         const InstalledMod& package = mod->Package;
         loaded.erase(package.Info.UUID);
         mod->Module->Stop();
+        networkService.Detach(mod->Context->Self);
         mod->Hooks.reset();
         Logger::Info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
         CloseLater(std::move(mod));
@@ -484,14 +503,14 @@ namespace foundry::mods
         auto unload = std::make_unique<Unload>();
         unload->UUID = mod->Package.Info.UUID;
         Unload& state = *unload;
-        bjit::hook::Manager& hooks = runner.Machine->GetHookManager();
+        bjit::hook::Manager& hooks = hostContext.Runner.Machine->GetHookManager();
         // Its context and the rest go there too, after the wait, as its hooks may still use
         // them on other threads.
         unload->Worker = std::jthread([&state, &hooks, &revision = revision, mod = std::move(mod)]() mutable
         {
             using namespace std::chrono_literals;
             const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
-            platform::SharedLibrary library = std::move(*mod->Library);
+            runner::platform::SharedLibrary library = std::move(*mod->Library);
             // The title's threads leave its hooks within a frame, unless one of them is in a
             // hook that wraps a long call.
             const bool left = hooks.WaitForHooks(5s);
@@ -525,11 +544,11 @@ namespace foundry::mods
 
     bool ModManager::RequestRestart() const
     {
-        if (!runner.Presentation)
+        if (!hostContext.Presentation)
         {
             return false;
         }
-        runner.Presentation->RequestRestart();
+        hostContext.Presentation->RequestRestart();
         return true;
     }
 
@@ -548,9 +567,18 @@ namespace foundry::mods
 
     bool ModManager::StartMod(const InstalledMod& mod)
     {
+        // A disabled non-reloadable package can still hold its namespace until restart.
+        for (const auto& running : started)
+        {
+            if (running->Package.Info.Namespace == mod.Info.Namespace)
+            {
+                Logger::Error("mods: {} namespace {} still owned by {}", mod.Info.ID, mod.Info.Namespace, running->Package.Info.ID);
+                return false;
+            }
+        }
         const auto begin = std::chrono::steady_clock::now();
-        Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.filename().string());
-        auto library = platform::SharedLibrary::Open(mod.Library);
+        Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.GetName().string());
+        auto library = runner::platform::SharedLibrary::OpenPackage(mod.Library);
         if (!library)
         {
             Logger::Error("mods: {} {} load failed: {}", mod.Info.Name, mod.Info.VersionText, library.error());
@@ -561,6 +589,11 @@ namespace foundry::mods
         if (!module || !module->IsCompatible())
         {
             Logger::Error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            return false;
+        }
+        if (module->Namespace != mod.Info.Namespace)
+        {
+            Logger::Error("mods: {} library namespace '{}' differs from manifest '{}'", mod.Info.ID, module->Namespace, mod.Info.Namespace);
             return false;
         }
         // From Start on, its hooks may run from the library: kept until the
@@ -576,14 +609,28 @@ namespace foundry::mods
         }
         starting->Package = mod;
         starting->Module = module;
-        starting->Hooks = std::make_unique<hooks::OwnedHookGroup>(*runner.Machine);
+        starting->Hooks = std::make_unique<hooks::OwnedHookGroup>(*hostContext.Runner.Machine);
         const std::string& name = starting->Package.Info.ID.empty() ? starting->Package.Info.UUID : starting->Package.Info.ID;
         std::filesystem::path data = mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        starting->Context = std::make_unique<ModContext>(ModContext{ runner, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks });
-        if (!module->Start(*starting->Context))
+        const ModIdentity identity = { name, starting->Package.Info.UUID, starting->Package.Info.Namespace };
+        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
+        bool running = false;
+        if (networkService.Attach(starting->Context->Self))
         {
+            try
+            {
+                running = module->Start(*starting->Context);
+            }
+            catch (...)
+            {
+                Logger::Error("mods: {} threw during startup", name);
+            }
+        }
+        if (!running)
+        {
+            networkService.Detach(starting->Context->Self);
             Logger::Error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
             starting->Hooks.reset();
             if (starting->Library)

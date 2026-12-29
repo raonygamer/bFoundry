@@ -138,6 +138,14 @@ namespace black
         GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
         GPointer<AnimationPalette> Palette; ///< Character animation buffers used by the skinned draw.
 
+        Padding<0xB6 - 0x58> Unknown58; ///< Clip selection and playback state.
+        std::uint8_t FullDetail;        ///< Bypass distance and field-of-view masks during SelectDetail (USA 0x17DA77).
+
+        /// Selects the set of joints BLACK will sample on the next animation step.
+        /// @note USA 0x18021C passes the rig in ESI before sampling. The reduced
+        ///       offscreen mask at 0x17DB1B keeps the firing arm but omits the head and legs.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<WeaponRig>>)>::Resolved SelectDetail;
+
         /// Updates the eight socket frames from the current local animation.
         /// @note USA 0x1DFFF4 and 0x1E675E pass the rig on the stack. 0x17F233 pops four bytes.
         FOUNDRY_API static GFunction<void(GPointer<WeaponRig>)>::Resolved UpdateAttachments;
@@ -162,7 +170,7 @@ namespace black
     static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
     static_assert(offsetof(AnimationPalette, Cursor) == 0x14 && offsetof(AnimationPalette, Sampled) == 0x18 && offsetof(AnimationPalette, Frames) == 0x1C);
     static_assert(offsetof(AnimationPalette, Current) == 0x50 && offsetof(AnimationPalette, First) == 0x54 && offsetof(AnimationPalette, Count) == 0x5E);
-    static_assert(offsetof(WeaponRig, Owner) == 0);
+    static_assert(offsetof(WeaponRig, Owner) == 0 && offsetof(WeaponRig, FullDetail) == 0xB6);
     static_assert(offsetof(WeaponBones, Joints) == 0x34 && offsetof(WeaponRig, Palette) == 0x54);
     static_assert(offsetof(WeaponBones, Weapon) == 0x38 && offsetof(WeaponRig, Weapon) == 0x30);
     static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);

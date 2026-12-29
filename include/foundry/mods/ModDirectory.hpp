@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <cstdint>
@@ -70,7 +72,7 @@ namespace foundry::mods
         /// @param assets Runtime assets directory.
         /// @param transfer Optional test transport.
         /// @return Configured catalogue or an exception for missing or invalid settings.
-        static ModDirectory Open(const std::filesystem::path& mods, const std::filesystem::path& assets, Fetch transfer = {});
+        static ModDirectory Open(const std::filesystem::path& mods, const runner::package::Path& assets, Fetch transfer = {});
 
         /// Visits the public pages in stable order.
         ///

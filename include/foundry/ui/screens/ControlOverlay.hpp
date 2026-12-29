@@ -4,7 +4,7 @@
 #include <foundry/input/controls/GamepadLayout.hpp>
 #include <foundry/ui/scene/Scene.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <optional>
@@ -39,12 +39,12 @@ namespace foundry::ui::screens
         /// Inputs to the cached set of action rows.
         struct Bindings
         {
-            bool Keyboard;                     ///< Select keyboard bindings instead of pad artwork.
-            std::uint64_t Revision;            ///< Keyboard mapping generation.
-            std::uint64_t Language;            ///< Translation generation.
-            runner::ControllerFamily Family;   ///< Artwork family of the selected controller.
-            input::GamepadLayout Layout;       ///< Current physical button permutation.
-            const scene::TextMeasure* Metrics; ///< Available after the game font loads.
+            bool Keyboard;                          ///< Select keyboard bindings instead of pad artwork.
+            std::uint64_t Revision;                 ///< Keyboard mapping generation.
+            std::uint64_t Language;                 ///< Translation generation.
+            foundry::host::ControllerFamily Family; ///< Artwork family of the selected controller.
+            input::GamepadLayout Layout;            ///< Current physical button permutation.
+            const scene::TextMeasure* Metrics;      ///< Available after the game font loads.
         };
 
         /// @copydoc scene::Scene::Update

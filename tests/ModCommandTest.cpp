@@ -1,4 +1,5 @@
 #include <foundry/debug/http/ModCommand.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdlib>
 #include <iostream>
@@ -16,7 +17,7 @@ namespace
         if (!passed)
         {
             std::cerr << "failed: " << what << '\n';
-            std::exit(1);
+            throw runner::tests::Failure{};
         }
     }
 
@@ -38,7 +39,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     // The handlers under test never use the owner.
     alignas(std::max_align_t) static std::byte storage[1];
@@ -71,3 +72,5 @@ int main()
     Expect(!Refuses("my-mod", "echo", echo), "name free again");
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

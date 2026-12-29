@@ -11,7 +11,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Memory.hpp>
@@ -211,6 +211,9 @@ namespace foundry::interface
             std::array<float, 4> Colour; ///< Red, green, blue and opacity used to detect covering fades.
         };
 
+        /// Active temporary views. The runtime owns the count across all loaded libraries.
+        std::atomic<unsigned> Suppressions = 0;
+
         /// The reticle's size, which the options menu changes while the game runs.
         std::atomic<std::int32_t> ReticlePercent = HUDPlacement::MostReticlePercent;
 
@@ -236,7 +239,7 @@ namespace foundry::interface
         /// @param drawing True for interface content and false when returning to the scene.
         void DrawInterface(bool drawing)
         {
-            if (runner::Presentation* const presentation = GetRunner().Presentation)
+            if (foundry::host::Presentation* const presentation = GetHost().Presentation)
             {
                 presentation->SetInterfaceDrawing(drawing);
             }
@@ -304,6 +307,21 @@ namespace foundry::interface
             DrawItem(context.GetRegister(bjit::guest::Register::EBX), context.GetRegister(bjit::guest::Register::ESP));
         });
         return true;
+    }
+
+    HUDSuppression::HUDSuppression() noexcept
+    {
+        Suppressions.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    HUDSuppression::~HUDSuppression()
+    {
+        Suppressions.fetch_sub(1, std::memory_order_relaxed);
+    }
+
+    bool HUDPlacement::IsHidden() const
+    {
+        return Suppressions.load(std::memory_order_relaxed) || (hidden && hidden());
     }
 
     void HUDPlacement::SetReticlePercent(std::int32_t percent) noexcept
@@ -400,7 +418,7 @@ namespace foundry::interface
         const bool native = !flash && !runtimePass;
         const bool placed = native && display && display->Wide && width == display->ViewportWidth;
         placement = { placed ? Centre : -1.f, static_cast<float>(width) };
-        const runner::Presentation* const presentation = GetRunner().Presentation;
+        const foundry::host::Presentation* const presentation = GetHost().Presentation;
         if (native && playerList != 0 && display && display->Height > 0 && presentation)
         {
             const std::uint32_t height = presentation->GetInterfaceSize()[1];
@@ -489,7 +507,7 @@ namespace foundry::interface
 
     void HUDPlacement::Batch(bjit::guest::CallFrame& frame, Shape shape)
     {
-        if (playerList != 0 && !fade && hidden && hidden())
+        if (playerList != 0 && !fade && IsHidden())
         {
             return;
         }

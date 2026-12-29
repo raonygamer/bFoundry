@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/interface/artwork/ArtworkIndex.hpp>
@@ -54,7 +56,7 @@ namespace foundry::interface
         /// Reads the artwork before the title runs, leaving an unloaded atlas on missing or damaged data.
         ///
         /// @param assets Assets directory containing prompts/icons.bin.
-        explicit PromptAtlas(const std::filesystem::path& assets)
+        explicit PromptAtlas(const runner::package::Path& assets)
         {
             Load(assets);
         }
@@ -122,7 +124,7 @@ namespace foundry::interface
         ///
         /// @param assets Root of the runtime's assets.
         /// @return False on an empty, unreadable, oversized or malformed artwork file.
-        bool Load(const std::filesystem::path& assets);
+        bool Load(const runner::package::Path& assets);
 
         std::mutex mutex; ///< Serializes texture creation and listener changes.
         /// Swizzled A8 masks awaiting upload to the title.

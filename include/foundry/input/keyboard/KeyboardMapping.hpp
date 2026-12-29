@@ -5,7 +5,7 @@
 #include <foundry/input/controls/ModAction.hpp>
 #include <foundry/input/keyboard/KeyboardLayout.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <atomic>
@@ -27,7 +27,7 @@ namespace foundry::input
     /// What the keys press, as the console's controller.
     struct KeyboardSample
     {
-        runner::ControllerPad Pad; ///< Simulated button pressures, digital mask and stick positions.
+        foundry::host::ControllerPad Pad; ///< Simulated button pressures, digital mask and stick positions.
         /// The pause key is held.
         bool Pause = false;
         /// A key bound to the controller is held.

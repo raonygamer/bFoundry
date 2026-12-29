@@ -10,7 +10,7 @@
 #include <optional>
 #include <utility>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -48,7 +48,7 @@ namespace foundry::input
         /// @param activeDevice Tracks the source of pointer events.
         /// @param desktopKeys Receives wheel taps and reports button state.
         /// @param keyboardPad Keyboard emulation to suspend on focus loss.
-        DesktopWindow(runner::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept;
+        DesktopWindow(foundry::host::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept;
         /// Releases capture, shows the system cursor and ends text collection.
         ~DesktopWindow();
         /// Leaves one owner responsible for restoring the cursor.
@@ -177,7 +177,7 @@ namespace foundry::input
         /// Drops motion accumulated for the previous pointer owner under the polling lock.
         void ResetMotion();
 
-        runner::Input& input;                     ///< Host service controlling pointer capture and text collection.
+        foundry::host::Input& input;              ///< Host service controlling pointer capture and text collection.
         ActiveDevice& device;                     ///< Determines whether the desktop owns the visible pointer.
         DesktopKeys& keys;                        ///< Routes wheel taps and filters touchpad clicks.
         KeyboardPad& pad;                         ///< Keyboard report suspended on focus loss.

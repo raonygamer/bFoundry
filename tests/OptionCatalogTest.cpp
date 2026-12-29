@@ -3,6 +3,7 @@
 #include <foundry/ui/options/OptionNavigator.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 #include <foundry/ui/screens/OptionsMenu.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -23,7 +24,7 @@ namespace
         if (!condition)
         {
             std::fprintf(stderr, "options: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 
@@ -143,9 +144,11 @@ namespace
 /// Runs the options integration checks.
 ///
 /// @return Success after every check passes.
-int main()
+static int Run()
 {
     SharedPages();
     ModTabs();
     return EXIT_SUCCESS;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

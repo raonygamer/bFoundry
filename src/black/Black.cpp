@@ -4,6 +4,7 @@
 #include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
 #include <foundry/black/ProjectilePool.hpp>
+#include <foundry/black/PropAction.hpp>
 #include <foundry/black/SceneEffects.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
@@ -143,11 +144,15 @@ namespace black
 
     constinit decltype(Character::Impact) Character::Impact = { "Character::impact", Stdcall, { { 0x001DFC30 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 14 8B 83 B4" } };
 
+    constinit decltype(Character::PlayerImpact) Character::PlayerImpact = { "Character::playerImpact", Stdcall, { { 0x001ED700 }, "55 8B EC 83 E4 F0 83 EC 38 56 57 8B F9 8B 87 84 03 00 00 85 C0" } };
+
     constinit decltype(Character::Crush) Character::Crush = { "Character::crush", Stdcall, { { 0x001D6000 }, "F3 0F 10 05 ? ? ? ? 0F 2F 44 24 04 77 6F 8B 82 84 03 00 00 85 C0 75 65 8B 82 24 03 00 00" } };
 
     constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
 
     constinit decltype(CompoundProp::Damage) CompoundProp::Damage = { "CompoundProp::damage", Stdcall, { { 0x001E5070 }, "83 EC 14 53 8B 5C 24 1C 56 8B F0 8B 8E A0 01 00" } };
+
+    constinit decltype(PropAction::Methods) PropAction::Methods = { "PropAction::methods", 0x0028EF58 };
 
     constinit decltype(AreaTrigger::Methods) AreaTrigger::Methods = { "AreaTrigger::methods", 0x0028EF88 };
 
@@ -163,6 +168,7 @@ namespace black
 
     constinit decltype(Game::ResumeStreaming) Game::ResumeStreaming = { "Game::resumeStreaming", Stdcall, { { 0x001BE8F0 }, "A1 ? ? ? ? 8A 88 C9 10 02 00 84 C9 74 0A C7 80 8C 10 02 00 02 00 00 00 C3" } };
 
+    constinit decltype(WeaponRig::SelectDetail) WeaponRig::SelectDetail = { "WeaponRig::selectDetail", Cdecl, { { 0x0017DA70 }, "6A 01 E8 ? ? ? ? 8A 86 B6 00 00 00 33 C9 83 C4 04 3A C1" } };
     constinit decltype(WeaponRig::UpdateAttachments) WeaponRig::UpdateAttachments = { "WeaponRig::updateAttachments", Stdcall, { { 0x0017F0A0 }, "55 8B EC 83 E4 F0 81 EC 74 01 00 00 53 8B 5D 08 56 57 83 C3 30" } };
     constinit decltype(WeaponRig::Request) WeaponRig::Request = { "WeaponRig::request", Cdecl, { { 0x0017F270 }, "83 EC 10 56 8B F1 8B 4E 54 C6 44 24 04 00 8B 51" } };
 
@@ -434,6 +440,8 @@ namespace black
 
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
+    /// @note Player initialization at 0x1E6850 passes the character in ESI after setting its diameter.
+    constinit decltype(Character::RefreshCollider) Character::RefreshCollider = { "Character::refreshCollider", Cdecl, { 0x001BE010, "55 8B EC 83 E4 F0 83 EC 1C 8B 86 B8 00 00 00 8B 48 58 83 39 05" } };
     /// @note Passed in EDX to the pool check at 0x1B264B.
     constinit decltype(Character::SetPosition) Character::SetPosition = { "Character::setPosition", Cdecl, { 0x001CE660, "55 8B EC 83 E4 F0 83 EC 28 0F 28 00 56 8B F1 57" } };
     constinit decltype(Character::TakeDamage) Character::TakeDamage = { "Character::takeDamage", Stdcall, { 0x001E74B0, "55 8B EC 83 E4 F0 83 EC 74 8B 55 14 0F 57 C0 53" } };
@@ -442,6 +450,8 @@ namespace black
     constinit decltype(FormationMember::Destination) FormationMember::Destination = { "FormationMember::destination", Stdcall, { 0x001A0050, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 8B 5D 08 56" } };
     constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
     constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
+    constinit decltype(ThreatList::Nearest) ThreatList::Nearest = { "ThreatList::nearest", Cdecl, { 0x001C2F30, "55 8B EC 83 E4 F0 83 EC 24 8B 15 ? ? ? ? F3 0F 10 51 0C 0F 28 21" } };
+    constinit decltype(ThreatList::Gather) ThreatList::Gather = { "ThreatList::gather", Stdcall, { 0x001C30D0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B 3D ? ? ? ? 8B 87 B4 79 00 00" } };
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
     constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
     constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
@@ -516,6 +526,7 @@ namespace black
     constinit GFunction<void(std::uint32_t)>::Resolved World::WaitForLoader = { "World::waitForLoader", Stdcall, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } };
 
     /// @note push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
+    constinit decltype(WeaponInstance::Melee) WeaponInstance::Melee = { "WeaponInstance::melee", Stdcall, { { 0x001E2D80 }, "55 8B EC 83 E4 F0 81 EC AC 00 00 00 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" } };
     constinit GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved WeaponInstance::UpdateFire = { "WeaponInstance::updateFire", Stdcall, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } };
     /// @note sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
     constinit GFunction<void(GPointer<AnimationController>)>::Resolved AnimationController::Update = { "AnimationController::update", Stdcall, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } };
@@ -635,6 +646,12 @@ namespace black
     constinit decltype(GunSoundTable::Find) GunSoundTable::Find = { "GunSoundTable::find", Stdcall, { { 0x0013FD40 }, "A1 ? ? ? ? 8B 88 30 5B 00 00 8B 51 08 53 56 33 C0 85 D2" } };
     /// @note The GUID BLACK's PCM waves point at (0x1413C3); ADPCM's is at 0x286180.
     constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
+    /// @note The fourth nonzero codec index in the driver's GUID table, used in first-person weapon banks.
+    constinit decltype(WaveFormat::ADPCM) WaveFormat::ADPCM = { "WaveFormat::adpcm", 0x00286180 };
+    /// @note Takes a voice from the free list and returns a ticket even when starting the voice failed.
+    constinit decltype(SoundQueue::Submit) SoundQueue::Submit = {
+        "SoundQueue::submit", Stdcall, { 0x000BD490, "8B 86 20 20 00 00 53 8B 5C 24 08 55 57 33 FF 85 C0 76 15 48 89 86 20 20 00 00" }
+    };
     /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
     constinit decltype(Wave::Create) Wave::Create = {
         "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 ? ? ? ? E8 ? ? ? ? 83 C4 18 C3" }
@@ -691,6 +708,8 @@ namespace black
             &SoundDictionary::Search,
             &GunSoundTable::Find,
             &WaveFormat::PCM,
+            &WaveFormat::ADPCM,
+            &SoundQueue::Submit,
             &Wave::Create,
             &Wave::Destroy,
             &WavePlacement::Preset,
@@ -780,16 +799,19 @@ namespace black
             &Character::QueueBlast,
             &Character::Blast,
             &Character::Impact,
+            &Character::PlayerImpact,
             &Character::Crush,
             &CompactProp::Damage,
             &CompoundProp::Damage,
             &AreaTrigger::Methods,
+            &PropAction::Methods,
             &SceneAction::Type31,
             &SceneAction::Type32,
             &AreaTrigger::Unit,
             &AreaTrigger::Crosses,
             &AreaTrigger::Test,
             &Game::ResumeStreaming,
+            &WeaponRig::SelectDetail,
             &WeaponRig::UpdateAttachments,
             &WeaponRig::Request,
             &AIManager::ReportShot,
@@ -813,6 +835,7 @@ namespace black
             &ProfileManager::Current,
             &ProfileManager::Sign,
             &ProfileManager::Verify,
+            &WeaponInstance::Melee,
             &WeaponInstance::UpdateFire,
             &AnimationController::Update,
             &WeaponInstance::Release,
@@ -832,12 +855,15 @@ namespace black
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,
+            &Character::RefreshCollider,
             &Character::SetPosition,
             &Character::TakeDamage,
             &Character::Die,
             &FormationMember::Destination,
             &AIBrain::Animate,
             &AIBrain::Perceive,
+            &ThreatList::Nearest,
+            &ThreatList::Gather,
             &CharacterPool::Create,
             &CharacterPool::MakeRoom,
             &CharacterPool::Release,

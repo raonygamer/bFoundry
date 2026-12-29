@@ -8,6 +8,32 @@
 
 namespace foundry::ui::mods
 {
+    namespace
+    {
+        /// Keeps the package's library credits separate from resolved mod requirements.
+        ///
+        /// @param directory Root of this installed version.
+        /// @param requirements Mod names and version ranges resolved by the manager.
+        /// @return Paragraphs for the dependency area of the card.
+        std::vector<std::string> DescribeDependencies(const runner::package::Path& directory, std::vector<std::string> requirements = {})
+        {
+            for (auto& requirement : requirements)
+                requirement.insert(0, "Requires ");
+            const auto labels = foundry::mods::Manifest::ReadDeclaredDependencies(directory / "mod.json");
+            if (!labels.empty())
+            {
+                auto& libraries = requirements.emplace_back("Libraries   ");
+                for (std::size_t index = 0; index < labels.size(); ++index)
+                {
+                    if (index != 0)
+                        libraries += ", ";
+                    libraries += labels[index];
+                }
+            }
+            return requirements;
+        }
+    }
+
     void ModCatalog::Refresh(const foundry::mods::ModManager& manager, std::string_view runtimeUpdate)
     {
         entries.clear();
@@ -29,7 +55,11 @@ namespace foundry::ui::mods
             .AlwaysActive = true,
             .Runtime = true,
         });
-        if (!runtimeUpdate.empty())
+        if (runtimeUpdate.empty())
+        {
+            entries.front().Dependencies = DescribeDependencies(manager.GetRuntimeDirectory());
+        }
+        else
         {
             auto& entry = entries.front();
             entry.Version = runtimeUpdate;
@@ -39,7 +69,8 @@ namespace foundry::ui::mods
         for (foundry::mods::ModEntry& mod : manager.GetEntries())
         {
             const foundry::mods::Manifest& info = mod.Package.Info;
-            entries.push_back({ info.UUID, info.Name, std::move(mod.Status), mod.Package.Bundled ? "Bundled" : "Mod folder", info.VersionText, info.Author, info.ID, info.Description, std::move(mod.Blocker), std::move(mod.Dependencies), mod.Enabled, info.AlwaysActive, !mod.Reloadable });
+            auto dependencies = DescribeDependencies(mod.Package.Directory, std::move(mod.Dependencies));
+            entries.push_back({ info.UUID, info.Name, std::move(mod.Status), mod.Package.Bundled ? "Bundled" : "Mod folder", info.VersionText, info.Author, info.ID, info.Description, std::move(mod.Blocker), std::move(dependencies), mod.Enabled, info.AlwaysActive, !mod.Reloadable });
         }
     }
 
@@ -72,6 +103,8 @@ namespace foundry::ui::mods
             entry.Description = release.Summary;
             entry.Bytes = release.Size;
             entry.Details = release.Details;
+            if (present && previous->Version == release.Version)
+                entry.Dependencies = previous->Dependencies;
             entry.Available = (!present || upgrade) && entry.Details->Active.Compatible;
             if (!entry.Details->Active.Compatible)
                 entry.Status = "Unavailable on this platform";
@@ -128,9 +161,8 @@ namespace foundry::ui::mods
             lines.push_back({ active.Platforms.empty() ? "Platforms not listed" : "Platforms   " + active.Platforms, active.Compatible ? Body : Notice });
             lines.emplace_back();
             lines.push_back({ entry.Details->Description.empty() ? entry.Description : entry.Details->Description });
-            return lines;
         }
-        if (!entry.Description.empty())
+        else if (!entry.Description.empty())
             lines.push_back({ entry.Description });
         if ((entry.RequiresRestart && !entry.AlwaysActive) || !entry.Blocker.empty() || !entry.Dependencies.empty())
         {
@@ -146,7 +178,7 @@ namespace foundry::ui::mods
         }
         for (const std::string& dependency : entry.Dependencies)
         {
-            lines.push_back({ "Requires " + dependency });
+            lines.push_back({ dependency });
         }
         return lines;
     }

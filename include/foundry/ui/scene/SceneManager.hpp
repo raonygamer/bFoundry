@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
     class Presentation;
@@ -56,7 +56,7 @@ namespace foundry::ui::scene
         /// @param display Output size provider, null to estimate density from the game viewport.
         /// @param hostInput Keyboard, pointer and text input, null when unavailable.
         /// @param playerControls Player controls and capture, null when unavailable.
-        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* gameCanvas, runner::Presentation* display, runner::Input* hostInput, input::Controls* playerControls);
+        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* gameCanvas, foundry::host::Presentation* display, foundry::host::Input* hostInput, input::Controls* playerControls);
         /// Discards pending operations, closes active scenes and releases input capture and text entry.
         ~SceneManager();
         /// Keeps callbacks and scene ownership tied to one stack.
@@ -223,11 +223,11 @@ namespace foundry::ui::scene
         /// @param on Whether to gather text input.
         void SetTextInput(bool on);
 
-        interface::GameCanvas* canvas;        ///< Optional drawing service borrowed from the runtime.
-        runner::Presentation* presentation;   ///< Optional source of the fitted picture's output dimensions.
-        runner::Input* input;                 ///< Borrowed host keyboard, text and pointer source.
-        input::Controls* controls;            ///< Borrowed player input and capture service.
-        const ButtonGlyphs* glyphs = nullptr; ///< Optional atlas lookup for active-device prompts.
+        interface::GameCanvas* canvas;             ///< Optional drawing service borrowed from the runtime.
+        foundry::host::Presentation* presentation; ///< Optional source of the fitted picture's output dimensions.
+        foundry::host::Input* input;               ///< Borrowed host keyboard, text and pointer source.
+        input::Controls* controls;                 ///< Borrowed player input and capture service.
+        const ButtonGlyphs* glyphs = nullptr;      ///< Optional atlas lookup for active-device prompts.
         /// Its state as the scenes were last recorded.
         std::uint64_t glyphState = 0;
         std::unique_ptr<InputSampler> sampler; ///< Tracks input transitions across frames.

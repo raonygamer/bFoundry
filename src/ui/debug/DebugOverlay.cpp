@@ -1,4 +1,5 @@
 #include <foundry/black/PickupManager.hpp>
+#include <foundry/ui/debug/DebugMenuAccess.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/DebugTab.hpp>
 #include <foundry/ui/debug/FunctionBrowser.hpp>
@@ -36,7 +37,7 @@
 
 #include <bjit/Magnum.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <array>
@@ -2243,7 +2244,7 @@ namespace foundry::ui::debug
         };
     }
 
-    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont) :
+    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, foundry::host::Input* hostInput, text::NativeFont* nativeFont) :
         scenes(sceneManager),
         pages(registry),
         tools(missionTools),
@@ -2277,13 +2278,38 @@ namespace foundry::ui::debug
         {
             shown = nullptr;
         }
-        world.Update();
         const bool toggleHeld = input && input->IsKeyHeld(input::keys::F7);
         const bool pressed = toggleHeld && !held;
         held = toggleHeld;
         const bool watchKey = input && input->IsKeyHeld(input::keys::F4);
         const bool watch = watchKey && !watchHeld;
         watchHeld = watchKey;
+        DebugMenuAccess access;
+        GetRuntime().GetEvents().Publish(access);
+        if (access.IsDenied())
+        {
+            if (!denied)
+            {
+                denied = true;
+                if (shown)
+                {
+                    scenes.Remove(*shown);
+                    shown = nullptr;
+                }
+                layers = {};
+                tools.GetCamera().SetFlying(false);
+                tools.GetCamera().SetViewmodelHidden(false);
+                tools.GetPlayer().SetInvulnerable(false);
+                tools.GetPlayer().SetEndlessAmmo(false);
+                tools.GetEnemies().ClearOverrides();
+                tools.GetPhysics().Stop();
+                tools.GetScene().Clear();
+                world.Update();
+            }
+            return;
+        }
+        denied = false;
+        world.Update();
         if (IsOpen())
         {
             if (watch)

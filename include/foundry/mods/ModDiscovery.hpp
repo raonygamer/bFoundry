@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/mods/Manifest.hpp>
@@ -14,8 +16,8 @@ namespace foundry::mods
     struct InstalledMod
     {
         Manifest Info;                   ///< Validated package metadata.
-        std::filesystem::path Directory; ///< Root containing mod.json and the shared library.
-        std::filesystem::path Library;   ///< Host executable resolved within the package root.
+        runner::package::Path Directory; ///< Root containing mod.json and the shared library.
+        runner::package::Path Library;   ///< Host executable resolved within the package root.
         /// In the mods folder's bundled folder, where bRunner's own mods are.
         bool Bundled = false;
     };

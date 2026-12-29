@@ -55,7 +55,7 @@ namespace foundry::fixes
             { 0x00177C24, "F3 0F 10 05 ? ? ? ? 68 CD CC CC 3E" },
             Blend,
         };
-        if (GetRunner().Direct3D && game::Present(game::CodeSearch(*GetRunner().Machine), "viewmodel glow", Sites))
+        if (GetHost().Direct3D && game::Present(game::CodeSearch(*GetRunner().Machine), "viewmodel glow", Sites))
             hooks.HookInstruction(Blend.Address, GlowHistory{});
     }
 }

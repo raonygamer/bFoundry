@@ -4,7 +4,7 @@
 
 #include <foundry/input/dualsense/Touchpad.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <atomic>
 #include <cstdint>
@@ -13,7 +13,7 @@
 
 namespace foundry::input
 {
-    /// A change of the mouse's, as polled: the buttons that went down and up, as runner::MouseButton bits, and
+    /// A change of the mouse's, as polled: the buttons that went down and up, as foundry::host::MouseButton bits, and
     /// whether it moved or its wheel turned.
     struct PointerPacket
     {
@@ -41,13 +41,13 @@ namespace foundry::input
         /// @param pad Current report after trigger startup filtering.
         /// @param previous Last physical report on the same port.
         /// @return True when activity switches control to the pad.
-        bool Observe(const runner::ControllerPad& pad, const runner::ControllerPad& previous) noexcept;
+        bool Observe(const foundry::host::ControllerPad& pad, const foundry::host::ControllerPad& previous) noexcept;
 
         /// Tracks the last controller, touch contacts and disconnections.
         ///
         /// @param event Event from the host device queue.
         /// @return True when a touch event switches input to the controller.
-        bool Gamepad(const runner::ControllerEvent& event);
+        bool Gamepad(const foundry::host::ControllerEvent& event);
 
         /// @param device Current controller connection.
         /// @param doubleTap Whether a second tap can have a separate meaning.

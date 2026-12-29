@@ -8,6 +8,8 @@ The graph shows the last 120 title frame intervals in milliseconds, newest on th
 
 CPU shows how many cores bRunner used on average. TITLE shows the title thread’s share of one core. GPU time comes from completed Vulkan frames, smoothed over recent samples. Where available, the GPU percentage and clock are device-wide readings. On supported Adreno devices the two MHz readings show the current clock and its current ceiling. Linux can report CPU and GPU temperatures in Celsius. Android HEAT measures thermal pressure relative to the severe throttling threshold (100%). OS THROTTLE is Android’s reported thermal state. The GPU ceiling can change even when Android reports NONE. Unsupported sensors are omitted.
 
+Launch with `--cheats` to enable F7. Mods can deny access for a session through [DebugMenuAccess](../include/foundry/ui/debug/DebugMenuAccess.hpp). A denial closes the workspace, including pinned tools, and clears active player, camera and enemy overrides. F2 and F3 remain available without the flag. The authenticated HTTP debugger has its own launch options.
+
 F7 switches between gameplay and an interactive workspace. Use the launcher to open a tool or bring one forward. You can leave as many tools open as you need. The game continues running unless you stop it with the instruction debugger.
 
 - Drag a title bar to move a window. Drop it on an edge or corner to dock. Drag the title away to undock. Drag the lower right grip to resize. MAX fills the desktop and FREE restores the floating size.

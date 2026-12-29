@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-namespace runner::platform
+namespace foundry::host::platform
 {
     class Window;
 }
@@ -42,7 +42,7 @@ namespace foundry::mods
     public:
         /// @param rules Mod storage and settings callbacks.
         /// @param dialogWindow Borrowed window for file selection, null for a headless host.
-        explicit CachePresets(CacheFormat rules, runner::platform::Window* dialogWindow = nullptr);
+        explicit CachePresets(CacheFormat rules, foundry::host::platform::Window* dialogWindow = nullptr);
         /// Cancels and joins any worker before returning.
         ~CachePresets();
         CachePresets(const CachePresets&) = delete;

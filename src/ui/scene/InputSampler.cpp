@@ -2,7 +2,7 @@
 
 #include <foundry/input/Controls.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <initializer_list>
@@ -19,15 +19,15 @@ namespace foundry::ui::scene
         /// Minimum pressure for A or B, matching the controller ports.
         constexpr std::uint8_t AnalogThreshold = 64;
 
-        constexpr runner::KeyPosition Enter = 0x28;       ///< USB usage for main keyboard confirmation.
-        constexpr runner::KeyPosition Escape = 0x29;      ///< USB usage for cancel.
-        constexpr runner::KeyPosition Backspace = 0x2A;   ///< USB usage for cancel outside text entry.
-        constexpr runner::KeyPosition Space = 0x2C;       ///< USB usage for the alternate confirmation key.
-        constexpr runner::KeyPosition Right = 0x4F;       ///< USB usage for navigating right.
-        constexpr runner::KeyPosition Left = 0x50;        ///< USB usage for navigating left.
-        constexpr runner::KeyPosition Down = 0x51;        ///< USB usage for navigating down.
-        constexpr runner::KeyPosition Up = 0x52;          ///< USB usage for navigating up.
-        constexpr runner::KeyPosition KeypadEnter = 0x58; ///< USB usage for numeric keypad confirmation.
+        constexpr foundry::host::KeyPosition Enter = 0x28;       ///< USB usage for main keyboard confirmation.
+        constexpr foundry::host::KeyPosition Escape = 0x29;      ///< USB usage for cancel.
+        constexpr foundry::host::KeyPosition Backspace = 0x2A;   ///< USB usage for cancel outside text entry.
+        constexpr foundry::host::KeyPosition Space = 0x2C;       ///< USB usage for the alternate confirmation key.
+        constexpr foundry::host::KeyPosition Right = 0x4F;       ///< USB usage for navigating right.
+        constexpr foundry::host::KeyPosition Left = 0x50;        ///< USB usage for navigating left.
+        constexpr foundry::host::KeyPosition Down = 0x51;        ///< USB usage for navigating down.
+        constexpr foundry::host::KeyPosition Up = 0x52;          ///< USB usage for navigating up.
+        constexpr foundry::host::KeyPosition KeypadEnter = 0x58; ///< USB usage for numeric keypad confirmation.
 
         /// Maps a menu command into the sampled arrays.
         ///
@@ -53,20 +53,20 @@ namespace foundry::ui::scene
         std::array<bool, SceneInput::ActionCount> heldActions = {};
         if (controls)
         {
-            const runner::ControllerPad pad = controls->GetPorts().GetActivePad();
+            const foundry::host::ControllerPad pad = controls->GetPorts().GetActivePad();
             const auto digital = [&pad](std::uint16_t bit)
             {
                 return (pad.Buttons & bit) != 0;
             };
-            heldActions[At(MenuAction::Up)] = digital(runner::ControllerPad::DpadUp) || pad.LeftY > StickThreshold;
-            heldActions[At(MenuAction::Down)] = digital(runner::ControllerPad::DpadDown) || pad.LeftY < -StickThreshold;
-            heldActions[At(MenuAction::Left)] = digital(runner::ControllerPad::DpadLeft) || pad.LeftX < -StickThreshold;
-            heldActions[At(MenuAction::Right)] = digital(runner::ControllerPad::DpadRight) || pad.LeftX > StickThreshold;
-            heldActions[At(MenuAction::Confirm)] = pad.Analog[runner::ControllerPad::A] >= AnalogThreshold;
-            heldActions[At(MenuAction::Back)] = pad.Analog[runner::ControllerPad::B] >= AnalogThreshold || digital(runner::ControllerPad::Back);
-            heldActions[At(MenuAction::Start)] = digital(runner::ControllerPad::Start);
+            heldActions[At(MenuAction::Up)] = digital(foundry::host::ControllerPad::DpadUp) || pad.LeftY > StickThreshold;
+            heldActions[At(MenuAction::Down)] = digital(foundry::host::ControllerPad::DpadDown) || pad.LeftY < -StickThreshold;
+            heldActions[At(MenuAction::Left)] = digital(foundry::host::ControllerPad::DpadLeft) || pad.LeftX < -StickThreshold;
+            heldActions[At(MenuAction::Right)] = digital(foundry::host::ControllerPad::DpadRight) || pad.LeftX > StickThreshold;
+            heldActions[At(MenuAction::Confirm)] = pad.Analog[foundry::host::ControllerPad::A] >= AnalogThreshold;
+            heldActions[At(MenuAction::Back)] = pad.Analog[foundry::host::ControllerPad::B] >= AnalogThreshold || digital(foundry::host::ControllerPad::Back);
+            heldActions[At(MenuAction::Start)] = digital(foundry::host::ControllerPad::Start);
         }
-        const auto key = [this](runner::KeyPosition position)
+        const auto key = [this](foundry::host::KeyPosition position)
         {
             return keys[position];
         };
@@ -90,7 +90,7 @@ namespace foundry::ui::scene
         {
             for (std::size_t position = 1; position < SceneInput::KeyCount; ++position)
             {
-                heldKeys[position] = input->IsKeyHeld(static_cast<runner::KeyPosition>(position));
+                heldKeys[position] = input->IsKeyHeld(static_cast<foundry::host::KeyPosition>(position));
             }
         }
         const std::bitset<SceneInput::KeyCount> previousKeys = fresh ? heldKeys : keys;
@@ -142,7 +142,7 @@ namespace foundry::ui::scene
                 sampled.pointer = Point{ (*cursor)[0] * width, (*cursor)[1] * 480.f };
             }
             const std::uint32_t suppressed = controls ? controls->GetDevice().GetSuppressedButtons() : 0;
-            leftHeld = (input->GetMouseButtons() & ~suppressed & static_cast<std::uint32_t>(runner::MouseButton::Left)) != 0;
+            leftHeld = (input->GetMouseButtons() & ~suppressed & static_cast<std::uint32_t>(foundry::host::MouseButton::Left)) != 0;
         }
         sampled.pointerMoved = !fresh && sampled.pointer && sampled.pointer != pointer;
         sampled.clicked = leftHeld && !button && !fresh;

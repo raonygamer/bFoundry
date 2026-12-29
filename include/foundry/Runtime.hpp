@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/Features.hpp>
@@ -18,11 +20,17 @@
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
-#include <runner/Context.hpp>
+#include <foundry/host/Context.hpp>
 
 #include <filesystem>
 #include <memory>
 #include <optional>
+
+namespace foundry::network
+{
+    class NetworkContextRegistry;
+    class NetworkService;
+}
 
 namespace foundry::debug
 {
@@ -33,6 +41,11 @@ namespace foundry::debug
 namespace foundry::debug::http
 {
     class Server;
+}
+
+namespace foundry::ui::screens
+{
+    class UpdatePrompt;
 }
 
 namespace foundry::ui::debug
@@ -54,11 +67,18 @@ namespace foundry
     public:
         /// Creates the runtime and starts the enabled mods in dependency order.
         ///
-        /// @param runner Context kept alive by bRunner through shutdown.
+        /// @param session Platform and title services kept alive through shutdown.
         /// @param modsFolder Directory containing the installed mod packages.
         /// @param own Root of the runtime package.
         /// @param manifest Runtime package manifest used to resolve dependencies and data paths.
-        Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
+        Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest);
+        /// Create the runtime with a launch-time decision about local debug input.
+        /// @param session Platform and title services kept alive through shutdown.
+        /// @param modsFolder Directory containing the installed mod packages.
+        /// @param own Root of the runtime package.
+        /// @param manifest Runtime package manifest used to resolve dependencies and data paths.
+        /// @param cheats Allow the interactive debug workspace on a windowed session.
+        Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest, bool cheats);
         /// Stops the mods after title execution, before removing feature and fix hooks.
         ~Runtime();
         /// Keeps a single owner of the running title's services.
@@ -176,6 +196,9 @@ namespace foundry
             return imports;
         }
 
+        /// @return Network services registered by active mods on the title thread.
+        network::NetworkContextRegistry& GetNetworkContexts() noexcept;
+
         /// Retrieves the manager responsible for mod lifetimes.
         ///
         /// @return Manager of installed packages and active modules.
@@ -206,7 +229,7 @@ namespace foundry
         /// Symbol registry initialized before any service calls or hooks title code.
         GSymbolTable symbols;
         fixes::GameFixes fixes; ///< Compatibility adjustments for running the console title on the host.
-        /// Translation rules omitted when disabled for comparison in the runner.
+        /// Translation rules omitted when disabled for comparison in the session.
         std::optional<translation::TranslationRules> translation;
         /// Front-end update dispatcher kept alive until its clients are gone.
         ui::FrontEndUpdate frontEnd;
@@ -229,12 +252,25 @@ namespace foundry
         std::unique_ptr<ui::debug::DebugOverlay> debug;
         /// F8 and F9 overlays removed before the other screens.
         std::unique_ptr<ui::debug::LogOverlays> logs;
-        mods::ModManager mods; ///< Mod lifetimes ending before the services their callbacks use.
+
+        /// Keeps GetRuntime available until the last mod has stopped, even on startup failure.
+        struct Publication
+        {
+            /// @param runtime Session whose services are ready for mod callbacks.
+            explicit Publication(Runtime& runtime) noexcept;
+            /// Clears the reference once no more callbacks are possible.
+            ~Publication();
+        };
+
+        std::unique_ptr<network::NetworkService> networkService; ///< Outlives mod network handlers.
+        Publication publication;                                 ///< Runtime reference shared with active mods.
+        mods::ModManager mods;                                   ///< Mod lifetimes ending before the services their callbacks use.
         /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
-        mods::ModImports imports;                               ///< Package picker and staging work completed before the manager is destroyed.
-        std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
-        std::unique_ptr<debug::http::Server> server;            ///< Stops before all services it can query.
+        mods::ModImports imports;                                ///< Package picker and staging work completed before the manager is destroyed.
+        std::unique_ptr<ui::debug::InstructionPanel> inspector;  ///< Independent inspector owned by the window thread.
+        std::unique_ptr<debug::http::Server> server;             ///< Stops before all services it can query.
+        std::unique_ptr<ui::screens::UpdatePrompt> updatePrompt; ///< Joins the transfer before the presentation and event bus stop.
     };
 
     /// Provides access to runtime services from mod startup through shutdown.

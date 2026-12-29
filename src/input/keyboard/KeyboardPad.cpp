@@ -30,11 +30,11 @@ namespace foundry::input
         }
         if (pause == PauseAction::Start)
         {
-            sample.Pad.Buttons |= runner::ControllerPad::Start;
+            sample.Pad.Buttons |= foundry::host::ControllerPad::Start;
         }
         else if (pause == PauseAction::Back && menu)
         {
-            sample.Pad.Analog[runner::ControllerPad::B] = 255;
+            sample.Pad.Analog[foundry::host::ControllerPad::B] = 255;
         }
     }
 
@@ -72,11 +72,11 @@ namespace foundry::input
         ApplyPause(result, menu);
         if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < confirmUntil)
         {
-            result.Pad.Analog[runner::ControllerPad::A] = 255;
+            result.Pad.Analog[foundry::host::ControllerPad::A] = 255;
         }
         if ((!playing && !typing && back) || mouseBack)
         {
-            result.Pad.Analog[runner::ControllerPad::B] = 255;
+            result.Pad.Analog[foundry::host::ControllerPad::B] = 255;
         }
         if (!playing)
         {

@@ -2,7 +2,7 @@
 
 #include <foundry/input/controls/Chord.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <bitset>
 #include <mutex>
@@ -136,7 +136,7 @@ namespace foundry::input
         /// @param pad Physical controller report, with consumed presses removed on return.
         /// @param playing False when menus or other input owners take precedence.
         /// @return Keys to exclude from the built-in bindings for this poll.
-        static KeyMask Filter(const DesktopKeys* keys, runner::ControllerPad& pad, bool playing) noexcept;
+        static KeyMask Filter(const DesktopKeys* keys, foundry::host::ControllerPad& pad, bool playing) noexcept;
 
     private:
         friend class BindingResolver;

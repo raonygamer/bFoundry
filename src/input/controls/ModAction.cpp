@@ -183,7 +183,7 @@ namespace foundry::input
         }
     }
 
-    KeyMask ModAction::Filter(const DesktopKeys* keys, runner::ControllerPad& pad, bool playing) noexcept
+    KeyMask ModAction::Filter(const DesktopKeys* keys, foundry::host::ControllerPad& pad, bool playing) noexcept
     {
         // Standalone consumers use the same matching and release rules as the title.
         static thread_local BindingResolver Resolver;

@@ -19,7 +19,7 @@ namespace foundry::input
     /// Most simultaneous controls accepted for a single binding.
     inline constexpr unsigned ChordLimit = 3;
 
-    /// The console's sixteen inputs come first, followed by runner::ControllerEvent::Extra, then gestures.
+    /// The console's sixteen inputs come first, followed by foundry::host::ControllerEvent::Extra, then gestures.
     enum class PadInput : unsigned
     {
         Click = 16, ///< Mechanical touchpad click.

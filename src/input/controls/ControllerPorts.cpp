@@ -14,7 +14,7 @@
 
 namespace foundry::input
 {
-    using runner::ControllerPad;
+    using foundry::host::ControllerPad;
 
     decltype(ControllerPorts::Actions) ControllerPorts::Actions = {};
 
@@ -23,7 +23,7 @@ namespace foundry::input
         return port < PortCount ? Actions[port].load(std::memory_order_relaxed) : 0;
     }
 
-    ControllerPorts::ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept :
+    ControllerPorts::ControllerPorts(foundry::host::Input& hostInput, const Parts& components) noexcept :
         input(hostInput),
         parts(components)
     {
@@ -34,7 +34,7 @@ namespace foundry::input
     void ControllerPorts::PollEvents()
     {
         std::scoped_lock lock(eventMutex);
-        std::array<runner::ControllerEvent, 64> events;
+        std::array<foundry::host::ControllerEvent, 64> events;
         while (const std::size_t count = input.TakeControllerEvents(events))
         {
             for (std::size_t i = 0; i < count; i++)
@@ -55,12 +55,12 @@ namespace foundry::input
         }
     }
 
-    runner::ControllerInfo ControllerPorts::GetActiveController() const
+    foundry::host::ControllerInfo ControllerPorts::GetActiveController() const
     {
         const std::uint32_t selected = parts.Device.GetSelectedGamepad();
         for (std::uint32_t port = 0; selected != 0 && port < PortCount; port++)
         {
-            const runner::ControllerInfo info = input.Controller(port);
+            const foundry::host::ControllerInfo info = input.Controller(port);
             if (info.Device == selected)
             {
                 return info;
@@ -69,9 +69,9 @@ namespace foundry::input
         return input.Controller(0);
     }
 
-    runner::ControllerPad ControllerPorts::GetActivePad() const
+    foundry::host::ControllerPad ControllerPorts::GetActivePad() const
     {
-        const runner::ControllerInfo active = GetActiveController();
+        const foundry::host::ControllerInfo active = GetActiveController();
         std::uint32_t port = 0;
         for (std::uint32_t i = 0; active.Device != 0 && i < PortCount; i++)
         {
@@ -116,7 +116,7 @@ namespace foundry::input
         return button >= 0 && button < 16 && Held(GetActivePad(), button);
     }
 
-    bool ControllerPorts::Held(const runner::ControllerPad& pad, std::int32_t button) noexcept
+    bool ControllerPorts::Held(const foundry::host::ControllerPad& pad, std::int32_t button) noexcept
     {
         // Past a quarter of the analog buttons' travel.
         return button < 8 ? pad.Analog[button] >= 64 : (pad.Buttons >> (button - 8) & 1) != 0;

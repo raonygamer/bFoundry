@@ -1,16 +1,19 @@
 #include <foundry/Mod.hpp>
+#include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <foundry/mods/PackageImport.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/package/Input.hpp>
+#include <runner/platform/SharedLibrary.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <chrono>
 #include <fstream>
 #include <stdexcept>
 
-int main()
+static int Run()
 {
     namespace fs = std::filesystem;
     using namespace foundry::mods;
@@ -19,13 +22,13 @@ int main()
         return 1;
 
     const std::string uuid = "6a1afe38-933e-4aa2-9efd-1cf263771839";
-    const std::string system(foundry::platform::SharedLibrary::GetSystemName());
+    const std::string system(runner::platform::SharedLibrary::GetSystemName());
     const auto install = [&](const fs::path& folder, const char* version)
     {
         fs::create_directories(folder);
         std::ofstream(folder / "example.so").put('x');
         std::ofstream(folder / "mod.json") << nlohmann::json{
-            { "schema_version", 1 }, { "id", "example" }, { "uuid", uuid }, { "name", "Example" }, { "author", "Tester" }, { "description", "Test mod" }, { "version", version }, { "executables", { { system, "example.so" } } }
+            { "schema_version", 1 }, { "id", "example" }, { "namespace", "sample_mod" }, { "uuid", uuid }, { "name", "Example" }, { "author", "Tester" }, { "description", "Test mod" }, { "version", version }, { "executables", { { system, "example.so" } } }
         };
     };
     const nlohmann::json enabled = { { "enabled", { { uuid, false } } } };
@@ -47,15 +50,28 @@ int main()
     // The active runtime is absent from the child catalog, even after staging its replacement.
     const std::string provider = "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd";
     nlohmann::json manifest = {
-        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "uuid", provider }, { "name", "bFoundry" }, { "author", "Tester" }, { "description", "Test runtime" }, { "version", "1.0.1" }, { "executables", { { system, "runtime.so" } } }
+        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", provider }, { "name", "bFoundry" }, { "author", "Tester" }, { "description", "Test runtime" }, { "version", "1.0.1" }, { "executables", { { system, "runtime.so" } } }
     };
     const auto bundled = mods / "bundled/runtime";
     fs::create_directories(bundled);
     std::ofstream(bundled / "mod.json") << manifest;
     std::ofstream(bundled / "runtime.so").put('a');
     const auto active = Manifest::Read(bundled / "mod.json").value();
+    if (!Manifest::ReadDeclaredDependencies(bundled / "mod.json").empty())
+        throw std::runtime_error("A legacy manifest acquired library labels");
+    manifest["declared_dependencies"] = "invalid";
+    std::ofstream(bundled / "mod.json") << manifest;
+    if (!Manifest::Read(bundled / "mod.json") || !Manifest::ReadDeclaredDependencies(bundled / "mod.json").empty())
+        throw std::runtime_error("Invalid display metadata interfered with a loose package");
+    manifest["declared_dependencies"] = { "miniz", " unavailable-library ", "miniz", "", 42, " ", "bad\nlabel", nullptr };
+    const std::vector<std::string> labels = { "miniz", "unavailable-library" };
+    std::ofstream(bundled / "mod.json") << manifest;
+    if (Manifest::ReadDeclaredDependencies(bundled / "mod.json") != labels)
+        throw std::runtime_error("A loose manifest lost its ordered library labels");
     auto choices = preferences;
-    const auto archive = mods / "update.bmod";
+    const auto source = mods / "fixtures";
+    fs::create_directory(source);
+    const auto archive = source / "update.bmod";
     const auto write = [](const fs::path& path, const nlohmann::json& info)
     {
         const auto text = info.dump();
@@ -65,6 +81,11 @@ int main()
         const bool written = mz_zip_writer_add_mem(&zip, "mod.json", text.data(), text.size(), 0) && mz_zip_writer_add_mem(&zip, "runtime.so", "b", 1, 0) && mz_zip_writer_finalize_archive(&zip);
         if (!mz_zip_writer_end(&zip) || !written)
             throw std::runtime_error("Cannot write test package");
+    };
+    const auto bytes = [](const fs::path& path)
+    {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
     };
     const auto prepare = [&]
     {
@@ -79,8 +100,13 @@ int main()
     auto update = prepare();
     if (!update->NeedsConfirmation() || update->GetSummary().empty() || update->Commit(choices) != 1 || update->Commit(choices) != 0)
         throw std::runtime_error("Expected one confirmed runtime update");
-    const auto target = mods / (provider + "@1.0.3");
-    if (std::ifstream(target / "runtime.so").get() != 'b' || std::ifstream(bundled / "runtime.so").get() != 'a' || choices != preferences)
+    const auto target = mods / (provider + "@1.0.3.bmod");
+    {
+        const auto packed = runner::package::Open(target).at(0) / "mod.json";
+        if (Manifest::ReadDeclaredDependencies(packed) != labels || !Manifest::Read(packed).value().Dependencies.empty())
+            throw std::runtime_error("Library labels became requirements in an imported runtime");
+    }
+    if (bytes(target) != bytes(archive) || runner::package::Input(runner::package::Open(target).at(0) / "runtime.so").get() != 'b' || std::ifstream(bundled / "runtime.so").get() != 'a' || choices != preferences)
         throw std::runtime_error("Runtime update damaged existing files or preferences");
     if (ModDiscovery::Find(mods, active).contains(provider) || prepare()->Commit(choices) != 0)
         throw std::runtime_error("Pending runtime was treated as a child or installed twice");
@@ -93,7 +119,7 @@ int main()
     {
         rejected = true;
     }
-    if (!rejected || fs::exists(mods / (provider + "@1.0.2")))
+    if (!rejected || fs::exists(mods / (provider + "@1.0.2.bmod")))
         throw std::runtime_error("Stale runtime preview allowed a downgrade");
     manifest["version"] = "1.0.4";
     manifest["uuid"] = uuid;
@@ -116,9 +142,10 @@ int main()
     dependent["name"] = "Dependent";
     dependent["is_runtime"] = false;
     dependent["api_version"] = foundry::ModABIVersion;
+    dependent["namespace"] = "dependent";
     dependent["dependencies"] = nlohmann::json::array({ { { "id", "bfoundry" }, { "version", "^1.0.4" } } });
-    const auto child = mods / "child.bmod";
-    const auto pack = mods / "both.bpack";
+    const auto child = source / "child.bmod";
+    const auto pack = source / "both.bpack";
     const auto mixed = [&](bool first)
     {
         write(archive, manifest);
@@ -143,6 +170,14 @@ int main()
         if (!batch->NeedsConfirmation() || !batch->GetRuntimeUpdate().empty() || batch->Commit(choices) != 2 || batch->GetRuntimeUpdate() != version)
             throw std::runtime_error("Pack failed to install both the provider and its child");
         const auto installed = ModDiscovery::Find(mods, active);
+        const auto& directory = installed.at(dependent["uuid"].get<std::string>()).Directory;
+        const auto updated = Manifest::Read(runner::package::Open(archive).at(0) / "mod.json").value();
+        const auto id = dependent["uuid"].get<std::string>();
+        if (Manifest::ReadDeclaredDependencies(directory / "mod.json") != labels || installed.at(id).Info.Dependencies.size() != 1 ||
+            !LoadOrder::Loads(LoadOrder::Plan(installed, updated, choices), id) || LoadOrder::Loads(LoadOrder::Plan(installed, active, choices), id))
+            throw std::runtime_error("Only the real runtime version constraint should affect a packed mod");
+        if (!directory.IsArchived() || bytes(directory.GetSource()) != bytes(pack) || directory.GetSource().extension() != ".bpack")
+            throw std::runtime_error("Pack was not preserved byte for byte");
         if (installed.contains(provider) || installed.at(dependent["uuid"].get<std::string>()).Info.VersionText != version ||
             choices != preferences || mixed(!first)->Commit(choices) != 0)
             throw std::runtime_error("Pack changed preferences, installed twice or exposed the runtime as its own child");
@@ -150,7 +185,7 @@ int main()
     manifest["version"] = "1.0.6";
     dependent["version"] = "1.0.6";
     auto blocked = mixed(false);
-    const auto occupied = mods / (provider + "@1.0.6");
+    const auto occupied = mods / "both-2.bpack";
     fs::create_directory(occupied);
     rejected = false;
     try
@@ -161,7 +196,10 @@ int main()
     {
         rejected = true;
     }
-    if (!rejected || !blocked->GetRuntimeUpdate().empty() || fs::exists(mods / (dependent["uuid"].get<std::string>() + "@1.0.6")))
+    if (!rejected || !blocked->GetRuntimeUpdate().empty() || ModDiscovery::Find(mods, active).at(dependent["uuid"].get<std::string>()).Info.VersionText == "1.0.6")
         throw std::runtime_error("Interrupted pack import installed only part of the update");
     fs::remove_all(mods);
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

@@ -1,6 +1,6 @@
 #include <foundry/text/FontSource.hpp>
 
-#include <runner/nv2a/TextureFormat.hpp>
+#include <foundry/host/nv2a/TextureFormat.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -74,10 +74,10 @@ namespace foundry::text
         {
             return std::nullopt;
         }
-        const runner::d3d::layout::Texture texture = *font.Material;
+        const foundry::host::d3d::layout::Texture texture = *font.Material;
         const int width = 1 << (texture.Format >> 20 & 15);
         const int height = 1 << (texture.Format >> 24 & 15);
-        if ((texture.Common & 0x70000) != runner::d3d::layout::Texture::TypeTexture || (texture.Format >> 8 & 0xFF) != DXT3Format || texture.Data == 0 ||
+        if ((texture.Common & 0x70000) != foundry::host::d3d::layout::Texture::TypeTexture || (texture.Format >> 8 & 0xFF) != DXT3Format || texture.Data == 0 ||
             width < 4 || height < 4 || width > 256 || height > 256)
         {
             return std::nullopt;
@@ -152,11 +152,11 @@ namespace foundry::text
     {
         if (Pixels.empty() && !blocks.empty())
         {
-            const std::optional<runner::nv2a::TextureFormatInfo> info = runner::nv2a::GetTextureFormatInfo(DXT3Format);
+            const std::optional<foundry::host::nv2a::TextureFormatInfo> info = foundry::host::nv2a::GetTextureFormatInfo(DXT3Format);
             std::vector<std::uint32_t> texels;
             if (info)
             {
-                runner::nv2a::DecodeLevel(*info, blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
+                foundry::host::nv2a::DecodeLevel(*info, blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
             }
             // Blue first, as BitmapPixel is.
             Pixels.resize(texels.size());

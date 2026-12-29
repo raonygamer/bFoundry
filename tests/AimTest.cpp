@@ -1,9 +1,10 @@
 #include <foundry/black/LookController.hpp>
 #include <foundry/display/FieldOfView.hpp>
 #include <foundry/input/camera/LookInput.hpp>
+#include <runner/tests/Suite.hpp>
 
 /// @return Zero if the aim request follows the binding across weapon changes.
-int main()
+static int Run()
 {
     using foundry::display::AimZoom;
     using foundry::input::Aim;
@@ -48,3 +49,5 @@ int main()
     Aim(look, false, true, true, {});
     return look.AimWanted ? 7 : 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

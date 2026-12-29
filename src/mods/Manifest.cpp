@@ -1,14 +1,14 @@
+#include <foundry/Identifier.hpp>
 #include <foundry/mods/Manifest.hpp>
 #include <runner/ModLibrary.hpp>
-
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/package/Input.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <fstream>
 #include <set>
 #include <stdexcept>
 
@@ -133,6 +133,23 @@ namespace foundry::mods
             throw ManifestError(std::format("\"activation\" {} is none of always, gameplay and frontend", text));
         }
 
+        /// Opens the same bounded document for package discovery and the MODS browser.
+        ///
+        /// @param path Package-local manifest, loose or archived.
+        /// @return Root value or a read error.
+        std::expected<JSON, std::string> ReadDocument(const runner::package::Path& path)
+        {
+            if (path.GetSize() > 1024 * 1024)
+                return std::unexpected("manifest exceeds 1 MiB");
+            runner::package::Input input(path);
+            if (!input)
+                return std::unexpected("cannot be read");
+            JSON document = JSON::parse(input, nullptr, false);
+            if (document.is_discarded())
+                return std::unexpected("is no JSON");
+            return document;
+        }
+
         /// Checks the schema, package identity, activation constraints and dependency records.
         ///
         /// @param document Root value of mod.json.
@@ -171,6 +188,9 @@ namespace foundry::mods
                 // Mods named by UUID alone, as the first manifests were.
                 manifest.UUID = UUID(Text(document, "id"));
             }
+            manifest.Namespace = Text(document, "namespace");
+            if (!Identifier::IsName(manifest.Namespace))
+                throw ManifestError("namespace must be a snake_case name of 1 to 64 characters starting with a letter");
             manifest.Name = Text(document, "name");
             manifest.Author = Text(document, "author");
             manifest.Description = Text(document, "description");
@@ -242,21 +262,14 @@ namespace foundry::mods
         }
     }
 
-    std::expected<Manifest, std::string> Manifest::Read(const std::filesystem::path& path)
+    std::expected<Manifest, std::string> Manifest::Read(const runner::package::Path& path)
     {
-        std::ifstream input(path);
-        if (!input)
-        {
-            return std::unexpected("cannot be read");
-        }
-        const JSON document = JSON::parse(input, nullptr, false);
-        if (document.is_discarded())
-        {
-            return std::unexpected("is no JSON");
-        }
+        const auto document = ReadDocument(path);
+        if (!document)
+            return std::unexpected(document.error());
         try
         {
-            return Parse(document);
+            return Parse(*document);
         }
         catch (const ManifestError& error)
         {
@@ -268,9 +281,40 @@ namespace foundry::mods
         }
     }
 
+    std::vector<std::string> Manifest::ReadDeclaredDependencies(const runner::package::Path& path)
+    {
+        const auto document = ReadDocument(path);
+        if (!document)
+            return {};
+        const auto declarations = document->find("declared_dependencies");
+        if (declarations == document->end() || !declarations->is_array())
+            return {};
+
+        std::set<std::string_view> seen;
+        std::vector<std::string> labels;
+        for (const auto& item : *declarations)
+        {
+            if (!item.is_string())
+                continue;
+            const std::string_view text = item.get_ref<const std::string&>();
+            const auto start = text.find_first_not_of(" \t\r\n");
+            if (start == std::string_view::npos)
+                continue;
+            const auto name = text.substr(start, text.find_last_not_of(" \t\r\n") - start + 1);
+            if (std::ranges::any_of(name, [](unsigned char c)
+            {
+                return c < 32 || c == 127;
+            }) ||
+                !seen.insert(name).second)
+                continue;
+            labels.emplace_back(name);
+        }
+        return labels;
+    }
+
     std::optional<std::string> Manifest::GetExecutable() const
     {
-        const auto system = platform::SharedLibrary::GetSystemName();
+        const auto system = runner::platform::SharedLibrary::GetSystemName();
         auto found = Executables.find(std::string(system));
         if ((system == "android" || system == "linux-aarch64") && found == Executables.end())
         {

@@ -1,0 +1,3 @@
+# platform/ owns what differs between systems, and so their headers.
+InheritParentConfig: true
+Checks: -portability-restrict-system-includes

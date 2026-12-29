@@ -5,6 +5,7 @@
 #include <foundry/fixes/ContactPreparation.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/JointPreparation.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -25,7 +26,7 @@ namespace
         if (!condition)
         {
             std::fprintf(stderr, "constraints: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 
@@ -768,7 +769,7 @@ namespace
 
 /// Runs the solver regression cases.
 /// @return Success if every check passed.
-int main()
+static int Run()
 {
     CheckContactOrder();
     CheckContactTargets();
@@ -792,4 +793,7 @@ int main()
     CheckFrameClock();
     CheckSleep();
     CheckRestSampling();
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

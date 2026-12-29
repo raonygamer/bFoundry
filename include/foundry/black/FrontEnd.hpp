@@ -3,6 +3,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Container.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/SoundQueue.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -52,7 +53,8 @@ namespace black
         /// The others, 1 (0x20F50D) and 2 (0x20CAE6), take the whole level partition as one block (0x13EF60).
         static constexpr std::uint32_t Mission = 0;
 
-        Padding<0x1C> Unknown0;         ///< Unmapped bytes before PassBy.
+        Padding<0x18> Unknown0;         ///< Other sound players.
+        GPointer<FoleyPlayer> Foley;    ///< Animation sounds shared by the characters (0x14D67D).
         GPointer<PassBySound> PassBy;   ///< The player of what passes the listener.
         Padding<0x38 - 0x20> Unknown20; ///< Unmapped bytes before Player.
         GPointer<SoundPlayer> Player;   ///< Target for the front end's sound requests.
@@ -70,6 +72,7 @@ namespace black
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, std::uint32_t>, GPointer<SoundOutput>)>::Resolved Configure;
     };
 
+    static_assert(offsetof(SoundOutput, Foley) == 0x18);
     static_assert(offsetof(SoundOutput, PassBy) == 0x1C && offsetof(SoundOutput, Player) == 0x38 && offsetof(SoundOutput, Setup) == 0x40);
 
     /// Root of the game's sound output chain.
@@ -78,7 +81,9 @@ namespace black
     ///       is there (0x11A610 to 0x11A623).
     struct SoundSystem
     {
-        Padding<0xD3A0> Unknown0; ///< Unmapped bytes before Device.
+        Padding<0xB308> Unknown0;             ///< Sound system state before the world queue.
+        SoundQueue Effects;                   ///< One-shot queue used for character sounds at 0x14D8D8.
+        Padding<0xD3A0 - 0xD378> UnknownD378; ///< Unmapped bytes before Device.
         /// The device its waves are made on, which BLACK's waves at addresses of their own pass to Wave::Create
         /// (0x1413D9, 0x141B3E).
         GPointer<void> Device;
@@ -109,6 +114,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(SoundSystem, Effects) == 0xB308);
     static_assert(offsetof(SoundSystem, Device) == 0xD3A0 && offsetof(SoundSystem, Streams) == 0xD3C4 && offsetof(SoundSystem, Output) == 0xD3C8 && offsetof(SoundSystem, Arena) == 0xD3E4);
 
     /// Decoder clock of a playing film.

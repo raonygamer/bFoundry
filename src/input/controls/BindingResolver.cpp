@@ -12,7 +12,7 @@ namespace foundry::input
         /// @param physical Source controller.
         /// @param button Physical switch index, including gesture impulses.
         /// @return Original analog travel or full pressure for a digital press.
-        std::uint8_t Pressure(const runner::ControllerPad& physical, unsigned button) noexcept
+        std::uint8_t Pressure(const foundry::host::ControllerPad& physical, unsigned button) noexcept
         {
             return button < 8 ? physical.Analog[button] : 255;
         }
@@ -20,7 +20,7 @@ namespace foundry::input
         /// @param output Title report.
         /// @param action Console button index.
         /// @param pressure Magnitude after mapping.
-        void Assign(runner::ControllerPad& output, unsigned action, std::uint8_t pressure) noexcept
+        void Assign(foundry::host::ControllerPad& output, unsigned action, std::uint8_t pressure) noexcept
         {
             if (action < 8)
                 output.Analog[action] = pressure;
@@ -47,7 +47,7 @@ namespace foundry::input
         }
     }
 
-    ButtonMask BindingResolver::Pressed(const runner::ControllerPad& pad, std::uint8_t threshold) noexcept
+    ButtonMask BindingResolver::Pressed(const foundry::host::ControllerPad& pad, std::uint8_t threshold) noexcept
     {
         auto mask = static_cast<ButtonMask>(pad.Buttons & 0xffu) << 8;
         for (unsigned i = 0; i < pad.Analog.size(); ++i)
@@ -87,7 +87,7 @@ namespace foundry::input
         return actions;
     }
 
-    DesktopActions BindingResolver::Filter(const DesktopKeys* keys, const KeyboardMapping* mapping, runner::ControllerPad& pad, const ButtonMap* bindings, ButtonMask extra, bool mods, std::chrono::steady_clock::time_point now, const GestureBindings* shortcuts) noexcept
+    DesktopActions BindingResolver::Filter(const DesktopKeys* keys, const KeyboardMapping* mapping, foundry::host::ControllerPad& pad, const ButtonMap* bindings, ButtonMask extra, bool mods, std::chrono::steady_clock::time_point now, const GestureBindings* shortcuts) noexcept
     {
         const auto layout = mapping && keys ? mapping->GetSnapshot() : nullptr;
         KeyMask sampled;

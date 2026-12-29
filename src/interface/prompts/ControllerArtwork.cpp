@@ -62,9 +62,9 @@ namespace foundry::interface
         constexpr std::int32_t PadUp = 8;
     }
 
-    ButtonPrompt ControllerArtwork::Resolve(runner::ControllerFamily family, std::int32_t button) noexcept
+    ButtonPrompt ControllerArtwork::Resolve(foundry::host::ControllerFamily family, std::int32_t button) noexcept
     {
-        using enum runner::ControllerFamily;
+        using enum foundry::host::ControllerFamily;
         if (button >= static_cast<int>(input::PadInput::Click) && button < static_cast<int>(input::PadInput::Count))
         {
             constexpr std::array<std::string_view, static_cast<unsigned>(input::PadInput::Count) - XboxButtons.size()> Names = {
@@ -116,7 +116,7 @@ namespace foundry::interface
         return XboxButtons[index];
     }
 
-    runner::ControllerFamily ControllerArtwork::GetFamily() const noexcept
+    foundry::host::ControllerFamily ControllerArtwork::GetFamily() const noexcept
     {
         return ports.GetActiveController().Family;
     }
@@ -126,7 +126,7 @@ namespace foundry::interface
         return Resolve(GetFamily(), button);
     }
 
-    std::string ControllerArtwork::Combination(runner::ControllerFamily family, input::ButtonMask mask)
+    std::string ControllerArtwork::Combination(foundry::host::ControllerFamily family, input::ButtonMask mask)
     {
         std::string text;
         for (auto bits = mask & input::AllButtons; bits; bits &= bits - 1)

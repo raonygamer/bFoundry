@@ -63,6 +63,9 @@ namespace foundry::debug
         /// Forgets commands for departed characters, refreshes forced targets and moves the carried character.
         void Frame();
 
+        /// Release global and per-actor debug overrides on the title thread.
+        void ClearOverrides() noexcept;
+
         /// Lists independent enemy creation points in mission order.
         ///
         /// @return Empty outside play or without the required title symbols.

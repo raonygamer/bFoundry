@@ -1,5 +1,5 @@
 #include <foundry/platform/HTTPS.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <curl/curl.h>
 
@@ -14,7 +14,7 @@ namespace foundry::platform
         /// Keeps the local browser usable on machines without libcurl.
         struct Client
         {
-            platform::SharedLibrary Library;                                                                                   ///< Retains the system library through all requests.
+            runner::platform::SharedLibrary Library;                                                                           ///< Retains the system library through all requests.
             decltype(&curl_slist_append) Append = Library.FindFunction<decltype(&curl_slist_append)>("curl_slist_append");     ///< Adds a request header.
             decltype(&curl_slist_free_all) Free = Library.FindFunction<decltype(&curl_slist_free_all)>("curl_slist_free_all"); ///< Releases request headers.
             decltype(&curl_easy_init) Create = Library.FindFunction<decltype(&curl_easy_init)>("curl_easy_init");              ///< Allocates a transfer.
@@ -29,7 +29,7 @@ namespace foundry::platform
         /// @return Loaded transport or an exception when unavailable.
         Client Open()
         {
-            auto library = SharedLibrary::Open("libcurl.so.4");
+            auto library = runner::platform::SharedLibrary::Open("libcurl.so.4");
             if (library)
             {
                 Client client = { std::move(*library) };

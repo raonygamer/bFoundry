@@ -74,7 +74,7 @@ namespace black
         std::uint8_t Active;                            ///< Occupied slot.
         Padding<4> Unknown13C;                          ///< Unmapped instance metadata.
         std::uint32_t Kind;                             ///< Dispatch table category at 0x1EAD53.
-        Padding<4> Unknown144;                          ///< Unmapped properties.
+        std::uint32_t SpawnFrame;                       ///< USA 0x1DDE64 stores GameTimer::Frame. The allocator skips this frame at 0x1CE3E6.
         std::uint8_t Variant;                           ///< Catalog index at 0x1EADAC and 0x1C9DE1.
         Padding<7> Unknown149;                          ///< Per-item effects.
         std::uint16_t Rounds;                           ///< Loaded rounds transferred at 0x1C9E7E.
@@ -92,6 +92,7 @@ namespace black
     };
 
     static_assert(offsetof(Pickup, Position) == 0xA0 && offsetof(Pickup, Kind) == 0x140 && offsetof(Pickup, Variant) == 0x148);
+    static_assert(offsetof(Pickup, SpawnFrame) == 0x144);
     static_assert(offsetof(Pickup, Rounds) == 0x150 && offsetof(Pickup, Flags) == 0x152);
     static_assert(offsetof(Pickup, Basis) == 0x70 && offsetof(Pickup, Physics) == 0xB4);
     static_assert(offsetof(Pickup, Active) == 0x13B && offsetof(Pickup, Removing) == 0x154 && sizeof(Pickup) == 0x160);

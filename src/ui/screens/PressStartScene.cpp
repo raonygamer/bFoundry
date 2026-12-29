@@ -305,7 +305,7 @@ namespace foundry::ui::screens
         /// @return Runtime version preceded by the runner version when available.
         std::string GetCredit()
         {
-            const std::string_view runner = foundry::GetRunner().RunnerVersion;
+            const std::string_view runner = foundry::GetRunner().Startup.RunnerVersion;
             return runner.empty() ? std::format("FOUNDRY {}", FOUNDRY_MOD_VERSION) : std::format("RUNNER {} / FOUNDRY {}", runner, FOUNDRY_MOD_VERSION);
         }
     }

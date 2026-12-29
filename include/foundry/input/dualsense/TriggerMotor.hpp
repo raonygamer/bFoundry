@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -32,12 +32,12 @@ namespace foundry::input
         /// @param duration Requested pulse length in milliseconds.
         /// @param now Monotonic time in milliseconds.
         /// @param gauges Current pull states updated with delivered resistance.
-        void Update(runner::Input& input, std::uint32_t dualSense, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges);
+        void Update(foundry::host::Input& input, std::uint32_t dualSense, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges);
 
         /// Requests neutral triggers and forgets the previous device and pulse.
         ///
         /// @param input Host controller output.
-        void Release(runner::Input& input);
+        void Release(foundry::host::Input& input);
 
         /// Checks for usable feedback after a report.
         ///

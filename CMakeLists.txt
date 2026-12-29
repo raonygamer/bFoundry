@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.370 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.24 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -19,25 +19,17 @@ endif()
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/libhat/CMakeLists.txt")
     message(FATAL_ERROR "Missing vendor/libhat. Run: git submodule update --init")
 endif()
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/asio/include/asio/version.hpp")
+    message(FATAL_ERROR "Missing vendor/asio. Run: git submodule update --init vendor/asio")
+endif()
+include("${PROJECT_SOURCE_DIR}/cmake/TransportSecurity.cmake")
+
 # libhat finds the game's code by its bytes, for the hooks the fixes place in it.
 set(LIBHAT_INSTALL_TARGET OFF CACHE BOOL "" FORCE)
 set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
 set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/miniz/CMakeLists.txt")
-    message(FATAL_ERROR "Missing vendor/miniz. Run: git submodule update --init")
-endif()
-# miniz reads the ZIP archives mods are imported from. Static, inside the runtime.
-block()
-    set(BUILD_SHARED_LIBS OFF)
-    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(INSTALL_PROJECT OFF CACHE BOOL "" FORCE)
-    add_subdirectory(vendor/miniz EXCLUDE_FROM_ALL SYSTEM)
-endblock()
-set_target_properties(miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/freetype/CMakeLists.txt")
     message(FATAL_ERROR "Missing vendor/freetype. Run: git submodule update --init")
@@ -102,7 +94,7 @@ foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
-foreach(licence IN ITEMS "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
+foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "asio/LICENSE_1_0.txt:Asio.txt" "mbedtls/LICENSE:MbedTLS.txt" "mbedtls/tf-psa-crypto/LICENSE:TF-PSA-Crypto.txt" "mbedtls/tf-psa-crypto/drivers/pqcp/mldsa-native/LICENSE:MLDSA.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
@@ -165,6 +157,20 @@ add_library(bFoundry SHARED
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/events/EventBus.cpp
+    src/network/Connection.cpp
+    src/network/NetworkContextRegistry.cpp
+    src/network/Packet.cpp
+    src/network/PacketReceiver.cpp
+    src/network/Protocol.cpp
+    src/network/Transport.cpp
+    src/network/TransportHost.cpp
+    src/platform/network/Address.cpp
+    src/platform/network/Credentials.cpp
+    src/platform/network/Identity.cpp
+    src/platform/network/SecureChannel.cpp
+    src/platform/network/SecureIO.cpp
+    src/platform/network/ServerBrowser.cpp
+    src/platform/network/TransportHost.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
@@ -181,6 +187,8 @@ add_library(bFoundry SHARED
     src/fixes/ConstraintPass.cpp
     src/fixes/ContactPreparation.cpp
     src/fixes/Physics.cpp
+    src/black/FirstPersonFile.cpp
+    src/black/WaveBank.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
     src/black/Physics.cpp
@@ -191,6 +199,7 @@ add_library(bFoundry SHARED
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
+    src/game/PositionalSample.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -259,7 +268,6 @@ add_library(bFoundry SHARED
     src/mods/VersionRange.cpp
     src/mods/CachePresets.cpp
     src/mods/ZIPReader.cpp
-    src/platform/SharedLibrary.cpp
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
     src/text/CoverageRaster.cpp
@@ -391,7 +399,7 @@ if(WIN32)
 else()
     set(FOUNDRY_PLATFORM posix)
 endif()
-target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/IdentityFile.cpp src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 if(ANDROID)
     target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp src/platform/android/HTTPS.cpp)
     target_link_libraries(bFoundry PRIVATE android)
@@ -400,9 +408,13 @@ else()
 endif()
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
+add_library(bFoundryAsio INTERFACE)
+target_include_directories(bFoundryAsio SYSTEM INTERFACE "${PROJECT_SOURCE_DIR}/vendor/asio/include")
+target_compile_definitions(bFoundryAsio INTERFACE ASIO_STANDALONE ASIO_NO_DEFAULT_LINKED_LIBS)
+target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE bFoundryAsio MbedTLS::mbedtls libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
 if(WIN32)
-    target_link_libraries(bFoundry PRIVATE ws2_32 winhttp)
+    target_link_libraries(bFoundryAsio INTERFACE ws2_32 mswsock)
+    target_link_libraries(bFoundry PRIVATE winhttp)
 elseif(NOT ANDROID)
     find_path(FOUNDRY_CURL_INCLUDE_DIR curl/curl.h REQUIRED)
     target_include_directories(bFoundry PRIVATE "${FOUNDRY_CURL_INCLUDE_DIR}")
@@ -424,6 +436,8 @@ if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
     configure_file(vendor/capstone/LICENSE_LLVM.TXT "${FOUNDRY_PACKAGE_DIR}/licences/Capstone-LLVM.txt" COPYONLY)
 endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
+include(cmake/Host.cmake)
+include(cmake/RunnerUpdate.cmake)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
 add_library(bFoundrySDK INTERFACE)
@@ -476,52 +490,39 @@ if(UNIX AND NOT APPLE)
 endif()
 
 if(BRUNNER_BUILD_TESTS)
-    if(ANDROID)
-        # adb deploys the test executables and their shared libraries together.
-        add_link_options("$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN>")
+    enable_testing()
+    include(cmake/HostTests.cmake)
+    brunner_add_test(foundry-audio-streams tests/AudioStreamsTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-host-options tests/HostOptionsTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-binary-packet tests/BinaryPacketTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-context tests/NetworkContextTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-transport tests/NetworkTransportTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-security tests/NetworkSecurityTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-protected-udp tests/platform/ProtectedDatagramTest.cpp LIBRARIES bFoundry::SDK bFoundryAsio)
+    brunner_add_test(foundry-network-wire tests/platform/NetworkWireTest.cpp LIBRARIES bFoundry::SDK bFoundryAsio)
+    brunner_add_test(foundry-identifier tests/IdentifierTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-aim tests/AimTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-keyboard tests/ProfileKeyboardTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-input-chord tests/InputChordTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-mod-action tests/ModActionTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-cache-presets tests/CachePresetsTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-options tests/OptionCatalogTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-mod-selection tests/ModSelectionTest.cpp LIBRARIES bFoundry::SDK miniz)
+    brunner_add_test(foundry-mod-directory tests/ModDirectoryTest.cpp LIBRARIES bFoundry::SDK miniz)
+    if(NOT ANDROID)
+        brunner_add_test(foundry-runner-update tests/RunnerUpdateTest.cpp LIBRARIES bFoundry::SDK miniz)
+        if(WIN32)
+            brunner_add_test(foundry-runner-handoff tests/windows/RunnerHandoffTest.cpp LIBRARIES bFoundry::SDK miniz)
+        endif()
     endif()
-    add_executable(bFoundryVolumeMixerTests tests/VolumeMixerTest.cpp)
-    target_link_libraries(bFoundryVolumeMixerTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-volume-mixer COMMAND bFoundryVolumeMixerTests)
-    add_executable(bFoundryFrameHistoryTests tests/FrameHistoryTest.cpp)
-    target_link_libraries(bFoundryFrameHistoryTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-frame-history COMMAND bFoundryFrameHistoryTests)
-    add_executable(bFoundryDisassemblyTests tests/DisassemblyTest.cpp)
-    target_link_libraries(bFoundryDisassemblyTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-disassembly COMMAND bFoundryDisassemblyTests)
-    add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
-    target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
-    add_executable(bFoundryAimTests tests/AimTest.cpp)
-    target_link_libraries(bFoundryAimTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-aim COMMAND bFoundryAimTests)
-    add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
-    target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
-    add_executable(bFoundryInputChordTests tests/InputChordTest.cpp)
-    target_link_libraries(bFoundryInputChordTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-input-chord COMMAND bFoundryInputChordTests)
-    add_executable(bFoundryModActionTests tests/ModActionTest.cpp)
-    target_link_libraries(bFoundryModActionTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-mod-action COMMAND bFoundryModActionTests)
-    add_executable(bFoundryCachePresetsTests tests/CachePresetsTest.cpp)
-    target_link_libraries(bFoundryCachePresetsTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-cache-presets COMMAND bFoundryCachePresetsTests)
-    add_executable(bFoundryOptionsTests tests/OptionCatalogTest.cpp)
-    target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-options COMMAND bFoundryOptionsTests)
-    add_executable(bFoundryModSelectionTests tests/ModSelectionTest.cpp)
-    target_link_libraries(bFoundryModSelectionTests PRIVATE bFoundry::SDK miniz)
-    add_test(NAME foundry-mod-selection COMMAND bFoundryModSelectionTests)
-    add_executable(bFoundryModDirectoryTests tests/ModDirectoryTest.cpp)
-    target_link_libraries(bFoundryModDirectoryTests PRIVATE bFoundry::SDK miniz)
-    add_test(NAME foundry-mod-directory COMMAND bFoundryModDirectoryTests)
-    add_executable(bFoundryModCommandTests tests/ModCommandTest.cpp)
-    target_link_libraries(bFoundryModCommandTests PRIVATE bFoundry::SDK)
-    add_test(NAME foundry-mod-command COMMAND bFoundryModCommandTests)
-    if(WIN32)
-        set_tests_properties(foundry-mod-action foundry-physics foundry-options foundry-cache-presets foundry-mod-command foundry-mod-selection foundry-mod-directory PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
-    endif()
+    brunner_add_test(foundry-mod-command tests/ModCommandTest.cpp LIBRARIES bFoundry::SDK)
 endif()
 
 # Standalone file inspection and conversion share the runtime's serializer.
@@ -533,3 +534,8 @@ target_compile_definitions(bUnit PRIVATE FOUNDRY_BUILDING)
 # Offline experiments use exactly the same constraint and integration implementations as the runtime.
 add_executable(bPhysics EXCLUDE_FROM_ALL tools/PhysicsTool.cpp)
 target_link_libraries(bPhysics PRIVATE bFoundry::SDK)
+
+# The platform launcher and its resources belong to this runtime.
+if(ANDROID AND BRUNNER_BUILD_RUNTIME)
+    include(cmake/android/Android.cmake)
+endif()

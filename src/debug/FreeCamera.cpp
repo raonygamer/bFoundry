@@ -8,7 +8,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -42,7 +42,7 @@ namespace foundry::debug
         return { Position[0] + Forward[0] * scale, height, Position[2] + Forward[2] * scale };
     }
 
-    FreeCamera::FreeCamera(runner::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld) :
+    FreeCamera::FreeCamera(foundry::host::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld) :
         input(hostInput),
         controls(inputControls),
         held(std::move(sceneHeld)),
@@ -193,7 +193,7 @@ namespace foundry::debug
         {
             const auto keyHeld = [this](input::KeyCode key)
             {
-                return input->IsKeyHeld(static_cast<runner::KeyPosition>(key)) ? 1.f : 0.f;
+                return input->IsKeyHeld(static_cast<foundry::host::KeyPosition>(key)) ? 1.f : 0.f;
             };
             const float forward = keyHeld(input::keys::W) - keyHeld(input::keys::S);
             const float side = keyHeld(input::keys::D) - keyHeld(input::keys::A);
