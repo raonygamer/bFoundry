@@ -17,9 +17,19 @@ namespace black
     ///       it reads that body without a check (0x1C5C60).
     struct CharacterModels
     {
-        Padding<0x20> Unknown0;           ///< Textures, skeletons and animations.
-        GPointer<ModelDictionary> Models; ///< The bodies, by name.
-        GPointer<ModelDictionary> Types;  ///< How each character type looks, by its TypeKeys.
+        Padding<0x1C> Unknown0;               ///< Resource header.
+        GPointer<ModelDictionary> Textures;   ///< Materials of the bodies and their accessories.
+        GPointer<ModelDictionary> Models;     ///< The bodies, by name.
+        GPointer<ModelDictionary> Types;      ///< How each character type looks, by its TypeKeys.
+        GPointer<ModelDictionary> Animations; ///< Character animation sets matched at 0x17BDBA.
+        GPointer<ModelDictionary> Clips;      ///< Per-set clips matched at 0x17BE63.
+        GPointer<ModelDictionary> Common;     ///< Shared animation groups at 0x17BD17.
+        GPointer<ModelDictionary> Skeletons;  ///< Per-set skeletons matched at 0x17BE45.
+
+        /// Resolves the dictionaries and registers textures and models in the current resource manager.
+        ///
+        /// @note EDI points at the character block in either StLevel.bin (0xB6105) or StUnitNN.bin (0xB70C3).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<CharacterModels>>)>::Resolved Relocate;
 
         /// The key of each character type, by AIBrain::Type.
         ///
@@ -47,5 +57,6 @@ namespace black
         }
     };
 
-    static_assert(offsetof(CharacterModels, Models) == 0x20 && offsetof(CharacterModels, Types) == 0x24);
+    static_assert(offsetof(CharacterModels, Textures) == 0x1C && offsetof(CharacterModels, Models) == 0x20 && offsetof(CharacterModels, Types) == 0x24);
+    static_assert(offsetof(CharacterModels, Animations) == 0x28 && offsetof(CharacterModels, Skeletons) == 0x34);
 }

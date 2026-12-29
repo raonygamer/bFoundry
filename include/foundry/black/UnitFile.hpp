@@ -102,6 +102,21 @@ namespace black
         std::array<std::uint32_t, 2> Key; ///< Object key.
     };
 
+    /// Payload of a timed script relay (kind 16). Link addresses are relative to the payload on disc.
+    ///
+    /// @note The stage relocation resolves Links first. The first link follows this record at +0x10.
+    struct TimerRecord
+    {
+        static constexpr std::uint32_t Kind = 16; ///< Stage dispatch index.
+
+        std::uint32_t Links;          ///< Array of target keys.
+        std::uint32_t LinkCount;      ///< Number of target keys.
+        float Delay;                  ///< Seconds before firing.
+        foundry::Padding<4> UnknownC; ///< Remaining relay state.
+    };
+
+    static_assert(sizeof(TimerRecord) == 0x10 && offsetof(TimerRecord, Delay) == 8);
+
     /// What a spawn makes and how often.
     ///
     /// @note Unlinked regular and soldier templates have a 96-byte payload in stage 1. CharacterSpawn::Initialize

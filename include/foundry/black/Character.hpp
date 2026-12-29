@@ -33,14 +33,25 @@ namespace black
         Padding<8> Unknown0; ///< Attachment owner and locator.
         /// 0x1C3CFD submits the world half of this frame.
         GPointer<const WeaponFrame> Frame;
-        GPointer<const void> Weapon;    ///< Model currently displayed in the character's hands.
-        Padding<0x19 - 0x10> Unknown10; ///< Alternate models and flags.
-        std::uint8_t Selected;          ///< Index into the model list beginning at Weapon (0x1C3CE0).
-        Padding<2> Unknown1A;           ///< Reserved.
+        GPointer<const void> Weapon;                    ///< Model currently displayed in the character's hands.
+        std::array<GPointer<const void>, 2> Alternates; ///< Damaged variants, addressed by 0x1E75C0.
+        Padding<1> Unknown18;                           ///< Attachment flags.
+        std::uint8_t Selected;                          ///< Index into the model list beginning at Weapon (0x1C3CE0).
+        std::uint8_t ModelCount;                        ///< Number of damage stages for a shield (0x1E7535).
+        Padding<1> Unknown1B;                           ///< Remaining attachment state.
+
+        /// @return Selected model, or null once the title dislodges it at 0x1E5DC5.
+        GPointer<const void> GetModel() const noexcept
+        {
+            if (!Selected)
+                return Weapon;
+            return Selected <= Alternates.size() ? Alternates[Selected - 1] : nullptr;
+        }
     };
 
     static_assert(offsetof(CharacterAttachments, Frame) == 8 && offsetof(CharacterAttachments, Weapon) == 0x0C);
-    static_assert(offsetof(CharacterAttachments, Selected) == 0x19);
+    static_assert(offsetof(CharacterAttachments, Alternates) == 0x10 && offsetof(CharacterAttachments, Selected) == 0x19);
+    static_assert(offsetof(CharacterAttachments, ModelCount) == 0x1A && sizeof(CharacterAttachments) == 0x1C);
 
     /// Explosion queued on a character until the shock wave reaches it.
     struct PendingBlast
@@ -147,6 +158,7 @@ namespace black
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         /// The submission loop at 0x1C611C visits eight consecutive slots starting with Attachments.
         std::array<GPointer<CharacterAttachments>, 7> Accessories;
+
         Inventory Carried;                 ///< Its weapons, the one in hand among them, and their ammunition.
         Padding<0x2D8 - 0x2C0> Unknown2C0; ///< Unmapped bytes before MeasuredSpeed.
         float MeasuredSpeed;               ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
@@ -160,7 +172,8 @@ namespace black
         float Health;
         Padding<0x310 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Diameter.
         float Diameter;                    ///< Horizontal diameter. 0x1BE0BD halves it to obtain the capsule radius.
-        Padding<0x324 - 0x314> Unknown314; ///< Unmapped bytes before Brain.
+        float ShieldDamage;                ///< Impact total for the armored shield, advanced at 0x1E7566.
+        Padding<0x324 - 0x318> Unknown318; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
         GPointer<WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
@@ -202,6 +215,12 @@ namespace black
         std::uint8_t Invulnerable;
         Padding<0x900 - 0x8F3> Unknown8F3; ///< Unmapped bytes to the end of Character.
 
+        /// @return Riot shield mount checked by BLACK at 0x1C5560 and 0x1E74C3, or null if absent.
+        GPointer<CharacterAttachments> GetShield() const noexcept
+        {
+            return Accessories[3];
+        }
+
         /// Makes the player's character, once, as the game starts, its inventory with two empty slots.
         ///
         /// @note (character in EAX, which of the world's players it is): called for World::Local from the world's
@@ -237,12 +256,13 @@ namespace black
     static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
     static_assert(offsetof(Character, Basis) == 0x70 && offsetof(Character, WeaponView) == 0x420);
     static_assert(offsetof(Character, Accessories) == 0x25C);
+    static_assert(offsetof(Character, Accessories) + 3 * sizeof(GPointer<CharacterAttachments>) == 0x268);
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Collider) == 0xB4 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Explosion) == 0x1E0);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
-    static_assert(offsetof(Character, CollisionShape) == 0xB8 && offsetof(Character, Diameter) == 0x310);
+    static_assert(offsetof(Character, CollisionShape) == 0xB8 && offsetof(Character, Diameter) == 0x310 && offsetof(Character, ShieldDamage) == 0x314);
     static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, ImpactSide) == 0x398 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }
