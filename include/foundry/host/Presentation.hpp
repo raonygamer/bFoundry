@@ -213,6 +213,16 @@ namespace foundry::host
         /// @param percent Share of the GPU's time, 1 to 100, or zero for no budget.
         virtual void SetFrameBudget(std::uint32_t percent) noexcept = 0;
 
+        /// Reserves a native BGRA8 image with display-referred SDR colors, for example a desktop video.
+        ///
+        /// Update, draw and release it like a native image. The GPU compensates for the title's ramp
+        /// when sampling it. A ramp with a restricted output range can only represent colors in that range.
+        ///
+        /// @param width Pixel columns.
+        /// @param height Pixel rows.
+        /// @return An image handle or zero before the title creates its device.
+        virtual std::uint32_t CreateDisplayImage(std::uint32_t width, std::uint32_t height) = 0;
+
     protected:
         /// Leaves shutdown of presentation services to the host.
         ~Presentation() = default;

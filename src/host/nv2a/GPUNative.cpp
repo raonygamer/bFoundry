@@ -1,6 +1,7 @@
 #include <foundry/host/nv2a/GPU.hpp>
 
 #include <foundry/host/render/NativeDraw.hpp>
+#include <foundry/host/shader/nv2a/DisplayShaders.hpp>
 #include <foundry/host/shader/nv2a/NativeShaders.hpp>
 #include <runner/Log.hpp>
 
@@ -11,7 +12,7 @@
 
 namespace foundry::host::nv2a
 {
-    void GPU::CreateNativeImage(std::uint32_t image, render::Extent size)
+    void GPU::CreateNativeImage(std::uint32_t image, render::Extent size, NativeEncoding encoding)
     {
         const render::TextureHandle texture = renderer.CreateTexture({ .Size = size });
         if (!texture)
@@ -19,7 +20,7 @@ namespace foundry::host::nv2a
             runner::LogLine("nv2a: native image {} ({}x{}) creation failed", image, size.Width, size.Height);
             return;
         }
-        nativeImages[image] = { texture, size };
+        nativeImages[image] = { encoding, texture, size };
     }
 
     void GPU::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
@@ -44,6 +45,32 @@ namespace foundry::host::nv2a
         nativeImages.erase(found);
     }
 
+    bool GPU::PrepareDisplayImage()
+    {
+        if (gammaIdentity || gammaFailed || inverseFailed)
+        {
+            return false;
+        }
+        if (!inverseTexture)
+        {
+            displayImageShader = renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteDisplayImageFragmentShader());
+            inverseTexture = renderer.CreateTexture({ .Size = { GammaEntries, 1 } });
+            if (!displayImageShader || !inverseTexture)
+            {
+                runner::LogLine("nv2a: native display color correction unavailable");
+                inverseFailed = true;
+                return false;
+            }
+        }
+        if (inverseChanged)
+        {
+            const GammaTable inverse = InverseGamma(gammaTexels);
+            renderer.UpdateTexture(inverseTexture, 0, 0, std::as_bytes(std::span(inverse)), GammaEntries * 4);
+            inverseChanged = false;
+        }
+        return true;
+    }
+
     void GPU::DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
     {
         const auto found = nativeImages.find(image);
@@ -63,6 +90,7 @@ namespace foundry::host::nv2a
                 return;
             }
         }
+        const bool display = found->second.Encoding == NativeEncoding::Display && PrepareDisplayImage();
         // Keep depth-tested draws on the surface paired with the scene's depth buffer.
         SelectDensity(depthMode != NativeDepth::Overlay, false);
         BeginPass();
@@ -89,7 +117,13 @@ namespace foundry::host::nv2a
         static_assert(shader::nv2a::NativeImageBinding == render::binding::FirstTexture);
         render::DrawCall call;
         std::array<float, 4> mapping;
-        render::PrepareNativeDraw(call, mapping, nativeVertexShader, nativeFragmentShader, colorFormat, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
+        render::PrepareNativeDraw(call, mapping, nativeVertexShader, display ? displayImageShader : nativeFragmentShader, colorFormat, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
+        if (display)
+        {
+            auto& ramp = call.Textures[shader::nv2a::DisplayRampBinding - render::binding::FirstTexture];
+            ramp.Texture = inverseTexture;
+            ramp.Sampler = call.Textures[0].Sampler;
+        }
         call.State.DepthTest = depthMode != NativeDepth::Overlay && passDepth;
         call.State.DepthWrite = depthMode == NativeDepth::Write && passDepth;
         renderer.Draw(call);

@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/host/nv2a/GammaTable.hpp>
 #include <foundry/host/nv2a/IndexBounds.hpp>
 #include <foundry/host/nv2a/Kelvin.hpp>
 #include <foundry/host/nv2a/MemoryWatch.hpp>
@@ -70,7 +71,7 @@ namespace foundry::host::nv2a
     {
     public:
         /// Entries per display channel, one per possible 8-bit value.
-        static constexpr std::uint32_t GammaEntries = 256;
+        static constexpr std::uint32_t GammaEntries = GammaLevels;
 
         /// Initializes shader and resource caches for the selected renderer.
         ///
@@ -203,7 +204,8 @@ namespace foundry::host::nv2a
         ///
         /// @param image Caller-assigned number unused by any live image.
         /// @param size Requested dimensions in pixels.
-        void CreateNativeImage(std::uint32_t image, render::Extent size);
+        /// @param encoding Whether to compensate for the display ramp when drawing this image.
+        void CreateNativeImage(std::uint32_t image, render::Extent size, NativeEncoding encoding = NativeEncoding::Title);
         /// Uploads a whole native image, ignoring unknown numbers or spans shorter than the stated rows.
         ///
         /// @param image Live native image number.
@@ -542,6 +544,10 @@ namespace foundry::host::nv2a
         ///       to its one rectangle (0x26B892), in the surface's pixels, which the target
         ///       covers at its own size.
         render::Rect SurfaceClip() const;
+        /// Prepares the inverse transfer only for draws with display-referred images.
+        ///
+        /// @return Whether to bind the inverse table and the corresponding fragment shader.
+        bool PrepareDisplayImage();
         /// Renders a color target through the display ramp, uploading changed ramp texels on demand.
         ///
         /// @param original Uncorrected frame to sample.
@@ -602,7 +608,7 @@ namespace foundry::host::nv2a
         std::uint64_t vertexConstantsVersion = 0;   ///< Revision including the surface mapping.
         std::uint64_t fragmentConstantsVersion = 0; ///< Revision including bound texture parameters.
         /// Display lookup table packed as BGRA8, with opaque alpha.
-        std::array<std::uint8_t, GammaEntries * 4> gammaTexels = {};
+        GammaTable gammaTexels = {};
         bool gammaIdentity = true;                ///< Whether presentation can skip the initially linear ramp.
         bool gammaChanged = false;                ///< Whether gammaTexels still needs uploading before the next correction.
         bool gammaFailed = false;                 ///< Disables correction after a required display resource failed to initialize.
@@ -637,6 +643,7 @@ namespace foundry::host::nv2a
         /// Renderer allocation backing one numbered native drawing image.
         struct NativeImage
         {
+            NativeEncoding Encoding;       ///< Whether colors are already display-referred.
             render::TextureHandle Texture; ///< BGRA8 texture sampled by native triangles.
             render::Extent Size;           ///< Image dimensions used to validate complete uploads.
         };
@@ -647,7 +654,11 @@ namespace foundry::host::nv2a
         render::ShaderHandle nativeVertexShader;
         /// Modulates native image samples by vertex color, created at first use.
         render::ShaderHandle nativeFragmentShader;
-        bool nativeFailed = false; ///< Disables native draws after shader creation fails.
+        render::ShaderHandle displayImageShader; ///< Samples the inverse ramp after native image filtering.
+        render::TextureHandle inverseTexture;    ///< Per-channel mapping into the title's color space.
+        bool inverseChanged = true;              ///< The inverse texture needs its first upload or a new ramp.
+        bool inverseFailed = false;              ///< Fall back to ordinary native drawing on allocation failure.
+        bool nativeFailed = false;               ///< Disables native draws after shader creation fails.
         /// Packs depth bytes into color channels, created at the first conversion.
         render::ShaderHandle depthToColorShader;
         /// Reconstructs depth from color channels, created at the first conversion.

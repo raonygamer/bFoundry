@@ -133,9 +133,9 @@ namespace foundry::host::nv2a
         Record(SetGammaRampCommand{ { reinterpret_cast<const std::uint8_t*>(bytes.data()), ramps.size() } });
     }
 
-    void GPUThread::CreateNativeImage(std::uint32_t image, render::Extent size)
+    void GPUThread::CreateNativeImage(std::uint32_t image, render::Extent size, NativeEncoding encoding)
     {
-        Record(CreateNativeImageCommand{ image, size });
+        Record(CreateNativeImageCommand{ encoding, image, size });
     }
 
     void GPUThread::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
@@ -360,7 +360,7 @@ namespace foundry::host::nv2a
         },
                        [&](const CreateNativeImageCommand& c)
         {
-            gpu.CreateNativeImage(c.Image, c.Size);
+            gpu.CreateNativeImage(c.Image, c.Size, c.Encoding);
         },
                        [&](const UpdateNativeImageCommand& c)
         {

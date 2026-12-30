@@ -7,6 +7,7 @@
 #include <foundry/host/shader/nv2a/DisplayShaders.hpp>
 #include <foundry/host/shader/nv2a/FragmentShaderTranslator.hpp>
 #include <foundry/host/shader/nv2a/GeneralShaders.hpp>
+#include <foundry/host/shader/nv2a/NativeShaders.hpp>
 #include <foundry/host/shader/nv2a/SurfaceShaders.hpp>
 #include <foundry/host/shader/nv2a/VertexShaderTranslator.hpp>
 
@@ -240,6 +241,8 @@ namespace foundry::host::tests
         const TestCase Display("The display's shaders are valid", []
         {
             RUNNER_CHECK(IsValid(WriteDisplayVertexShader(), "display-vertex"));
+            RUNNER_CHECK(IsValid(WriteNativeFragmentShader(), "native-image"));
+            RUNNER_CHECK(IsValid(WriteDisplayImageFragmentShader(), "display-image"));
             RUNNER_CHECK(IsValid(WriteGammaFragmentShader(), "display-gamma"));
         });
 

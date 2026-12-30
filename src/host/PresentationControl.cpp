@@ -125,6 +125,11 @@ namespace foundry::host
         return direct3D.CreateNativeImage({ width, height });
     }
 
+    std::uint32_t PresentationControl::CreateDisplayImage(std::uint32_t width, std::uint32_t height)
+    {
+        return direct3D.CreateNativeImage({ width, height }, nv2a::NativeEncoding::Display);
+    }
+
     void PresentationControl::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
         direct3D.UpdateNativeImage(image, texels, rowPitch);

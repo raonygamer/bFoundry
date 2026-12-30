@@ -1,5 +1,6 @@
 #include <foundry/host/shader/nv2a/DisplayShaders.hpp>
 
+#include <foundry/host/shader/nv2a/DisplayRamp.hpp>
 #include <foundry/host/shader/nv2a/ShaderInterface.hpp>
 #include <foundry/host/shader/spirv/ShaderWriter.hpp>
 
@@ -31,17 +32,7 @@ namespace foundry::host::shader::nv2a
         const ShaderWriter::ID ramp = w.Sampler(TextureSet, DisplayRampBinding, spv::Dim::Dim2D);
         const ShaderValue coordinates = w.Load(w.Input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue color = w.Sample(source, spv::Dim::Dim2D, coordinates);
-        // Entry i of the ramp is the centre of texel i.
-        constexpr float Entries = static_cast<float>(DisplayRampEntries);
-        const ShaderValue entry = w.Add(w.Multiply(w.Swizzle(color, { 0, 1, 2 }), w.Constant((Entries - 1.0f) / Entries)), w.Constant(0.5f / Entries));
-        const ShaderValue row = w.Constant(0.5f);
-        ShaderValue channels[3];
-        for (std::uint32_t channel = 0; channel < 3; channel++)
-        {
-            const ShaderValue looked = w.Sample(ramp, spv::Dim::Dim2D, w.Compose({ w.Component(entry, channel), row }));
-            channels[channel] = w.Component(looked, channel);
-        }
-        w.Store(w.Output(ScalarKind::Float, 4, 0), w.Compose({ channels[0], channels[1], channels[2], w.Component(color, 3) }));
+        w.Store(w.Output(ScalarKind::Float, 4, 0), SampleDisplayRamp(w, ramp, color));
         return w.Finish();
     }
 

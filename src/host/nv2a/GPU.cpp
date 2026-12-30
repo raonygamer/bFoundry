@@ -191,6 +191,10 @@ namespace foundry::host::nv2a
         {
             renderer.DestroyTexture(gammaTexture);
         }
+        if (inverseTexture)
+        {
+            renderer.DestroyTexture(inverseTexture);
+        }
         for (const auto& [address, material] : materials)
         {
             if (material.Texture)
@@ -202,7 +206,7 @@ namespace foundry::host::nv2a
         {
             renderer.DestroyTexture(image.Texture);
         }
-        for (const render::ShaderHandle shader : { displayVertexShader, gammaFragmentShader, depthToColorShader, colorToDepthShader, copyShader, depthCopyShader, nativeVertexShader, nativeFragmentShader })
+        for (const render::ShaderHandle shader : { displayVertexShader, gammaFragmentShader, depthToColorShader, colorToDepthShader, copyShader, depthCopyShader, nativeVertexShader, nativeFragmentShader, displayImageShader })
         {
             if (shader)
             {
@@ -791,7 +795,7 @@ namespace foundry::host::nv2a
     void GPU::SetGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue)
     {
         static_assert(GammaEntries == shader::nv2a::DisplayRampEntries);
-        std::array<std::uint8_t, GammaEntries * 4> texels;
+        GammaTable texels;
         bool identity = true;
         for (std::uint32_t entry = 0; entry < GammaEntries; entry++)
         {
@@ -808,6 +812,7 @@ namespace foundry::host::nv2a
         gammaTexels = texels;
         gammaIdentity = identity;
         gammaChanged = true;
+        inverseChanged = true;
     }
 
     render::TargetHandle GPU::ApplyGamma(render::TargetHandle original, render::Extent size)

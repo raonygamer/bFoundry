@@ -107,8 +107,9 @@ namespace foundry::host::d3d
         /// Reserves an image for native drawing on the drawing thread.
         ///
         /// @param size Image dimensions in pixels.
+        /// @param encoding Whether to compensate for the display ramp when drawing this image.
         /// @return A new nonzero image number, or zero before device creation or for an empty extent.
-        std::uint32_t CreateNativeImage(render::Extent size);
+        std::uint32_t CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding = nv2a::NativeEncoding::Title);
         /// Replaces all texels of a native image on the drawing thread.
         ///
         /// @param image Live image number returned by CreateNativeImage.

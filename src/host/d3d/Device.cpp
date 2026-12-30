@@ -329,14 +329,14 @@ namespace foundry::host::d3d
         gpu.RepeatFrame();
     }
 
-    std::uint32_t Device::CreateNativeImage(render::Extent size)
+    std::uint32_t Device::CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding)
     {
         if (!created || size.Width == 0 || size.Height == 0)
         {
             return 0;
         }
         const std::uint32_t image = nextNativeImage++;
-        gpu.CreateNativeImage(image, size);
+        gpu.CreateNativeImage(image, size, encoding);
         return image;
     }
 

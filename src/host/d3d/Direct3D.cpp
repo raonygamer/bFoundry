@@ -97,10 +97,10 @@ namespace foundry::host::d3d
         device.RepeatFrame();
     }
 
-    std::uint32_t Direct3D::CreateNativeImage(render::Extent size)
+    std::uint32_t Direct3D::CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding)
     {
         const std::lock_guard lock(mutex);
-        return device.CreateNativeImage(size);
+        return device.CreateNativeImage(size, encoding);
     }
 
     void Direct3D::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)

@@ -5,9 +5,11 @@
 #include <foundry/host/render/RendererFactory.hpp>
 
 #include <foundry/host/nv2a/GPU.hpp>
+#include <foundry/host/nv2a/GammaTable.hpp>
 #include <foundry/host/render/PassObserver.hpp>
 #include <foundry/host/render/Renderer.hpp>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,6 +18,42 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Desktop colors must survive a clipped game brightness ramp without changing other channels.
+        const TestCase NativeDisplayLevels("Native display images recover the nearest reachable channel levels", []
+        {
+            nv2a::GammaTable ramp = {};
+            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
+            {
+                ramp[4 * i] = static_cast<std::uint8_t>(std::min(i * 2, 255u));
+                ramp[4 * i + 1] = static_cast<std::uint8_t>(255 - i);
+                ramp[4 * i + 2] = static_cast<std::uint8_t>(i);
+                ramp[4 * i + 3] = 255;
+            }
+            const auto inverse = nv2a::InverseGamma(ramp);
+            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
+            {
+                const unsigned blue = ramp[4 * inverse[4 * i]];
+                RUNNER_CHECK(blue <= i && i - blue <= 1);
+                RUNNER_CHECK(ramp[4 * inverse[4 * i + 1] + 1] == i);
+                RUNNER_CHECK(inverse[4 * i + 2] == i && inverse[4 * i + 3] == 255);
+            }
+            RUNNER_CHECK(inverse[4 * 255] == 128);
+            // Clip both ends, flatten another channel, and leave a wide gap in the third.
+            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
+            {
+                ramp[4 * i] = static_cast<std::uint8_t>(std::clamp(i, 15u, 201u));
+                ramp[4 * i + 1] = 28;
+                ramp[4 * i + 2] = i < 20 ? 100 : 240;
+            }
+            const auto altered = nv2a::InverseGamma(ramp);
+            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
+            {
+                RUNNER_CHECK(ramp[4 * altered[4 * i]] == std::clamp(i, 15u, 201u));
+                RUNNER_CHECK(altered[4 * i + 1] == 0);
+                RUNNER_CHECK(altered[4 * i + 2] == (i <= 170 ? 0 : 20));
+            }
+        });
+
         /// Observer allocations share the recorder's identifier space without allocating storage.
         const TestCase ObserverHandles("Observer handles are distinct from recorded resources", []
         {

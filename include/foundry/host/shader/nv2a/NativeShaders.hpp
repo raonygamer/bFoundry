@@ -24,4 +24,8 @@ namespace foundry::host::shader::nv2a
     ///
     /// @return Fragment module in SPIR-V words.
     FOUNDRY_API std::vector<std::uint32_t> WriteNativeFragmentShader();
+    /// Samples a display-referred image and maps its tinted color back through the inverse title ramp.
+    ///
+    /// @return Fragment module using NativeImageBinding and DisplayRampBinding.
+    FOUNDRY_API std::vector<std::uint32_t> WriteDisplayImageFragmentShader();
 }

@@ -9,6 +9,13 @@ namespace foundry::host::nv2a
     /// Shared layout for native drawing in a game pass or independent of it.
     using render::NativeVertex;
 
+    /// Which transfer curve the color of a native image already includes.
+    enum class NativeEncoding : std::uint8_t
+    {
+        Title,   ///< Apply the title's ramp to the image together with the scene.
+        Display, ///< Preserve already graded SDR colors when drawing into the scene.
+    };
+
     /// How a runtime batch participates in the current depth buffer.
     enum class NativeDepth : std::uint8_t
     {

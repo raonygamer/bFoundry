@@ -110,7 +110,8 @@ namespace foundry::host::nv2a
         ///
         /// @param image Unique image number assigned by the caller.
         /// @param size Image dimensions in pixels.
-        void CreateNativeImage(std::uint32_t image, render::Extent size);
+        /// @param encoding Whether to compensate for the display ramp when drawing this image.
+        void CreateNativeImage(std::uint32_t image, render::Extent size, NativeEncoding encoding = NativeEncoding::Title);
         /// Replaces a native image's pixels in command order.
         ///
         /// @param image Live image number.
@@ -235,8 +236,9 @@ namespace foundry::host::nv2a
         /// Allocation request for a caller-numbered native image.
         struct CreateNativeImageCommand
         {
-            std::uint32_t Image; ///< New image number.
-            render::Extent Size; ///< Dimensions of the allocation in pixels.
+            NativeEncoding Encoding; ///< Color encoding requested by the owner.
+            std::uint32_t Image;     ///< New image number.
+            render::Extent Size;     ///< Dimensions of the allocation in pixels.
         };
 
         /// Complete upload for an existing native image.

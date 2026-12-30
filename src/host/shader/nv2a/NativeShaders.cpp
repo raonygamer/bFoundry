@@ -1,5 +1,6 @@
 #include <foundry/host/shader/nv2a/NativeShaders.hpp>
 
+#include <foundry/host/shader/nv2a/DisplayRamp.hpp>
 #include <foundry/host/shader/nv2a/ShaderInterface.hpp>
 #include <foundry/host/shader/spirv/ShaderWriter.hpp>
 
@@ -25,13 +26,36 @@ namespace foundry::host::shader::nv2a
         return w.Finish();
     }
 
+    namespace
+    {
+        /// Builds one of the native image pipelines without a branch in the resulting shader.
+        ///
+        /// @param display Whether to compensate for the pending display transfer.
+        /// @return Fragment module in SPIR-V words.
+        std::vector<std::uint32_t> NativeFragment(bool display)
+        {
+            ShaderWriter w(spv::ExecutionModel::Fragment);
+            const ShaderWriter::ID image = w.Sampler(TextureSet, NativeImageBinding, spv::Dim::Dim2D);
+            const ShaderValue coordinates = w.Load(w.Input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
+            const ShaderValue colour = w.Load(w.Input(ScalarKind::Float, 4, 1), ScalarKind::Float, 4);
+            ShaderValue pixel = w.Multiply(w.Sample(image, spv::Dim::Dim2D, coordinates), colour);
+            if (display)
+            {
+                const ShaderWriter::ID inverse = w.Sampler(TextureSet, DisplayRampBinding, spv::Dim::Dim2D);
+                pixel = SampleDisplayRamp(w, inverse, pixel);
+            }
+            w.Store(w.Output(ScalarKind::Float, 4, 0), pixel);
+            return w.Finish();
+        }
+    }
+
     std::vector<std::uint32_t> WriteNativeFragmentShader()
     {
-        ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID image = w.Sampler(TextureSet, NativeImageBinding, spv::Dim::Dim2D);
-        const ShaderValue coordinates = w.Load(w.Input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
-        const ShaderValue colour = w.Load(w.Input(ScalarKind::Float, 4, 1), ScalarKind::Float, 4);
-        w.Store(w.Output(ScalarKind::Float, 4, 0), w.Multiply(w.Sample(image, spv::Dim::Dim2D, coordinates), colour));
-        return w.Finish();
+        return NativeFragment(false);
+    }
+
+    std::vector<std::uint32_t> WriteDisplayImageFragmentShader()
+    {
+        return NativeFragment(true);
     }
 }

@@ -80,6 +80,8 @@ namespace foundry::host
         std::array<std::uint32_t, 2> GetInterfaceSize() const noexcept override;
         /// @copydoc Presentation::CreateNativeImage
         std::uint32_t CreateNativeImage(std::uint32_t width, std::uint32_t height) override;
+        /// @copydoc Presentation::CreateDisplayImage
+        std::uint32_t CreateDisplayImage(std::uint32_t width, std::uint32_t height) override;
         /// @copydoc Presentation::UpdateNativeImage
         void UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
         /// @copydoc Presentation::DestroyNativeImage
