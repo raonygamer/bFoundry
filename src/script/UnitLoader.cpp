@@ -54,7 +54,7 @@ namespace foundry::script
                 std::shared_ptr<Resident> unit;
                 {
                     std::scoped_lock lock(mutex);
-                    const Unit location{ world->Level, world->Stage, slot->Requested, ++next };
+                    const Unit location = { world->Level, world->Stage, slot->Requested, ++next };
                     unit = std::make_shared<Resident>(location, *GetRunner().Machine, *slot->Stage->Spawn.As<StageScript>());
                     stages.insert_or_assign(slot, unit);
                 }

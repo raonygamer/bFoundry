@@ -104,6 +104,7 @@ endforeach()
 add_library(bFoundry SHARED
     src/Features.cpp
     src/GAllocation.cpp
+    src/GPages.cpp
     src/Module.cpp
     src/ResolvedAddress.cpp
     src/Runner.cpp

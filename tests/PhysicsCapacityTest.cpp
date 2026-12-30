@@ -1,9 +1,8 @@
-#include "../src/fixes/PhysicsPool.hpp"
-
 #include <foundry/GAllocation.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
 
 #include <bjit/guest/Machine.hpp>
+#include <foundry/fixes/detail/PhysicsPool.hpp>
 #include <runner/tests/Suite.hpp>
 
 #include <limits>

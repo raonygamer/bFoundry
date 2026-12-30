@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/Export.hpp>
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
@@ -13,7 +14,7 @@ namespace foundry::fixes
 {
     /// Additional rigid bodies required at the next empty solver. The two streaming
     /// banks, both ragdolls, and all inline colliders retain their original allowance.
-    struct PhysicsBudget
+    struct FOUNDRY_API PhysicsBudget
     {
         static constexpr std::uint32_t Bodies = std::tuple_size_v<black::PhysicsSystem::OwnerTable>;               ///< Title's initial solver.
         static constexpr std::uint32_t Characters = std::tuple_size_v<decltype(black::PhysicsSystem::Characters)>; ///< Inline character records.
@@ -80,7 +81,7 @@ namespace foundry::fixes
     ///
     /// @tparam Collider BLACK's prop or character registration.
     template <typename Collider>
-    class PhysicsPool
+    class FOUNDRY_API PhysicsPool
     {
     public:
         /// Registration and the caller-owned storage used by 0xDF120.

@@ -242,7 +242,7 @@ namespace foundry::script
         /// @param count Total number of records.
         void Write(const GAllocation& block, std::span<const ScriptRecord> records, const Changes& changes, const Triggers& triggers, std::size_t count)
         {
-            Storage storage{ GPointer<std::byte>(block.GetAddress()) };
+            Storage storage = { GPointer<std::byte>(block.GetAddress()) };
             auto* table = storage.Take<ScriptRecord>(count).Get();
             std::ranges::copy(records, table);
             auto next = records.size();

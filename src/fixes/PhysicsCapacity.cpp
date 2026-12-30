@@ -1,11 +1,10 @@
 #include <foundry/fixes/PhysicsCapacity.hpp>
 
-#include "PhysicsPool.hpp"
-
 #include <foundry/GAllocation.hpp>
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/fixes/detail/PhysicsPool.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 

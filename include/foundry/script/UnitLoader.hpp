@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 namespace foundry
 {
     class HookGroup;
@@ -11,5 +13,5 @@ namespace foundry::script
     /// Installs the preparation, activation and retirement hooks as one capability.
     ///
     /// @param hooks Owner of the registrations and any remaining script data through shutdown.
-    void ObserveUnits(HookGroup& hooks);
+    FOUNDRY_API void ObserveUnits(HookGroup& hooks);
 }

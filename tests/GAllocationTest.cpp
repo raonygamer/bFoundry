@@ -1,4 +1,5 @@
 #include <foundry/GAllocation.hpp>
+#include <foundry/GPages.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <runner/tests/Suite.hpp>
@@ -72,6 +73,42 @@ namespace
         RUNNER_CHECK(machine.ReadMemory(general.GetAddress(), byte));
     }
 
-    const Suite Ownership(BRUNNER_TEST_NAME, "lifetime", Lifetime); ///< Commitment, moves and reuse.
-    const Suite Locations(BRUNNER_TEST_NAME, "ranges", Ranges);     ///< Disjoint ranges and destruction.
+    /// Insert noncontiguous guest ranges out of address order and look up both edges.
+    void Reverse()
+    {
+        bjit::guest::Machine machine;
+        foundry::GPages pages;
+        std::array<GAllocation, 24> blocks;
+        RUNNER_CHECK(!pages.Append(GAllocation{}));
+        RUNNER_CHECK(!pages.Find(0));
+        for (auto& block : blocks)
+        {
+            RUNNER_CHECK(block.Reserve(machine, 713));
+            if (!block)
+                return;
+        }
+        for (std::size_t i = 0; i < blocks.size(); ++i)
+        {
+            auto& block = blocks[i * 7 % blocks.size()];
+            const auto start = block.GetAddress();
+            RUNNER_CHECK(pages.Append(std::move(block)));
+            RUNNER_CHECK(pages.GetSize() == i + 1 && pages[i] == start && !block);
+        }
+        const auto released = pages[0];
+        for (std::size_t i = 0; i < pages.GetSize(); ++i)
+        {
+            RUNNER_CHECK(!pages.Find(pages[i] - 1));
+            RUNNER_CHECK(pages.Find(pages[i]) == i);
+            RUNNER_CHECK(pages.Find(pages[i] + 712) == i);
+            RUNNER_CHECK(!pages.Find(pages[i] + 713));
+        }
+        pages.Clear();
+        RUNNER_CHECK(!pages.GetSize() && !pages.Find(released));
+        std::array<std::byte, 1> probe = {};
+        RUNNER_CHECK(!machine.ReadMemory(released, probe));
+    }
+
+    const Suite Insertion(BRUNNER_TEST_NAME, "reverse-index", Reverse); ///< Lookup after growth and retirement.
+    const Suite Ownership(BRUNNER_TEST_NAME, "lifetime", Lifetime);     ///< Commitment, moves and reuse.
+    const Suite Locations(BRUNNER_TEST_NAME, "ranges", Ranges);         ///< Disjoint ranges and destruction.
 }
