@@ -32,7 +32,12 @@ namespace black
         CameraView View;
         /// The vertical field of view, in degrees, which the zoom's update sets.
         float FieldOfView;
-        Padding<0x770 - 0x754> Unknown754; ///< Unmapped bytes before Position.
+        Padding<0x760 - 0x754> Unknown754; ///< Unmapped bytes before Orientation.
+        /// Eye rotation, as a unit quaternion in XYZW order.
+        ///
+        /// @note USA 0x2034BF and 0xD2F56 pass this same rotation to 0x135C0, which expands it to
+        ///       the axes for the world and for the display's projected view, respectively.
+        std::array<float, 4> Orientation;
         /// Where the eye is, and a fourth word kept with it.
         ///
         /// @note The character's detail selection measures its distance from here (0x1C5617).
@@ -54,7 +59,8 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Camera, View) == 0x740 && offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, Position) == 0x770 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
+    static_assert(offsetof(Camera, View) == 0x740 && offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, Orientation) == 0x760);
+    static_assert(offsetof(Camera, Position) == 0x770 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
 
     /// One of a matrix's rows: an axis, or the position, and a word the game keeps with it.
     struct CameraAxis

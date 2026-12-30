@@ -8,16 +8,40 @@
 
 namespace foundry::host::platform
 {
-    std::unique_ptr<AudioInput> AudioInput::Open(const AudioOutput& host, AudioSink& sink)
+    std::vector<AudioInput::Device> AudioInput::GetDevices(const AudioOutput& host)
     {
         if (!host.IsAudible())
+            return {};
+        int count = 0;
+        const std::unique_ptr<SDL_AudioDeviceID[], decltype(&SDL_free)> devices(SDL_GetAudioRecordingDevices(&count), SDL_free);
+        if (!devices)
+            return {};
+        std::vector<Device> result;
+        result.reserve(count);
+        for (int i = 0; i < count; ++i)
+        {
+            const auto id = devices[i];
+            if (const auto* name = SDL_GetAudioDeviceName(id); name && *name)
+                result.push_back({ id, name });
+        }
+        return result;
+    }
+
+    std::unique_ptr<AudioInput> AudioInput::Open(const AudioOutput& host, AudioSink& sink)
+    {
+        return Open(host, sink, 0);
+    }
+
+    std::unique_ptr<AudioInput> AudioInput::Open(const AudioOutput& host, AudioSink& sink, std::uint32_t device)
+    {
+        if (!host.IsAudible() || (device && (!SDL_IsAudioDevicePhysical(device) || SDL_IsAudioDevicePlayback(device))))
         {
             return {};
         }
 
         const SDL_AudioSpec spec = { SDL_AUDIO_F32, 1, static_cast<int>(Rate) };
         std::unique_ptr<AudioInput> input(new AudioInput());
-        input->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &spec, [](void* user, SDL_AudioStream* source, int, int available)
+        input->stream = SDL_OpenAudioDeviceStream(device ? device : SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &spec, [](void* user, SDL_AudioStream* source, int, int available)
         {
             std::array<float, Rate / 100> samples;
             while (available > 0)
