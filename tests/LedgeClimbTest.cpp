@@ -53,7 +53,7 @@ namespace
         {
             for (int i = 0; i < 60; ++i)
             {
-                if (Step(x, -3, z, input)[1] != 0)
+                if (Step(x, Opening.Floor, z, input)[1] != 0)
                     return true;
             }
             return false;
@@ -108,6 +108,25 @@ namespace
         opposite.Opening = player.Opening;
         opposite.Descend(3);
         RUNNER_CHECK(!opposite.Push());
+    }
+
+    /// Walking against the low sill behind the Dockyard railing requires a real step down.
+    void RequireSill()
+    {
+        Player player;
+        player.Opening.Floor = -.615f;
+        RUNNER_CHECK(!player.Push());
+        player.Step(.3f, 0);
+        player.Step(.15f, 0);
+        player.Step(0, 0);
+        for (int i = 1; i <= 8; ++i)
+            player.Step(-.1f * i, -.075f * i, 0, -1);
+        RUNNER_CHECK(player.Push());
+
+        // A second opening in this same unit has the same generation, but its own history.
+        Player other;
+        other.Opening = player.Opening;
+        RUNNER_CHECK(!other.Push());
     }
 
     /// A player should keep full control of ordinary walking and falling near the wall.
@@ -170,6 +189,7 @@ namespace
     const Suite History(BRUNNER_TEST_NAME, "descent", RequireDescent);     ///< Physical trip and terrain identity.
     const Suite Contact(BRUNNER_TEST_NAME, "contact", RequireContact);     ///< Direction, location and timeout.
     const Suite Opening(BRUNNER_TEST_NAME, "opening", RequireOpening);     ///< Asymmetric bank and narrow return.
+    const Suite Sill(BRUNNER_TEST_NAME, "sill", RequireSill);              ///< Short descents and independent openings.
     const Suite Movement(BRUNNER_TEST_NAME, "movement", PreserveMovement); ///< Ordinary walking, falling and stopping.
     const Suite Gaze(BRUNNER_TEST_NAME, "gaze", RequireGaze);              ///< Voluntary ascent through the broken floor.
     const Suite Rate(BRUNNER_TEST_NAME, "rate", CheckRate);                ///< Solver integration at different frame rates.

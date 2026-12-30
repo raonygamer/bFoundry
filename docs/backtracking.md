@@ -29,6 +29,17 @@ Each entry is a zero-based stage record. **A** activates the next unit. **D** ad
 
 All 34 activations and 28 advances are armed in one-shot mode. Each final unit lacks an advance volume. Treneska unit 3 has two. During a reverse crossing, keep the two regular script banks at their native progression. In particular, the last Gulag area still addresses a prop command in the previous unit. A direct stage start can lack the previous unit altogether.
 
+Use **D979** to advance Treneska on foot. The base of D1006 at X −312.32, Z 20.61 is at Y 16.46. The only static floor there is at Y 11.75. Walking across this spot and back kept D1006 armed and the mission in unit 2. Walking through D979 at X −569.46, Z 238.78 advanced to unit 3. The return left it in unit 3. Placing the player directly inside the elevated D1006 with a debug command can also advance the mission.
+
+### Repeating the volume checks
+
+The [walks](../tools/backtracking/walks.csv) cover all 62 volumes. In the USA game at 30 Hz, all 34 activations and 27 advances fired once and remained disarmed after the return. D1006 stayed armed. None of the returns rolled the mission back. These are individual crossings with repositioning between checks. They do not exercise the combat encounters between volumes.
+
+1. Run a mission from unit 1 with `scenario`, enemies off, invulnerability on and heading zero. Follow the rows for that mission in order. Wait for the preceding action to finish before approaching the next volume.
+2. Find the volume by the audit's script key in the mission object lists. Confirm that `AreaTrigger::Armed` is 1. Use `player action=move` to set the starting XYZ. Let the player settle for about 0.3 seconds and verify that the area is still armed. At Dockyard A49, first clear the pallets with ordinary gunfire and a grenade facing +Z from X 86.54, Y 3.27, Z 25.34.
+3. Apply the outbound keys, then the return keys. Use W for +Z, A for +X, S for −Z and D for −X. Hold adjacent letters together. Spaces separate successive legs, with the matching durations in seconds. Release for about 0.1 seconds between legs. In Asylum unit 6 the path turns at the landing.
+4. Check `Armed` after each direction against `armed_after`. Check the mission's current unit against `expected_unit`. For an activation also check that the next unit is active in `scene.slots`.
+
 ### Doors
 
 Of 22 kind-26 commands, three attach props, six animate them and thirteen use operation 4. [Passages](../src/fixes/Passages.cpp) checks the mission, command ID, operation and single compact target. Only the four closure commands below are suppressed, and only with retention enabled and both adjoining units resident. The area disarms normally and still triggers all its other links. The gas meters, door ahead in Gulag unit 7, bunker events, damage and demolition commands keep their original behavior.
@@ -92,17 +103,46 @@ Use `scenario` with enemies off and the heading in radians from `atan2(X, Z)` of
 
 For a control, start a fresh Foundry unit 1 at X 56, Y 0.5, Z 80 facing +X. Holding forward from below stopped at Y 0.55. After descending normally, the stationary player stayed at the lower height. Releasing movement during a climb returned the player from Y 1.28 to Y 0.56. A fresh attempt reached the top.
 
+Repeating the Town walk with the same timing and zero pitch kept the player under the broken floor at Y 3.43. Looking up on the return brought the player to Y 6.52. Both runs left the mission in unit 3.
+
+To check retention, descend first, then trigger the next activation and advance. Check that the old unit appears in `scene.retained`. Place the same player back on the lower landing and walk up. Town unit 3, Foundry units 1 and 2, Asylum unit 1, Dockyard unit 2 and Gulag unit 2 all allowed the climb with the mission still one unit ahead.
+
+### Sills and ramps
+
+In Town, use the centre of the opening above the pile of rubble in unit 2. In Dockyard unit 2, walk around the handrail to the open end of the landing. Unit 4 has a wide drop with a return near the middle at X 71.45. In unit 6, step back up to the high end of the ramp at Z −26.65.
+
+The following runs used zero heading, with W toward +Z and A toward +X. Start in unit 2, use the ordinary activation and advance volumes in order and stop when the unit being tested is active. Use `player action=move` to set the starting point. Wait 0.4 seconds, walk off the edge with the first input, release for about 0.35 seconds and return with the second input. The final two columns compare the point reached on the return, in metres. At a ramp, the floor heights at both ends can be the same.
+
+| Location | Start XYZ | Inputs and seconds | Original stop | Return |
+|---|---|---|---|---|
+| Town unit 2 | 11.52, 1.52, 9.15 | W 1.62, S 2.47 | Z 13.95 | Z 7.59 |
+| Town unit 4 | −12.67, 2.38, 172.65 | D 1.43, A 2.35 | X −16.58 | X −10.54 |
+| Dockyard unit 2 | 79, 3.84, 25.49 | W 1.22, S 2.17 | Z 27.52 | Z 24.82 |
+| Dockyard unit 4 | 71.45, 3.29, −114.62 | S 1.29, W 2.10 | Z −117.78 | Z −113.85 |
+| Dockyard unit 6 | 187.55, 2.29, −26.65 | D 1.54, A 2.48 | X 183.92 | X 189.41 |
+
+### Broken stairs and rubble
+
+In the two Asylum stairwells, walk back up the centre of the broken upper flight at Z −8.8. In Gulag, approach the centre of the broken stairs in unit 3 and the opening from the lower walkway in unit 5. These four walks use the corresponding rows of the volume checks. The table gives feet Y after the return attempt.
+
+| Location | Volume | Original Y | Return Y |
+|---|---|---:|---:|
+| Asylum unit 4 | D12 | 21.05 | 24.02 |
+| Asylum unit 6 | D31 | 7.23 | 10.20 |
+| Gulag unit 3 | D332 | −22.59 | −20.67 |
+| Gulag unit 5 | D486 | −29.80 | −28.27 |
+
 ## Other terrain checks
 
 The audit's `columns` preserve all upward-facing static intersections at selected XZ points. A change in height flags a route to check with a live character. It can also be a slope, roof, stacked tunnel or dynamic crossing. These samples alone do not establish that a player is trapped.
 
 | Mission | Other observations and remaining checks |
 |---|---|
-| Veblensk | Only unit 1. No streaming gates. Keep both demolition commands. |
-| Treneska | The centre of unit 2's advance box lies six metres above its floor. |
-| Naszran Town | Unit 2 by Z 13, unit 4 near X −16, Z 172 and the stacked floors around unit 5's advance. |
+| Veblensk | The starting slope is walkable both ways. From X −6.5, Z 68.5 the player descended from Y −0.34 to −3.59 and returned to Y −0.34. Keep both demolition commands. |
+| Treneska | The centre of unit 2's advance box lies six metres above its floor. Walk beside the truck at X −197, Z 42. |
+| Naszran Town | The doorway under the broken floor is passable in both directions at X 1. The player crossed unit 5's stacked advance at Y 1.89. |
 | Naszran Foundry | Both surveyed drops are listed above. The high bank in unit 1 extends beyond the central return corridor. |
 | Tivliz Asylum | The stairwells in units 4 and 6 span several stories. |
-| Vratska Dockyard | At Z 28, the player stopped at X 76.78 before the candidate step. Unit 5's sloping route has another floor underneath. |
-| Graznei Bridge | Unit 1's starting tunnel has coincident surfaces at several heights. Units 1 and 3 share distant terrain. |
-| Spetriniv Gulag | The apparent ledge at X −106, Z −214 is beyond an intact wall. The player stopped on the upper floor at X −108.03. Check unit 5 near advance 486. |
+| Vratska Dockyard | The handrail at Z 28 still blocks movement at X 76.78. Unit 5's sloping route has another floor underneath. |
+| Graznei Bridge | Walks in both directions in the first tunnel and at all three streaming volumes succeeded with overlapping geometry. |
+| Spetriniv Gulag | The apparent ledge at X −106, Z −214 is beyond an intact wall. The player stopped on the upper floor at X −108.03. The lower run of stairs in unit 2 is walkable both ways. |

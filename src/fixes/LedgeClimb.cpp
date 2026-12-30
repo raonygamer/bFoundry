@@ -27,9 +27,18 @@ namespace foundry::fixes
             Route{ 3, 1, 0, { { 59.29f, 3.74f, 80.f }, { 1.f, 0.f }, .54f, 2.5f, .35f, { -6.4f, 10.6f } } },
             Route{ 3, 2, 1, { { -49.78f, -4.55f, 204.25f }, { 1.f, 0.f }, -6.11f, 1.5f, .48f, { -1.8f, 1.8f } } },
             Route{ 4, 1, 0, { { -189.7f, 22.44f, -88.86f }, { 0.f, -1.f }, 20.1f, 1.1f, .35f, { -2.4f, 1.1f } } },
-            Route{ 5, 3, 0, { { 3.45f, 5.70f, 153.26f }, { 0.f, -1.f }, 3.43f, .85f, .92f, { -1.3f, 1.1f }, true } },
+            Route{ 4, 4, 1, { { -311.3f, 22.95f, -8.8f }, { 1.f, 0.f }, 21.05f, .48f, 1.02f, { -.9f, .75f } } },
+            Route{ 4, 6, 2, { { -376.9f, 9.15f, -8.8f }, { 1.f, 0.f }, 7.225f, .48f, 1.02f, { -.9f, .75f } } },
+            Route{ 5, 2, 0, { { 11.64f, 2.895f, 13.44f }, { 0.f, -1.f }, 2.094f, .55f, .32f, { -1.05f, .95f } } },
+            Route{ 5, 3, 1, { { 3.45f, 5.70f, 153.26f }, { 0.f, -1.f }, 3.43f, .85f, .92f, { -1.3f, 1.1f }, true } },
+            Route{ 5, 4, 2, { { -16.1f, 1.91f, 173.07f }, { 1.f, 0.f }, 1.24f, .56f, .32f, { -1.05f, 1.05f } } },
             Route{ 6, 2, 0, { { 67.35f, 6.28f, 37.25f }, { 0.f, 1.f }, 4.615f, .85f, 1.92f, { -1.1f, 1.2f } } },
-            Route{ 8, 2, 0, { { -57.f, -13.35f, -127.f }, { -.7071f, -.7071f }, -14.06f, .9f, .32f, { -1.5f, 1.4f } } }
+            Route{ 6, 2, 1, { { 79.f, 3.615f, 27.04f }, { 0.f, -1.f }, 3.f, .8f, .32f, { -1.4f, 1.2f } } },
+            Route{ 6, 4, 2, { { 71.45f, 3.01f, -117.02f }, { 0.f, 1.f }, 2.f, .85f, .48f, { -3.8f, 3.8f } } },
+            Route{ 6, 6, 3, { { 184.54f, 3.f, -26.3f }, { 1.f, 0.f }, 2.f, .55f, .32f, { -.92f, 1.15f } } },
+            Route{ 8, 2, 0, { { -57.f, -13.35f, -127.f }, { -.7071f, -.7071f }, -14.06f, .9f, .32f, { -1.5f, 1.4f } } },
+            Route{ 8, 3, 1, { { -29.55f, -21.56f, -102.95f }, { -.7071f, -.7071f }, -22.59f, .7f, .63f, { -1.85f, 1.85f } } },
+            Route{ 8, 5, 2, { { 113.49f, -28.275f, -97.4f }, { .7071f, -.7071f }, -29.8f, .73f, .33f, { -1.95f, 1.95f } } }
         };
 
         /// @param view Active and retained terrain for this step.
@@ -131,6 +140,16 @@ namespace foundry::fixes
 
     void LedgeClimb::Update(black::Character& body, std::array<float, 4>& move, float speed) noexcept
     {
+        // Even two drops in the same unit must require independent descents.
+        static_assert(std::ranges::all_of(Routes, [](const Route& route)
+        {
+            return route.Index < std::tuple_size_v<decltype(crossings)> &&
+                   std::ranges::count_if(Routes, [&](const Route& other)
+            {
+                return other.Level == route.Level && other.Index == route.Index;
+            }) == 1;
+        }));
+
         const auto* world = black::World::Get();
         if (!world || !UnitResidency::IsEnabled(*world) || body.LifeState != black::Character::Alive || body.Kinematic || !body.Collider)
         {
