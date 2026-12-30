@@ -173,6 +173,7 @@ add_library(bFoundry SHARED
     src/platform/network/SecureIO.cpp
     src/platform/network/ServerBrowser.cpp
     src/platform/network/TransportHost.cpp
+    src/fixes/ActorTables.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
@@ -524,6 +525,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-pickup-pool tests/PickupPoolTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-actor-tables tests/ActorTablesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)

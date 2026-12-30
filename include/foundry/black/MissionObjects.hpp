@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/AI.hpp>
+#include <foundry/black/ActorResources.hpp>
 #include <foundry/black/ScriptObject.hpp>
 #include <foundry/black/UnitFile.hpp>
 
@@ -197,7 +198,11 @@ namespace black
     struct CharacterPool
     {
         static constexpr std::uint32_t Limit = 32; ///< Number of character records handed to the free list at 0x1E6B14.
-        Padding<0x79B4> Unknown0;                  ///< Unmapped prefix.
+        Padding<0xA0> Unknown0;                    ///< Shared actor state.
+        std::array<Soldier, Limit> Soldiers;       ///< Storage initialized at 0x1E6A00.
+        std::array<ActorDetail, Limit> Detail;     ///< Original detail ranks at 0x1CCB8B.
+        CharacterList Available;                   ///< Free body pointers. May include extra pages.
+        std::uint32_t Policy;                      ///< Living list's selection policy.
         std::uint32_t Capacity;                    ///< Size of the active list.
         std::uint32_t Count;                       ///< Occupied entries.
         GPointer<GPointer<Character>> Living;      ///< Slots scanned by the mission and targeting routines (0x1C2F47).
@@ -214,7 +219,7 @@ namespace black
         /// @return Living list with nulls for unoccupied slots. Count excludes the holes.
         std::span<const GPointer<Character>> Active() const noexcept
         {
-            if (!Living || Count > Capacity || Capacity > Limit)
+            if (!Living || Count > Capacity || (Capacity > Limit && (!Available.Slots || Capacity > Available.Capacity)))
                 return {};
             return { Living.Get(), Capacity };
         }
@@ -228,6 +233,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(CharacterPool, Soldiers) == 0xA0 && offsetof(CharacterPool, Detail) == 0x78A0 && offsetof(CharacterPool, Available) == 0x79A0);
     static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8 && offsetof(CharacterPool, Living) == 0x79BC);
     static_assert(offsetof(CharacterPool, Types) == 0x7A20 && sizeof(CharacterStart) == 0x40);
 }

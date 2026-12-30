@@ -11,6 +11,7 @@
 #include <foundry/apt/AptValue.hpp>
 #include <foundry/apt/UserFunctions.hpp>
 #include <foundry/black/AI.hpp>
+#include <foundry/black/ActorResources.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/CharacterModels.hpp>
@@ -489,6 +490,13 @@ namespace black
     constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
     constinit decltype(ThreatList::Nearest) ThreatList::Nearest = { "ThreatList::nearest", Cdecl, { 0x001C2F30, "55 8B EC 83 E4 F0 83 EC 24 8B 15 ? ? ? ? F3 0F 10 51 0C 0F 28 21" } };
     constinit decltype(ThreatList::Gather) ThreatList::Gather = { "ThreatList::gather", Stdcall, { 0x001C30D0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B 3D ? ? ? ? 8B 87 B4 79 00 00" } };
+    constinit decltype(CharacterList::Insert) CharacterList::Insert = { "CharacterList::insert", Cdecl, { 0x001B6770, "8B 46 04 57 33 FF 85 C0 7E 16 8B 46 0C 8D 49 00 83 38 00 74 0F 8B 4E 04" } };
+    constinit decltype(Soldier::Initialize) Soldier::Initialize = { "Soldier::initialize", Stdcall, { 0x001E03D0, "55 8B EC 83 E4 F0 83 EC 08 56 57 8B C3 E8 ? ? ? ? 8B 03 8B CB" } };
+    constinit decltype(SoldierRig::Initialize) SoldierRig::Initialize = { "SoldierRig::initialize", Stdcall, { 0x0017EAE0, "55 8B EC 83 E4 F0 83 EC 18 0F 57 C0 83 C8 FF 53 33 DB 57 89" } };
+    constinit decltype(AnimationStorage::Current) AnimationStorage::Current = { "AnimationStorage::current", 0x002D12C8 };
+    constinit decltype(BehaviourGroup::Construct) BehaviourGroup::Construct = { "BehaviourGroup::construct", Stdcall, { 0x001979E0, "83 EC 14 A1 ? ? ? ? 53 56 57 33 DB 89 44 24 18 89 5C 24 14 55 EB 08" } };
+    constinit decltype(BehaviourGroup::Initialize) BehaviourGroup::Initialize = { "BehaviourGroup::initialize", Cdecl, { 0x001AE8D0, "83 EC 08 53 55 33 DB 57 89 9E 40 0A 00 00 89 9E 44 0A 00 00 33 FF" } };
+
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
     constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
     constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
@@ -915,6 +923,12 @@ namespace black
             &AIBrain::Perceive,
             &ThreatList::Nearest,
             &ThreatList::Gather,
+            &CharacterList::Insert,
+            &Soldier::Initialize,
+            &SoldierRig::Initialize,
+            &AnimationStorage::Current,
+            &BehaviourGroup::Construct,
+            &BehaviourGroup::Initialize,
             &CharacterPool::Create,
             &CharacterPool::MakeRoom,
             &CharacterPool::Release,
