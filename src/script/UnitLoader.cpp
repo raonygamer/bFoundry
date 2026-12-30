@@ -27,6 +27,11 @@ namespace foundry::script
         /// consumption of the updated record counts is the call to 0x1D77A0 at 0x1DAF5E.
         constexpr game::CodeSite Relocated = { 0x001DAF43, "8B 4B 34 8B 53 1C 8B 43 30 51 8B 4B 18 52 8B 53 10 50 8B 42 04" };
 
+        /// EBP holds the incoming slot. AL selects eviction of the geometry at 0x1EB895.
+        /// A geometry miss also evicts its script at 0x1EB8F3. Both files contain resolved
+        /// links into one another and must be reconstructed together.
+        constexpr game::CodeSite Lookup = { 0x001EB875, "84 C0 74 21 8B 0D ? ? ? ? 66 0F BE B1 EC 5A 00 00 33 D2 8A 75 04 BF 04 00 00" };
+
         /// The editor and all its allocations must outlive checkpoint deactivation.
         struct Resident
         {
@@ -67,6 +72,32 @@ namespace foundry::script
                 Retire(previous);
                 Preparing event(unit->Location, *slot, unit->Script);
                 GetRuntime().GetEvents().Publish(event);
+            }
+
+            /// @param slot Destination of the incoming stage.
+            /// @return True if any owner of the cached script now requires different rules.
+            bool NeedsReload(GPointer<UnitSlot> slot)
+            {
+                const auto* world = World::Get();
+                if (!world || !slot || slot->Requested < 1)
+                    return false;
+                std::optional<Reusing> event;
+                {
+                    std::scoped_lock lock(mutex);
+                    for (const auto& stage : stages)
+                    {
+                        if (stage && stage->Location.Level == world->Level && stage->Location.Stage == world->Stage &&
+                            stage->Location.Number == slot->Requested)
+                        {
+                            event.emplace(stage->Location);
+                            break;
+                        }
+                    }
+                }
+                if (!event)
+                    return false;
+                GetRuntime().GetEvents().Publish(*event);
+                return event->NeedsReload();
             }
 
             /// @param slot Slot affected by the completed native transition.
@@ -127,14 +158,22 @@ namespace foundry::script
 
     void ObserveUnits(HookGroup& hooks)
     {
+        constexpr std::array Sites = { Relocated, Lookup };
         if (!World::Current || !UnitSlot::Activate || !UnitSlot::Deactivate || !Resources::ForgetArena ||
-            !game::Present(game::CodeSearch(*GetRunner().Machine), "unit scripts", std::span(&Relocated, 1)))
+            !game::Present(game::CodeSearch(*GetRunner().Machine), "unit scripts", Sites))
             return;
 
         const auto loader = std::make_shared<UnitLoader>();
         hooks.HookInstruction(Relocated.Address, [loader](bjit::hook::InstructionContext& context)
         {
             loader->Prepare(GPointer<UnitSlot>(context.GetRegister(bjit::guest::Register::EBX)));
+        });
+        hooks.HookInstruction(Lookup.Address, [loader](bjit::hook::InstructionContext& context)
+        {
+            using bjit::guest::Register;
+            auto& flag = context.GetRegister(Register::EAX);
+            if (!(flag & 0xFF) && loader->NeedsReload(GPointer<UnitSlot>(context.GetRegister(Register::EBP))))
+                flag |= 1;
         });
         hooks.HookFunction(UnitSlot::Activate, [loader](auto& original, GPointer<UnitSlot> slot)
         {

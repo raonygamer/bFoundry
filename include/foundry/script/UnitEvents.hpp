@@ -43,6 +43,39 @@ namespace foundry::script
         UnitScript& Script;          ///< Editable script, including earlier contributions.
     };
 
+    /// Gives script contributors a chance to invalidate cached edits before a retry.
+    ///
+    /// @note Runs synchronously before BLACK looks up the stage. Compare the rules used for
+    ///       this load with the current rules. A changed rule needs a new preparation even
+    ///       when the underlying level and difficulty number are identical.
+    struct Reusing final : events::EventOf<Reusing>
+    {
+        static constexpr std::string_view Name = "foundry.unit.reusing"; ///< Event bus key.
+
+        /// @param location Previously prepared script considered for reuse.
+        explicit Reusing(Unit location) noexcept :
+            Location(location)
+        {
+        }
+
+        /// Requests a fresh file and a normal Preparing event for every contributor.
+        void Reload() noexcept
+        {
+            reload = true;
+        }
+
+        /// @return True once any contributor has requested a fresh script.
+        bool NeedsReload() const noexcept
+        {
+            return reload;
+        }
+
+        const Unit Location; ///< Identity of the cached script.
+
+    private:
+        bool reload = false; ///< Later subscribers cannot cancel a previous request.
+    };
+
     /// An active script can restart without loading its unit again.
     enum class Phase
     {

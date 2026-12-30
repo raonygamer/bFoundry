@@ -198,6 +198,34 @@ namespace
         });
     }
 
+    /// A contributor can discard stale rules without rebuilding on every retry.
+    void CacheRules()
+    {
+        foundry::events::EventBus bus;
+        bool changed = false;
+        bool observed = false;
+        const auto rules = bus.Subscribe<Reusing>([&](Reusing& event)
+        {
+            if (changed && event.Location.Load == 17)
+                event.Reload();
+        }, 0);
+        const auto reader = bus.Subscribe<Reusing>([&](const Reusing& event)
+        {
+            observed = event.NeedsReload();
+        }, 1);
+        Reusing same({ 1, 1, 3, 17 });
+        bus.Publish(same);
+        RUNNER_CHECK(!observed && !same.NeedsReload());
+        changed = true;
+        Reusing stale(same.Location);
+        bus.Publish(stale);
+        RUNNER_CHECK(observed && stale.NeedsReload());
+        Reusing fresh({ 1, 1, 3, 18 });
+        bus.Publish(fresh);
+        RUNNER_CHECK(!observed && !fresh.NeedsReload());
+    }
+
+    const Suite Retry(BRUNNER_TEST_NAME, "cached-rules", CacheRules);               ///< Rule invalidation across attempts.
     const Suite Contributions(BRUNNER_TEST_NAME, "multiple-contributors", Compose); ///< Shared event and ordered edits.
     const Suite Atomicity(BRUNNER_TEST_NAME, "atomic-rejection", Reject);           ///< Malformed payloads and mismatches.
     const Suite Capacity(BRUNNER_TEST_NAME, "trigger-capacity", Boundary);          ///< Width of the resolved trigger count.
