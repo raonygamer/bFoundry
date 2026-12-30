@@ -3,8 +3,11 @@
 #include <foundry/GAllocation.hpp>
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/SceneEffects.hpp>
 
 #include <limits>
+#include <span>
+#include <utility>
 
 namespace foundry::fixes::detail
 {
@@ -102,6 +105,38 @@ namespace foundry::fixes::detail
             destination.Grass = source.Grass;
             destination.Grass.VisibleCount = 0;
             destination.Meshes = source.Meshes;
+        }
+
+        /// Transfer an exact match without resetting the emitters' current animation or
+        /// reviving any layer that has already been extinguished.
+        ///
+        /// @param entries Live placement table, searched by address at 0x163C7B.
+        /// @param instances List that the deactivation is detaching.
+        /// @param arena Outgoing unit's persistent geometry allocation.
+        /// @param destination Empty entry reserved for the unit before cleanup.
+        /// @return False, leaving the title's cleanup intact, for an unknown, empty
+        ///         or already transferred list, or for a list outside the outgoing unit.
+        /// @note USA 0x1EB650 registers the array from the geometry header. Each
+        ///       0x130-byte instance is updated in place starting at 0x177F55.
+        static bool KeepEffects(std::span<black::UnitEffects> entries, GPointer<const black::PlacedEffect> instances, const black::LevelArena& arena, black::UnitEffects& destination) noexcept
+        {
+            if (!instances || destination.Instances || !Size(arena) || instances.GetAddress() < arena.Base.GetAddress())
+            {
+                return false;
+            }
+            for (auto& entry : entries)
+            {
+                if (entry.Instances == instances && entry.Count)
+                {
+                    const auto end = std::uint64_t(instances.GetAddress()) + entry.Count * sizeof(black::PlacedEffect);
+                    if (end <= arena.Top.GetAddress())
+                    {
+                        destination = std::exchange(entry, {});
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /// @param world World whose native handover is in progress.

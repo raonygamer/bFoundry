@@ -3,6 +3,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/SceneEffects.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -12,6 +13,7 @@ namespace foundry::fixes
     {
         using bjit::guest::Register;
         using bjit::hook::InstructionContext;
+        using black::UnitEffects;
         using black::UnitSlot;
         using black::World;
         using game::CodeSite;
@@ -53,6 +55,24 @@ namespace foundry::fixes
         constexpr CodeSite GrassEnd = { 0x001EEA35, "8B 35 ? ? ? ? 8B 15 ? ? ? ? 8B BA 90 D5 00 00" };
         /// Tests the slot and its grass definition before submitting the patches.
         constexpr CodeSite GrassUnit = { 0x001EEA14, "8A 48 38 84 C9 74 14 8B 88 B8 06 00 00 85 C9 74 0A 05 70 02 00 00" };
+        /// Starts the particle simulation for one list of placed effects.
+        constexpr CodeSite EffectUnit = { 0x00177F33, "8B 19 85 DB 0F 84 ? ? ? ? 8A 41 04 84 C0 0F 86 ? ? ? ?" };
+        /// Steps to the next entry and saves both the cursor and remaining count.
+        constexpr CodeSite EffectStep = { 0x0017808C, "8B 44 24 1C 83 C1 08 48 89 4C 24 18 89 44 24 1C 0F 85 ? ? ? ?" };
+        /// Leaves the simulation after all lists have advanced.
+        constexpr CodeSite EffectEnd = { 0x001780A2, "5F 5E 5B 8B E5 5D C3" };
+        /// Compares distances to placements in the next list before extinguishing one.
+        constexpr CodeSite NearestUnit = { 0x00163DC0, "8B 02 85 C0 74 56 8A 4A 04 84 C9 76 4F 8B 5D 08" };
+        /// Checks the nearest placement in ESI after exhausting the two regular lists.
+        constexpr CodeSite NearestEnd = { 0x00163E22, "85 F6 74 15 8B 86 10 01 00 00 85 C0 74 0B" };
+
+        /// Simulation locals at ESP after a placement list finishes.
+        struct EffectFrame
+        {
+            Padding<0x18> Unknown0;             ///< Saved registers and simulation time.
+            GPointer<const UnitEffects> Cursor; ///< Reloaded into ECX at 0x178088.
+            std::uint32_t Remaining;            ///< Countdown at 0x17808C.
+        };
 
         /// Frames at ESP when each pointer-based loop falls through.
         struct TraceFrame
@@ -171,6 +191,42 @@ namespace foundry::fixes
             }
         }
 
+        /// Continue only after visiting the current scene's regular pair. The distance
+        /// search keeps its best match in ESI and XMM2 throughout both traversals.
+        ///
+        /// @param context Registers at the end of the native loop.
+        /// @param simulate Advance the simulation or search for the closest placement.
+        void ContinueEffects(InstructionContext& context, bool simulate)
+        {
+            const auto* world = World::Get();
+            const auto system = *black::SceneEffects::Current;
+            auto& cursor = context.GetRegister(simulate ? Register::ECX : Register::EDX);
+            if (!world || !system || cursor != (GPointer<UnitEffects>::Of(system->Units.data()) + system->Units.size()).GetAddress())
+            {
+                return;
+            }
+            const auto retained = UnitResidency::GetRetainedEffects(*world);
+            if (retained.empty())
+            {
+                return;
+            }
+            const auto start = GPointer<const UnitEffects>::Of(retained.data());
+            const auto count = static_cast<std::uint32_t>(retained.size());
+            cursor = start.GetAddress();
+            if (simulate)
+            {
+                const GPointer<EffectFrame> frame(context.GetRegister(Register::ESP));
+                frame->Cursor = start;
+                frame->Remaining = count;
+                context.ContinueAt(EffectUnit.Address);
+            }
+            else
+            {
+                context.GetRegister(Register::EDI) = count;
+                context.ContinueAt(NearestUnit.Address);
+            }
+        }
+
         /// @param context End of the regular colour query, with the bank number in EBX.
         void ContinueColour(InstructionContext& context)
         {
@@ -196,6 +252,24 @@ namespace foundry::fixes
                 }
             }
         }
+    }
+
+    bool UnitResidency::InstallEffects(HookGroup& hooks)
+    {
+        constexpr std::array Sites = { EffectUnit, EffectStep, EffectEnd, NearestUnit, NearestEnd };
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "retained particle effects", Sites))
+        {
+            return false;
+        }
+        hooks.HookInstruction(EffectEnd.Address, [](InstructionContext& context)
+        {
+            ContinueEffects(context, true);
+        });
+        hooks.HookInstruction(NearestEnd.Address, [](InstructionContext& context)
+        {
+            ContinueEffects(context, false);
+        });
+        return true;
     }
 
     bool UnitResidency::InstallQueries(HookGroup& hooks)

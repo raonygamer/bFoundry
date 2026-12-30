@@ -123,6 +123,9 @@ namespace black
 
     constinit decltype(SceneEffects::Neutral) SceneEffects::Neutral = { "SceneEffects::neutral", 0x002AD690 };
 
+    /// @note The unit cleanup at 0x1EB368 stops the matching placement list's eight layers per effect.
+    constinit decltype(UnitEffects::Detach) UnitEffects::Detach = { "UnitEffects::detach", Cdecl, { { 0x00163C70 }, "51 53 56 33 DB 57 32 C0 0F BE F0 39 14 F1 74 0B FE C0 3C 02 7C F2" } };
+
     constinit decltype(MissionScore::RecordKill) MissionScore::RecordKill = { "MissionScore::recordKill", Cdecl, { { 0x001FF640 }, "55 8B EC 83 E4 F0 83 EC 0C 8B 0D ? ? ? ? 8B 81 70 10 02 00 81 C1 A0 0F 02 00" } };
 
     constinit decltype(WeaponDatabase::NoiseWeapons) WeaponDatabase::NoiseWeapons = { "WeaponDatabase::noiseWeapons", 0x002D67F8 };
@@ -835,6 +838,7 @@ namespace black
             &Mission::Continue,
             &SceneEffects::Current,
             &SceneEffects::Neutral,
+            &UnitEffects::Detach,
             &MissionScore::RecordKill,
             &WeaponDatabase::NoiseWeapons,
             &WeaponDatabase::NoiseClasses,

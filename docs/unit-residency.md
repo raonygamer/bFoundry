@@ -35,8 +35,18 @@ Scenery entities retain their regular world-list membership. The following terra
 
 The late world pass also visits earlier units that contain grass. The loader builds a separate draw context at slot +270 from geometry at 1D6315. Handover retains its patch pointers and wind settings, clearing the frame's visible count. After drawing the regular slots at 1EEA35, the pass re-enters the original loop at 1EEA14 for each additional context. The renderer still calculates wind from world time at 1764B8, culls patches against the current view and empties each unit's own list at 173B12. If the pass cannot be identified, the other scenery and collision hooks remain available.
 
+## Placed effects
+
+At 1EB650 the title registers a unit's placed effects in the first free entry of the scene's two-element table. Its order can differ from the order of the streaming slots. During handover the runtime matches the exact array passed to 163C70 and verifies that every placement belongs to the outgoing geometry. It moves only the table entry, leaving the animation and layer pointers in place. Empty, unrelated or invalid entries take the original cleanup path.
+
+The update at 177F33 and the distance search at 163DC0 continue into the additional table after the regular pair. The game keeps its simulation clock, visibility tests and nearest placement across both parts of the traversal. Extinguished effects stay out. If either traversal cannot be identified, the runtime leaves the original cleanup in place. Mission exit stops the additional layers through 163C70 before the backing arenas are released.
+
+On the title thread, `GetRetainedEffects(world)` borrows one [UnitEffects](../include/foundry/black/SceneEffects.hpp) entry per earlier unit in handover order. Skip entries with a null `Instances` pointer. An empty span means that there are no earlier placements to visit. Renderers can capture light values alongside the regular pair during the same frame.
+
 ## Limits
 
 Descriptor count comes from the mission definition and the available physics registrations. The game still uses 32-bit addresses. The GPU-visible portion of the extra guest memory spans 84000000 through 87FFFFFF and shares its address space with audio. Each handover reserves the sizes declared by the original level allocator, keeping the next two streams disjoint and aligned. If the next reservation fails, previously retained units stay available and subsequent handovers use the ordinary two banks.
 
 The physics solver has intrusive pointers into contiguous tables and 16-bit broad-phase links. It grows at an empty mission boundary. [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) accounts for four meshes and one compound body per extra unit, plus character, pickup and prop allowances from the mission's unit count. Call `Request(characters, props)` before the next mission to raise the minimums. Query the resulting capacities after loading and use the admission checks for a physical character or dropped item.
+
+Each placement still has eight layer slots. All units share the title's particle pools. The allocation checks at 164F50 and 16FC95 still apply when a new effect needs a layer.

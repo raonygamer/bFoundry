@@ -45,6 +45,45 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<FireEffects>>, std::uint64_t, GPointer<const EffectSource>, std::uint32_t, std::uint32_t)>::Resolved Emit;
     };
 
+    /// One live particle effect, before billboard generation and visibility tests.
+    /// @note USA 0x16FE10 updates the layers at the given world position.
+    struct ParticleEffect
+    {
+        foundry::Padding<0x50> Unknown0;         ///< Layer state.
+        std::array<float, 4> Position;           ///< World origin.
+        GPointer<const char> Definition;         ///< Template beginning with its fixed-width name.
+        float Start;                             ///< World time at creation, subtracted from the simulation clock at USA 0x16FE21.
+        foundry::Padding<0x70 - 0x68> Unknown68; ///< Playback state.
+    };
+
+    /// One effect placed by a level unit.
+    /// @note USA 0x177F55 tests the definition before calling the common update.
+    struct PlacedEffect
+    {
+        foundry::Padding<0xB0> Unknown0;            ///< Placement data.
+        ParticleEffect Effect;                      ///< Current instance.
+        foundry::Padding<0x130 - 0x120> Unknown120; ///< Restart state.
+    };
+
+    /// Resident placements in one streaming slot.
+    struct UnitEffects
+    {
+        GPointer<const PlacedEffect> Instances; ///< Contiguous unit data.
+        std::uint8_t Count;                     ///< Number of placements.
+        foundry::Padding<3> Unknown5;           ///< Unmapped flags.
+
+        /// Stops the layers of a unit's placed effects and clears the matching entry.
+        ///
+        /// @note USA 0x1EB368 passes two consecutive entries in ECX and the unit's
+        ///       instance pointer in EDX. 0x163C78 searches by address with a plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<UnitEffects>>, InRegister<bjit::guest::Register::EDX, GPointer<const PlacedEffect>>)>::Resolved Detach;
+    };
+
+    static_assert(sizeof(ParticleEffect) == 0x70 && offsetof(ParticleEffect, Definition) == 0x60);
+    static_assert(offsetof(ParticleEffect, Position) == 0x50 && offsetof(ParticleEffect, Start) == 0x64);
+    static_assert(sizeof(PlacedEffect) == 0x130 && offsetof(PlacedEffect, Effect) == 0xB0);
+    static_assert(sizeof(UnitEffects) == 8 && offsetof(UnitEffects, Count) == 4);
+
     /// Scene effects passed to the drawing routine at USA 0x178C80.
     struct SceneEffects
     {
@@ -52,7 +91,9 @@ namespace black
         Tracers Streaks;                                                        ///< Tracer list at 0x1DC4EB.
         foundry::Padding<0x65690 - 0x4E2C0 - sizeof(Tracers)> Unknown4F4D2;     ///< Other effects.
         FireEffects Fire;                                                       ///< Muzzle effects at 0x1DB8FD.
-        foundry::Padding<0x830A0 - 0x65690 - sizeof(FireEffects)> Unknown68AEA; ///< Remaining particle storage.
+        foundry::Padding<0x82B10 - 0x65690 - sizeof(FireEffects)> Unknown68AEA; ///< Transient particle storage.
+        std::array<UnitEffects, 2> Units;                                       ///< Placements registered at 0x1EB66A and updated at 0x17810D.
+        foundry::Padding<0x830A0 - 0x82B20> Unknown82B20;                       ///< Other effects.
         std::array<float, 4> Colour;                                            ///< Current full-screen colour.
         float Blend;                                                            ///< Blend amount reset at 0x1327BE.
         foundry::Padding<0x20> Unknown830B4;                                    ///< Interpolation state.
@@ -76,5 +117,6 @@ namespace black
 
     static_assert(offsetof(EffectSource, Frame) == 0x70 && offsetof(FireEffects, Count) == 0x3458);
     static_assert(offsetof(SceneEffects, Streaks) == 0x4E2C0 && offsetof(SceneEffects, Fire) == 0x65690);
+    static_assert(offsetof(SceneEffects, Units) == 0x82B10);
     static_assert(offsetof(SceneEffects, Colour) == 0x830A0 && offsetof(SceneEffects, ScreenEffect) == 0x830D4 && offsetof(SceneEffects, Previous) == 0x830D8);
 }

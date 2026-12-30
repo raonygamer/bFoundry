@@ -24,12 +24,14 @@ namespace foundry::fixes
         using black::PhysicsGroup;
         using black::PhysicsSolver;
         using black::PhysicsSystem;
+        using black::SceneEffects;
+        using black::UnitEffects;
         using black::UnitSlot;
         using black::World;
         using detail::UnitGeneration;
         using detail::UnitStorage;
 
-        /// The deactivator keeps handling the script, actors, emitters and transient effects.
+        /// The deactivator keeps handling the script, actors, audio and transient effects.
         /// These three regions remove the scenery, its individual props and static fixtures.
         constexpr game::CodeSite UnlinkSectors = { 0x001EB223, "66 39 98 90 00 00 00 76 34 33 F6 8B FF 8B 55 14" };
         /// First instruction after the sector loop, before retiring the unit's actors.
@@ -384,6 +386,7 @@ namespace foundry::fixes
             std::uint32_t Capacity = 0;            ///< Descriptor count from the mission definition.
             std::uint32_t Count = 0;               ///< Transfers visible to world queries.
             bool Enabled = false;                  ///< Cleared on exit or after an unavailable reservation.
+            bool EffectsEnabled = false;           ///< Both placement traversals are available in this release.
 
             /// @return Base of the additional guest descriptors.
             GPointer<UnitSlot> Slots() const noexcept
@@ -398,6 +401,13 @@ namespace foundry::fixes
                 return (Slots() + Capacity).As<std::uint64_t>().Get();
             }
 
+            /// @return Paired placement entries after the load identities. Leave room
+            ///         for one empty entry when the final pair is incomplete.
+            GPointer<UnitEffects> Effects() const noexcept
+            {
+                return ((Slots() + Capacity).As<std::uint64_t>() + Capacity).As<UnitEffects>();
+            }
+
             /// @param world Loaded mission activating its first slot.
             void Begin(GPointer<World> world)
             {
@@ -409,7 +419,8 @@ namespace foundry::fixes
                 const auto* system = PhysicsSystem::Get();
                 const auto wanted = static_cast<std::uint32_t>(world->Definition->UnitCount - world->Slots.size());
                 Capacity = system ? std::min(wanted, PhysicsCapacity::GetUnitCapacity(*system)) : 0;
-                if (Capacity && Descriptors.Reserve(*GetRunner().Machine, Capacity * (sizeof(UnitSlot) + sizeof(std::uint64_t))))
+                const auto bytes = Capacity * (sizeof(UnitSlot) + sizeof(std::uint64_t)) + (Capacity + (Capacity & 1u)) * sizeof(UnitEffects);
+                if (Capacity && Descriptors.Reserve(*GetRunner().Machine, static_cast<std::uint32_t>(bytes)))
                 {
                     Transfers.reset(new (std::nothrow) Transfer[Capacity]{});
                 }
@@ -439,6 +450,16 @@ namespace foundry::fixes
                 UnitStorage::Keep(*slot, Slots()[Count]);
                 Retiring = slot;
                 return true;
+            }
+
+            /// @param entries Pair that BLACK is searching for the outgoing placements.
+            /// @param instances Instances owned by the deactivating geometry.
+            /// @return Whether this is a prepared handover in the current scene and
+            ///         the instances were moved to the additional traversal.
+            bool CaptureEffects(GPointer<UnitEffects> entries, GPointer<const black::PlacedEffect> instances)
+            {
+                const auto system = *SceneEffects::Current;
+                return Retiring && system && entries.Get() == system->Units.data() && UnitStorage::KeepEffects(system->Units, instances, LevelMemory::Instance->Arenas[Retiring->GeometryArena], Effects()[Count]);
             }
 
             /// Completes a prepared handover after the script and its actors have stopped.
@@ -477,6 +498,11 @@ namespace foundry::fixes
                 while (Count)
                 {
                     --Count;
+                    const auto effects = Effects();
+                    if (const auto instances = effects[Count].Instances)
+                    {
+                        UnitEffects::Detach(effects + (Count & ~1u), instances);
+                    }
                     Transfers[Count].Remove(Owner, Slots()[Count], PhysicsSystem::Get()->Active);
                 }
             }
@@ -539,6 +565,17 @@ namespace foundry::fixes
         }
         auto state = std::make_shared<Residency>();
         Current = state.get();
+        state->EffectsEnabled = SceneEffects::Current && UnitEffects::Detach && InstallEffects(hooks);
+        if (state->EffectsEnabled)
+        {
+            hooks.HookFunction(UnitEffects::Detach, [state](auto& original, GPointer<UnitEffects> entries, GPointer<const black::PlacedEffect> instances)
+            {
+                if (!state->CaptureEffects(entries, instances))
+                {
+                    original(entries, instances);
+                }
+            });
+        }
         hooks.HookFunction(UnitSlot::ConstructProps, [state](auto& original, GPointer<UnitSlot> slot)
         {
             if (slot->Bank < state->Spares.size())
@@ -676,5 +713,14 @@ namespace foundry::fixes
             return {};
         }
         return { Current->Slots().Get(), Current->Count };
+    }
+
+    std::span<const UnitEffects> UnitResidency::GetRetainedEffects(const World& world) noexcept
+    {
+        if (!Current || Current->Owner.Get() != &world || !Current->EffectsEnabled || !Current->Count)
+        {
+            return {};
+        }
+        return { Current->Effects().Get(), Current->Count };
     }
 }

@@ -9,6 +9,7 @@
 
 namespace black
 {
+    struct UnitEffects;
     struct UnitSlot;
     struct World;
 }
@@ -87,9 +88,21 @@ namespace foundry::fixes
         /// @note These slots describe the retained scenery. They have no running script.
         static std::span<const black::UnitSlot> GetRetained(const black::World& world) noexcept;
 
+        /// @param world Mission being played.
+        /// @return Earlier units' placed effects in handover order. An entry with no
+        ///         instances has no placements. The whole span is empty when the
+        ///         title's placement update could not be extended.
+        /// @note Borrow on the title thread at a frame boundary. Copy any values
+        ///       needed by a renderer before the next streaming step.
+        static std::span<const black::UnitEffects> GetRetainedEffects(const black::World& world) noexcept;
+
     private:
         /// @param hooks Group owning the instruction hooks until the game stops.
         /// @return Whether all terrain traversal loops were recognized and extended.
         static bool InstallQueries(HookGroup& hooks);
+
+        /// @param hooks Group owning both placement traversals.
+        /// @return Whether earlier placements can be updated and extinguished normally.
+        static bool InstallEffects(HookGroup& hooks);
     };
 }

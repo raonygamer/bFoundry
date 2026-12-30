@@ -102,6 +102,40 @@ namespace
         RUNNER_CHECK(retained.Grass.WindSpeed == 1.5f && !retained.Grass.VisibleCount);
     }
 
+    /// Placed effects are transferred once, in place, only when every record fits
+    /// in the outgoing geometry. An unrelated active unit keeps its own entry.
+    void Placements()
+    {
+        using black::PlacedEffect;
+        using black::UnitEffects;
+        LevelArena arena = {};
+        arena.Enabled = 1;
+        arena.Base = GPointer<std::byte>(0x1000);
+        arena.Top = arena.Base + 4 * sizeof(PlacedEffect);
+        arena.End = arena.Top + 2048;
+        const auto instances = arena.Base.As<const PlacedEffect>() + 1;
+        std::array<UnitEffects, 2> entries = {};
+        entries[0].Instances = GPointer<const PlacedEffect>(0x5000);
+        entries[0].Count = 2;
+        entries[1].Instances = instances;
+        entries[1].Count = 4;
+        UnitEffects retained = {};
+        RUNNER_CHECK(!UnitStorage::KeepEffects(entries, nullptr, arena, retained));
+        RUNNER_CHECK(!UnitStorage::KeepEffects(entries, entries[0].Instances, arena, retained));
+        RUNNER_CHECK(!UnitStorage::KeepEffects(entries, instances, arena, retained));
+        RUNNER_CHECK(!retained.Instances && entries[1].Instances == instances && entries[1].Count == 4);
+        entries[1].Count = 0;
+        RUNNER_CHECK(!UnitStorage::KeepEffects(entries, instances, arena, retained));
+        entries[1].Count = 3;
+        RUNNER_CHECK(UnitStorage::KeepEffects(entries, instances, arena, retained));
+        RUNNER_CHECK(retained.Instances == instances && retained.Count == 3);
+        RUNNER_CHECK(entries[0].Instances.GetAddress() == 0x5000 && entries[0].Count == 2);
+        RUNNER_CHECK(!entries[1].Instances && !entries[1].Count);
+        entries[1] = entries[0];
+        RUNNER_CHECK(!UnitStorage::KeepEffects(entries, instances, arena, retained));
+        RUNNER_CHECK(retained.Instances == instances && retained.Count == 3);
+    }
+
     /// A restart, debug replacement or unload must leave the title's cleanup intact.
     void Handover()
     {
@@ -130,6 +164,7 @@ namespace
         RUNNER_CHECK(generation.Get(0) > second && generation.Get(1) == second);
         RUNNER_CHECK(!UnitResidency::IsEnabled(world));
         RUNNER_CHECK(UnitResidency::GetRetained(world).empty());
+        RUNNER_CHECK(UnitResidency::GetRetainedEffects(world).empty());
         RUNNER_CHECK(!UnitResidency::GetStart(world, 1));
         RUNNER_CHECK(!UnitResidency::IsResident(world, -1));
         for (std::uint8_t parity = 0; parity <= 1; ++parity)
@@ -169,7 +204,8 @@ namespace
         }
     }
 
-    const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);        ///< Checked ranges and paired ownership.
-    const Suite Grass(BRUNNER_TEST_NAME, "scenery", Scenery);        ///< Live geometry without script or draw-list reuse.
-    const Suite Transition(BRUNNER_TEST_NAME, "handover", Handover); ///< Both slot orders through all representable units.
+    const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);         ///< Checked ranges and paired ownership.
+    const Suite Effects(BRUNNER_TEST_NAME, "placements", Placements); ///< Transfer boundaries and ownership of persistent effects.
+    const Suite Grass(BRUNNER_TEST_NAME, "scenery", Scenery);         ///< Live geometry without script or draw-list reuse.
+    const Suite Transition(BRUNNER_TEST_NAME, "handover", Handover);  ///< Both slot orders through all representable units.
 }
