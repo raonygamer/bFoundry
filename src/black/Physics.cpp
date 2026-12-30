@@ -38,7 +38,8 @@ namespace black
             const float ratio = changed ? dt / Step : 1.f;
             const GPointer<PhysicsBody> end(bjit::guest::ToAddress(BodyListEnd.data()));
             GPointer<PhysicsBody> body = FirstBody;
-            for (int i = 0; body && body != end && i < 4096; i++, body = body->Next)
+            // A live world's list cannot contain more bodies than the pool holds.
+            for (std::uint32_t i = 0; body && body != end && i < BodyCapacity; i++, body = body->Next)
             {
                 if (changed)
                     body->Rescale(ratio, GravityStep);

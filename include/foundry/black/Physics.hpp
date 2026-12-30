@@ -3,6 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/UnitProp.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -179,7 +180,9 @@ namespace black
         std::uint32_t ActiveJoints;               ///< Prepared rows dispatched at 0x7566A.
         std::uint32_t JointCounter;               ///< Secondary counter cleared with ActiveJoints at 0x7756A.
         std::uint32_t ContactCapacity;            ///< Upper bound checked at 0xA0EFE.
-        Padding<0x50 - 0x44> Unknown44;           ///< Pool limits.
+        Padding<4> Unknown44;                     ///< Pool configuration.
+        std::uint32_t BodyCapacity;               ///< Size of the free list at construction (0x75906).
+        std::uint32_t JointCapacity;              ///< Joint storage at 0x759F4.
         std::uint32_t JointCount;                 ///< Linked joint count read by 0x77563.
         Padding<0x270 - 0x54> Unknown54;          ///< Before the body list.
         /// Where the list of bodies ends: the last body's Next is the list's own address.
@@ -193,7 +196,7 @@ namespace black
         /// The seconds of a step, and its inverse.
         float Step;
         float Rate;              ///< Number of solver steps per second.
-        Padding<4> Unknown388;   ///< Word following the step frequency.
+        float ContactMargin;     ///< Collision margin set at 0xDF92D.
         std::uint32_t RestSteps; ///< Maximum steps toward rest at 0x77EEF.
         /// Threshold for counting a body toward rest.
         ///
@@ -214,7 +217,7 @@ namespace black
         /// @param dt New positive duration for a step without motion prediction.
         void Rescale(float dt);
 
-        /// Rescales up to 4096 active bodies, then updates step length, rate and gravity.
+        /// Rescales the active bodies, then updates step length, rate and gravity.
         ///
         /// @param dt New step duration in seconds, strictly positive.
         /// @param predict Include pending translation before the title builds fixture bounds.
@@ -226,7 +229,8 @@ namespace black
     static_assert(offsetof(PhysicsWorld, ContactCount) == 0x30 && offsetof(PhysicsWorld, Joints) == 0x340);
     static_assert(offsetof(PhysicsWorld, BodyListEnd) == 0x270 && offsetof(PhysicsWorld, FirstBody) == 0x29C);
     static_assert(offsetof(PhysicsWorld, Gravity) == 0x360 && offsetof(PhysicsWorld, Step) == 0x380);
-    static_assert(offsetof(PhysicsWorld, RestLimit) == 0x390);
+    static_assert(offsetof(PhysicsWorld, ContactMargin) == 0x388 && offsetof(PhysicsWorld, RestLimit) == 0x390);
+    static_assert(offsetof(PhysicsWorld, BodyCapacity) == 0x48 && offsetof(PhysicsWorld, JointCapacity) == 0x4C);
 
     /// Narrow phase input consumed at 0xA1AB5.
     struct CollisionPairs
@@ -269,10 +273,47 @@ namespace black
 
     static_assert(offsetof(CollisionLayers, Excluded) == 0xC && sizeof(CollisionLayers) == 0x28);
 
+    /// Parameters passed to both solver allocation queries at 0xDF71F and 0xDF7BE.
+    struct PhysicsLimits
+    {
+        std::array<Vector4, 2> Bounds; ///< Spatial limits calculated by 0x7CE70.
+        float Scale;                   ///< Unit conversion used for the collision margin.
+        std::uint32_t Assemblies;      ///< Bits in the table initialized at 0x7D15D.
+        std::uint32_t Fixtures;        ///< Bounds processed by the broad phase.
+        std::uint32_t Pairs;           ///< Candidate pairs for the narrow phase.
+        std::uint32_t Bodies;          ///< Both the response pool and its parallel rigid bodies.
+        std::uint32_t Joints;          ///< Constraints on articulated bodies.
+        std::uint32_t Contacts;        ///< Manifold points before and after preparation.
+
+        /// Original limits initialized at 0x21518B.
+        FOUNDRY_API static GPointer<const PhysicsLimits>::Resolved Defaults;
+    };
+
+    static_assert(offsetof(PhysicsLimits, Assemblies) == 0x24 && offsetof(PhysicsLimits, Contacts) == 0x38);
+
+    /// Size query output copied by 0xDF724 and 0xDF7C3.
+    struct PhysicsSize
+    {
+        std::uint32_t Bytes;     ///< Required storage.
+        std::uint32_t Alignment; ///< Alignment of the first byte.
+        Padding<8> Unknown8;     ///< Unused fields set to zero.
+    };
+
+    /// Storage passed to the constructors at 0xDF7AD and 0xDF84C.
+    struct PhysicsBuffer
+    {
+        GPointer<void> Data;  ///< Aligned allocation.
+        std::uint32_t Offset; ///< Zero for a new buffer.
+    };
+
+    static_assert(sizeof(PhysicsSize) == 0x10 && sizeof(PhysicsBuffer) == 8);
+
     /// Collision pools and registration tables of the level.
     struct PhysicsSolver
     {
-        Padding<0x18> Unknown0;                         ///< Unmapped bytes before World.
+        float Scale;                                    ///< Unit conversion copied from PhysicsLimits.
+        std::uint32_t Flags;                            ///< Solver flags set by 0xDF921.
+        Padding<0x18 - 8> Unknown8;                     ///< Auxiliary state.
         GPointer<PhysicsWorld> World;                   ///< World containing the solver's active bodies.
         GPointer<CollisionPairs> Pairs;                 ///< Context passed to the contact builder at 0x7DAE7.
         std::uint32_t AssemblyCapacity;                 ///< Registration limit.
@@ -288,6 +329,18 @@ namespace black
         Padding<0xD8 - 0x64> Unknown64;                 ///< Contact and broad phase state.
         GPointer<CollisionLayers> Layers;               ///< Optional rejection mask at USA 0x7D725.
 
+        /// Both constructors use caller-owned scratch for their size results.
+        using Measure = GPointer<PhysicsSize>(GPointer<PhysicsSize>, GPointer<const PhysicsLimits>);
+        /// Size of registration tables, broad phase and world.
+        FOUNDRY_API static GFunction<Measure>::Resolved MeasureSolver;
+        /// Size of candidate pairs, contact and constraint storage.
+        FOUNDRY_API static GFunction<Measure>::Resolved MeasurePairs;
+        /// Initializes a world and its free lists inside a new buffer.
+        FOUNDRY_API static GFunction<GPointer<PhysicsSolver>(GPointer<PhysicsBuffer>, GPointer<const PhysicsLimits>)>::Resolved Construct;
+        /// Initializes the second buffer before binding it to the world.
+        FOUNDRY_API static GFunction<GPointer<void>(GPointer<PhysicsBuffer>, GPointer<const PhysicsLimits>)>::Resolved ConstructPairs;
+        /// Supplies the contact table and pair context at 0xDF857.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsSolver>>, GPointer<void>)>::Resolved BindPairs;
         /// Registers all fixtures. Mode one is fixed and two is initially asleep.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsSolver>>, GPointer<PhysicsAssembly>, std::uint32_t)>::Resolved Attach;
         /// Releases solver resources, leaving the caller's storage intact.
@@ -319,9 +372,27 @@ namespace black
     struct PhysicsSystem
     {
         GPointer<PhysicsSolver> Active;               ///< Solver in use by the level.
-        Padding<0x2320 - 4> Unknown4;                 ///< Other object pools.
+        Padding<0x50 - 4> Unknown4;                   ///< Unit collision registrations.
+        std::array<PropCollider, 110> Props;          ///< Single-body prop registrations, 0xDF530.
+        std::array<std::uint8_t, 110> PropUsed;       ///< Occupancy scanned at 0xDC2B1.
+        Padding<0x2320 - 0x231E> Unknown231E;         ///< Collider alignment.
         std::array<CharacterCollider, 20> Characters; ///< Character registrations scanned by 0xDBBE8.
         std::array<std::uint8_t, 20> Used;            ///< Parallel occupancy flags tested at 0xDF410.
+
+        /// Parallel body ownership table cleared at 0xDD371, read at 0xE0CCB and 0xE0CF4.
+        using OwnerTable = std::array<GPointer<void>, 166>;
+        /// Static owners indexed by the offset of a body from the start of the pool.
+        FOUNDRY_API static GPointer<OwnerTable>::Resolved BodyOwners;
+        /// Resets the physics system before activation of the first unit, 0x1EDE37.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<PhysicsSystem>>)>::Resolved BeginMission;
+        /// Registers a driven character body at 0xDF437, returning success in AL.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EBX, GPointer<PhysicsSystem>>, GPointer<Character>)>::Resolved RegisterCharacter;
+        /// Looks up a character or prop collider by its body's offset from the world pool.
+        FOUNDRY_API static GFunction<GPointer<void>(InRegister<bjit::guest::Register::EAX, GPointer<PhysicsSystem>>, InRegister<bjit::guest::Register::ECX, GPointer<PhysicsBody>>)>::Resolved FindCollider;
+        /// Unlinks an individual prop before removing it from the world.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<PhysicsSystem>>, GPointer<PropCollider>)>::Resolved RemoveProp;
+        /// Unlinks an individual character before reusing its record.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<PhysicsSystem>>, GPointer<CharacterCollider>)>::Resolved RemoveCharacter;
 
         /// Guest cell holding the physics system.
         FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved Current;
@@ -335,5 +406,6 @@ namespace black
         }
     };
 
+    static_assert(offsetof(PhysicsSystem, Props) == 0x50 && offsetof(PhysicsSystem, PropUsed) == 0x22B0);
     static_assert(offsetof(PhysicsSystem, Characters) == 0x2320 && offsetof(PhysicsSystem, Used) == 0x2960);
 }

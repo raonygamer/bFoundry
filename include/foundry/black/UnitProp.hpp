@@ -78,11 +78,16 @@ namespace black
     /// @note USA 0x1ED72C through 0x1ED740 read the prop's first physics body.
     struct PropCollider
     {
-        Padding<0x34> Unknown0;             ///< Contact and owner state.
+        Padding<0x30> Unknown0;             ///< Contact state.
+        GPointer<UnitProp> Owner;           ///< Back link cleared at 0xDBBCE.
         GPointer<PhysicsAssembly> Assembly; ///< Active solver registration.
+        Padding<4> Unknown38;               ///< Replacement score at 0xDC2DC.
+        std::uint8_t Dynamic;               ///< Set at 0xE087B.
+        Padding<0x50 - 0x3D> Unknown3D;     ///< Contact flags and trailing state.
     };
 
-    static_assert(offsetof(PropCollider, Assembly) == 0x34);
+    static_assert(offsetof(PropCollider, Owner) == 0x30 && offsetof(PropCollider, Assembly) == 0x34);
+    static_assert(offsetof(PropCollider, Dynamic) == 0x3C && sizeof(PropCollider) == 0x50);
 
     /// Common prefix of both unit pools. See docs/prop-pools.md for the US image's references.
     struct UnitProp

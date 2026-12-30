@@ -8,6 +8,7 @@
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Physics.hpp>
+#include <foundry/fixes/PhysicsCapacity.hpp>
 #include <foundry/fixes/PoolRelease.hpp>
 #include <foundry/fixes/ProfileMessages.hpp>
 #include <foundry/fixes/SoundCountdowns.hpp>
@@ -25,6 +26,7 @@ namespace foundry::fixes
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);
         EmptyPoolsAfterFrames(hooks);
+        PhysicsCapacity::Install(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);

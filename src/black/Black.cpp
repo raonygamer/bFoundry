@@ -242,9 +242,24 @@ namespace black
     constinit decltype(PhysicsWorld::SolveContacts) PhysicsWorld::SolveContacts = { "PhysicsWorld::solveContacts", Cdecl, { { 0x00076890 }, "55 8B EC 83 EC 14 8B 41 0C 8B 51 08 89 45 EC 8B 41 30 8B 89 98 03 00 00" } };
     constinit decltype(PhysicsWorld::SolveJoints) PhysicsWorld::SolveJoints = { "PhysicsWorld::solveJoints", Cdecl, { { 0x00076BD0 }, "55 8B EC 83 EC 14 8B 41 10 8B 51 08 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
     constinit decltype(PhysicsWorld::SolveCombined) PhysicsWorld::SolveCombined = { "PhysicsWorld::solveCombined", Cdecl, { { 0x00076F20 }, "55 8B EC 83 EC 1C 8B 41 0C 8B 51 10 89 45 E4 8B 41 08 89 55 F0 8B 51 30 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
+    /// @note 0xDF6F7–0xDF857 measure, initialize and link both allocations in order. All four
+    ///       queries and constructors take an output pointer followed by the limits and return the base.
+    constinit decltype(PhysicsLimits::Defaults) PhysicsLimits::Defaults = { "PhysicsLimits::defaults", 0x00562F40 };
+    constinit decltype(PhysicsSolver::MeasureSolver) PhysicsSolver::MeasureSolver = { "PhysicsSolver::measureSolver", Cdecl, { 0x0007CFC0, "83 EC 30 8D 44 24 18 50 8B 44 24 3C E8 ? ? ? ? 8B 08" } };
+    constinit decltype(PhysicsSolver::MeasurePairs) PhysicsSolver::MeasurePairs = { "PhysicsSolver::measurePairs", Cdecl, { 0x0007DB70, "83 EC 28 8B 44 24 30 57 8D 7C 24 18 E8 ? ? ? ? 8B 08" } };
+    constinit decltype(PhysicsSolver::Construct) PhysicsSolver::Construct = { "PhysicsSolver::construct", Cdecl, { 0x0007D010, "83 EC 38 53 55 56 57 8B 7C 24 50 8D 44 24 30 50 8B C7" } };
+    constinit decltype(PhysicsSolver::ConstructPairs) PhysicsSolver::ConstructPairs = { "PhysicsSolver::constructPairs", Cdecl, { 0x0007DBC0, "83 EC 30 53 8B 5C 24 3C 55 56 57 8B C3 8D 7C 24 2C" } };
+    constinit decltype(PhysicsSolver::BindPairs) PhysicsSolver::BindPairs = { "PhysicsSolver::bindPairs", Stdcall, { 0x0007C130, "83 EC 08 56 8B F1 8B 4E 1C 85 C9 57 8B 7C 24 14 89 7E 14" } };
     constinit decltype(PhysicsSolver::Attach) PhysicsSolver::Attach = { "PhysicsSolver::attach", Stdcall, { 0x0007C530, "83 EC 1C 53 8B 5C 24 24 8B 43 08 55 56 8B" } };
     constinit decltype(PhysicsSolver::Detach) PhysicsSolver::Detach = { "PhysicsSolver::detach", Stdcall, { 0x0007D580, "83 EC 08 8B 44 24 0C 53 55 56 57 8B 38 8B" } };
     constinit decltype(ShapeMethods::Box) ShapeMethods::Box = { "ShapeMethods::box", 0x0029811C };
+    /// @note 0xDD371 resets the 166 owners. Both removal paths clear the same owner and unlink the collider.
+    constinit decltype(PhysicsSystem::BodyOwners) PhysicsSystem::BodyOwners = { "PhysicsSystem::bodyOwners", 0x002ED418 };
+    constinit decltype(PhysicsSystem::BeginMission) PhysicsSystem::BeginMission = { "PhysicsSystem::beginMission", Cdecl, { 0x000DD2E0, "55 8B EC 83 E4 F0 83 EC 0C A1 ? ? ? ? F3 0F 10 80 3C 01 02 00 8B 0E" } };
+    constinit decltype(PhysicsSystem::RegisterCharacter) PhysicsSystem::RegisterCharacter = { "PhysicsSystem::registerCharacter", Stdcall, { 0x000DF400, "55 8B EC 83 E4 F0 83 EC 08 56 57 33 C0 8D 49 00 8A 8C 03 60 29 00 00" } };
+    constinit decltype(PhysicsSystem::FindCollider) PhysicsSystem::FindCollider = { "PhysicsSystem::findCollider", Cdecl, { 0x000DBA70, "56 8B F1 8B 08 E8 ? ? ? ? 2B 30 B8 E9 A2 8B 2E F7 EE" } };
+    constinit decltype(PhysicsSystem::RemoveProp) PhysicsSystem::RemoveProp = { "PhysicsSystem::removeProp", Stdcall, { 0x000DBB60, "55 8B 6C 24 08 57 33 FF 8D 43 50 EB 03 8D 49 00" } };
+    constinit decltype(PhysicsSystem::RemoveCharacter) PhysicsSystem::RemoveCharacter = { "PhysicsSystem::removeCharacter", Stdcall, { 0x000DBBE0, "55 8B 6C 24 08 57 33 FF 8D 83 20 23 00 00 8B FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
     constinit decltype(Display::Current) Display::Current = { "Display::current", 0x002D67F4 };
@@ -448,6 +463,10 @@ namespace black
     constinit decltype(Character::Die) Character::Die = { "Character::die", Stdcall, { 0x00205C60, "55 8B EC 83 E4 F0 83 EC 24 53 8B 5D 0C 56 8B F0" } };
     constinit decltype(Character::DeathManager) Character::DeathManager = { "Character::deathManager", 0x002D19B0 };
     constinit decltype(FormationMember::Destination) FormationMember::Destination = { "FormationMember::destination", Stdcall, { 0x001A0050, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 8B 5D 08 56" } };
+    /// @note 0x1B0F90 checks the aligned point in ESI from the character reached via the navigation owner.
+    constinit decltype(AINavigation::CanStep) AINavigation::CanStep = { "AINavigation::canStep", Cdecl, { 0x001AF3A0, "8B 81 10 03 00 00 8B 80 8C 00 00 00 05 A0 00 00 00 51 E8 ? ? ? ? C3" } };
+    /// @note The sidestep at 0x1B0CBB passes navigation in EAX, point in EDI and one for direct movement.
+    constinit decltype(AINavigation::Step) AINavigation::Step = { "AINavigation::step", Stdcall, { 0x0018D6E0, "F3 0F 10 05 ? ? ? ? 56 8B F0 8B 86 10 03 00 00 C6 80 E4 06 00 00 00" } };
     constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
     constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
     constinit decltype(ThreatList::Nearest) ThreatList::Nearest = { "ThreatList::nearest", Cdecl, { 0x001C2F30, "55 8B EC 83 E4 F0 83 EC 24 8B 15 ? ? ? ? F3 0F 10 51 0C 0F 28 21" } };
@@ -463,10 +482,6 @@ namespace black
     constinit decltype(CompactProp::Change) CompactProp::Change = { "CompactProp::change", Stdcall, { 0x001E3DB0, "53 55 56 8B F0 8B 86 A4 01 00 00 83 F8 FF 74 13" } };
     constinit decltype(CompoundProp::Change) CompoundProp::Change = { "CompoundProp::change", Stdcall, { 0x001E4B80, "8B 4C 24 04 53 55 56 57 8B F0 8B 86 A0 01 00 00" } };
     constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
-    /// @note 0x1B0F90 checks the aligned point in ESI from the character reached via the navigation owner.
-    constinit decltype(AINavigation::CanStep) AINavigation::CanStep = { "AINavigation::canStep", Cdecl, { 0x001AF3A0, "8B 81 10 03 00 00 8B 80 8C 00 00 00 05 A0 00 00 00 51 E8 ? ? ? ? C3" } };
-    /// @note The sidestep at 0x1B0CBB passes navigation in EAX, point in EDI and one for direct movement.
-    constinit decltype(AINavigation::Step) AINavigation::Step = { "AINavigation::step", Stdcall, { 0x0018D6E0, "F3 0F 10 05 ? ? ? ? 56 8B F0 8B 86 10 03 00 00 C6 80 E4 06 00 00 00" } };
     /// @note Dispatches by definition kind, ret 0x14.
     constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
     /// @note Seven callers, one for each enemy kind's branch of Create and the dispatcher's (0x1B278F to 0x1B29AF).
@@ -865,6 +880,8 @@ namespace black
             &Character::TakeDamage,
             &Character::Die,
             &FormationMember::Destination,
+            &AINavigation::CanStep,
+            &AINavigation::Step,
             &AIBrain::Animate,
             &AIBrain::Perceive,
             &ThreatList::Nearest,
@@ -880,8 +897,6 @@ namespace black
             &CompoundProp::Change,
             &CharacterSpawn::Create,
             &CharacterSpawn::Enlist,
-            &AINavigation::CanStep,
-            &AINavigation::Step,
             &CharacterSpawn::Initialize,
             &CharacterSpawn::Update,
             &CharacterSpawn::Methods,
@@ -933,9 +948,21 @@ namespace black
             &PhysicsWorld::SolveContacts,
             &PhysicsWorld::SolveJoints,
             &PhysicsWorld::SolveCombined,
+            &PhysicsLimits::Defaults,
+            &PhysicsSolver::MeasureSolver,
+            &PhysicsSolver::MeasurePairs,
+            &PhysicsSolver::Construct,
+            &PhysicsSolver::ConstructPairs,
+            &PhysicsSolver::BindPairs,
             &PhysicsSolver::Attach,
             &PhysicsSolver::Detach,
             &ShapeMethods::Box,
+            &PhysicsSystem::BodyOwners,
+            &PhysicsSystem::BeginMission,
+            &PhysicsSystem::RegisterCharacter,
+            &PhysicsSystem::FindCollider,
+            &PhysicsSystem::RemoveProp,
+            &PhysicsSystem::RemoveCharacter,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
             &Inventory::Limits,

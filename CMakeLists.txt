@@ -188,6 +188,7 @@ add_library(bFoundry SHARED
     src/fixes/ConstraintPass.cpp
     src/fixes/ContactPreparation.cpp
     src/fixes/Physics.cpp
+    src/fixes/PhysicsCapacity.cpp
     src/black/FirstPersonFile.cpp
     src/black/WaveBank.cpp
     src/black/Font.cpp
@@ -508,6 +509,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)
