@@ -5,6 +5,7 @@
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/FrameClock.hpp>
+#include <foundry/fixes/detail/Separation.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -19,6 +20,23 @@ namespace foundry::fixes
     /// Solver integration, contact correction and particle timing sites.
     namespace
     {
+        /// The last candidate has zero length and ESI still points to the empty array.
+        /// @note USA 0x71CEE subtracts the array address from the returned end pointer even
+        ///       when that pointer is null. Both shape projectors then overrun the stack.
+        constexpr game::CodeSite NoAxis = { 0x00071CA3, "33 C0 5F 5E 5B 8B E5 5D C3 5F 8B C6 5E 5B 8B E5 5D C3" };
+
+        /// @param context State on the empty-axis return path only.
+        void SeparateOverlap(bjit::hook::InstructionContext& context)
+        {
+            using bjit::guest::Register;
+            const GPointer<const black::CollisionAxes> first(context.GetRegister(Register::EBX));
+            const GPointer<const black::CollisionAxes> second(context.GetRegister(Register::EDI));
+            const GPointer<black::Vector4> output(context.GetRegister(Register::ESI));
+            *output = CoincidentAxis(*first, *second);
+            context.GetRegister(Register::EAX) = (output + 1).GetAddress();
+            context.Skip();
+        }
+
         /// Point before integration begins.
         ///
         /// @note The dynamics' step, with the world's update about to run: mov ecx, [edi+0x354].
@@ -184,6 +202,9 @@ namespace foundry::fixes
 
     void StepPhysicsInFrameTime(HookGroup& hooks)
     {
+        if (game::Present(game::CodeSearch(*GetRunner().Machine), "coincident collision shapes", std::array{ NoAxis }))
+            hooks.HookInstruction(NoAxis.Address, &SeparateOverlap);
+
         constexpr std::array Sites = { UpdateWorld, BodyDamping, AngularLimit, LinearLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
         if (!black::PhysicsWorld::Integrate || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites) || !InstallConstraintSolver(hooks))
         {
