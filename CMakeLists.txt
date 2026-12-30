@@ -270,6 +270,9 @@ add_library(bFoundry SHARED
     src/mods/VersionRange.cpp
     src/mods/CachePresets.cpp
     src/mods/ZIPReader.cpp
+    src/script/ScriptEdit.cpp
+    src/script/UnitLoader.cpp
+    src/script/UnitScript.cpp
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
     src/text/CoverageRaster.cpp
@@ -507,6 +510,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-unit-script tests/UnitScriptTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)

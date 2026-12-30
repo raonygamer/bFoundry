@@ -79,9 +79,18 @@ namespace black
         std::uint32_t Models;  ///< Model bundle.
     };
 
-    /// @note 0xB6530 resolves the table, then 0x1D77A0 sizes the lists. The spawn list uses +0x72.
+    /// Low and high words of a script object's identity, in file order.
+    using ScriptKey = std::array<std::uint32_t, 2>;
+
+    /// Capacity of each list the game creates from a unit's records.
+    ///
+    /// @note USA 0xB6530 resolves the table. The allocations at 0x1D7898, 0x1D7924 and 0x1D7940
+    ///       read the 16-bit counts of timers, enemy templates and orders, respectively.
     struct StageScript
     {
+        static constexpr std::size_t TimerList = 4; ///< Kind 16 capacity in Counts.
+        static constexpr std::size_t OrderList = 5; ///< Kinds 55 through 64 in OtherCounts.
+
         std::uint32_t Count;                       ///< Number of objects.
         std::uint32_t Records;                     ///< Table relative to this header.
         foundry::Padding<0x1C - 8> Unknown8;       ///< Optional script links.
@@ -97,10 +106,33 @@ namespace black
     /// @note 0xB6310 adds the record address to its signed payload displacement.
     struct ScriptRecord
     {
-        std::uint32_t Kind;               ///< Dispatch index at 0x1D7ACB.
-        std::int32_t Payload;             ///< Signed distance to the record's data.
-        std::array<std::uint32_t, 2> Key; ///< Object key.
+        std::uint32_t Kind;   ///< Dispatch index at 0x1D7ACB.
+        std::int32_t Payload; ///< Signed distance to the record's data.
+        ScriptKey Key;        ///< Object key.
     };
+
+    /// An area trigger in a stage file. Its target keys reside in a separate list after relocation.
+    ///
+    /// @note USA 0xB6406 fixes the link address. At 0x1C9204 the centre is raised by the
+    ///       Y half-extent from +0x34. The placement's Y coordinate is the base of the volume.
+    struct AreaRecord
+    {
+        static constexpr std::uint32_t Kind = 11; ///< Stage dispatch index.
+
+        std::uint32_t Links;              ///< Target keys, relative on disc and absolute in memory.
+        std::uint32_t LinkCount;          ///< Number of target keys.
+        foundry::Padding<8> Unknown8;     ///< Alignment.
+        std::array<float, 4> Placement;   ///< Base and heading of the volume.
+        std::uint8_t Armed;               ///< Initially responds to entry.
+        std::uint8_t Mode;                ///< Trigger condition.
+        std::uint8_t Action;              ///< Action on entry.
+        foundry::Padding<0xD> Unknown23;  ///< Remaining flags and alignment.
+        std::array<float, 4> HalfExtents; ///< Distance from centre to each face.
+        std::array<float, 4> Lower;       ///< Lower bounds in local space.
+    };
+
+    static_assert(sizeof(AreaRecord) == 0x50 && offsetof(AreaRecord, Armed) == 0x20);
+    static_assert(offsetof(AreaRecord, HalfExtents) == 0x30 && offsetof(AreaRecord, Lower) == 0x40);
 
     /// Payload of a timed script relay (kind 16). Link addresses are relative to the payload on disc.
     ///
@@ -125,13 +157,15 @@ namespace black
     ///       bytes (0x1AF8C9).
     struct SpawnRecord
     {
-        static constexpr float Never = 99999.f; ///< Delay of the disc's spawns that wait for a trigger.
+        static constexpr std::uint32_t FirstEnemy = 3; ///< First enemy template, the regular soldier.
+        static constexpr std::uint32_t LastEnemy = 9;  ///< Last enemy template, the elite.
+        static constexpr float Never = 99999.f;        ///< Delay of the disc's spawns that wait for a trigger.
 
         std::uint32_t Links;                     ///< Relative route table.
         std::uint32_t LinkCount;                 ///< Number of routes.
         foundry::Padding<8> Unknown8;            ///< Alignment.
         std::array<float, 4> Placement;          ///< Spawn point and heading.
-        std::array<std::uint32_t, 2> Order;      ///< The order its characters start with, or zero for none.
+        ScriptKey Order;                         ///< The order its characters start with, or zero for none.
         std::array<std::uint32_t, 2> Weapon;     ///< A heavy's weapon; the other classes take the level's (0x1B2870).
         std::uint32_t Targets;                   ///< What its characters attack first, used with TargetCount.
         std::uint32_t Routes;                    ///< Where its characters may go, used with RouteCount.
@@ -175,6 +209,7 @@ namespace black
     static_assert(offsetof(UnitFile, SectorCount) == 0x90 && offsetof(UnitFile, EmitterCount) == 0x94);
     static_assert(sizeof(PropPlacement) == 0x50 && sizeof(UnitCollision) == 0x30 && sizeof(CollisionLeaf) == 0x10 && sizeof(CollisionFace) == 8);
     static_assert(sizeof(StageScript) == 0xA0 && offsetof(StageScript, Spawns) == 0x72 && sizeof(ScriptRecord) == 0x10 && sizeof(SpawnRecord) == 0x60);
+    static_assert(offsetof(StageScript, Counts) + StageScript::TimerList * 2 == 0x68 && offsetof(StageScript, OtherCounts) + StageScript::OrderList * 2 == 0x7E);
     static_assert(offsetof(SpawnRecord, Interval) == 0x38 && offsetof(SpawnRecord, Enabled) == 0x55 && offsetof(SpawnRecord, Difficulties) == 0x5B && offsetof(SpawnRecord, ThrowsGrenades) == 0x5D);
     static_assert(offsetof(HoldRecord, Radius) == 0x38 && offsetof(HoldRecord, Animations) == 0x44 && sizeof(HoldRecord) == 0x50);
 }
