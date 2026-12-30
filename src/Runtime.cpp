@@ -35,11 +35,13 @@
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runner.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <bjit/hook/Manager.hpp>
 
 #include <foundry/host/Presentation.hpp>
+#include <foundry/host/nv2a/GPUThread.hpp>
 
 #include <functional>
 #include <memory>
@@ -199,7 +201,13 @@ namespace foundry
         }
     }
 
-    Runtime::~Runtime() = default;
+    Runtime::~Runtime()
+    {
+        // Title threads have stopped, but queued draws can still read from
+        // guest pages owned by the mission tools and loaded mods.
+        if (auto* reader = GetHost().GPUThread)
+            reader->Finish();
+    }
 
     assets::Loader& Runtime::GetAssets() noexcept
     {
