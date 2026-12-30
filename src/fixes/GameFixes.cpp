@@ -19,6 +19,7 @@
 #include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/fixes/WeaponPool.hpp>
 #include <foundry/fixes/Weapons.hpp>
+#include <foundry/fixes/detail/WeaponVoices.hpp>
 #include <foundry/game/CharacterDrawing.hpp>
 #include <foundry/script/UnitLoader.hpp>
 
@@ -35,6 +36,7 @@ namespace foundry::fixes
         EmptyPoolsAfterFrames(hooks);
         PickupPool::Install(hooks);
         WeaponPool::Install(hooks);
+        WeaponVoices::Install(hooks);
         PhysicsCapacity::Install(hooks);
         UnitResidency::Install(hooks);
         Passages::Install(hooks);

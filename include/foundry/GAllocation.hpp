@@ -41,6 +41,21 @@ namespace foundry
         /// @return False for zero bytes, an existing block or insufficient space. Keeps any existing block.
         bool Reserve(bjit::guest::Machine& machine, std::uint32_t bytes);
 
+        /// Reserves guest addresses without touching backing pages.
+        ///
+        /// @param machine Guest mapping owner.
+        /// @param bytes Maximum span to reserve.
+        /// @return False on exhaustion, zero size or an existing allocation.
+        /// @note Commit each range before first access.
+        bool ReserveSparse(bjit::guest::Machine& machine, std::uint32_t bytes);
+
+        /// Makes a range accessible without changing previous addresses.
+        ///
+        /// @param offset First byte relative to GetAddress().
+        /// @param bytes Length to commit, rounded outwards to whole guest pages.
+        /// @return False on an empty or invalid range or when backing memory is unavailable.
+        bool Commit(std::uint32_t offset, std::uint32_t bytes);
+
         /// Commits zeroed storage in the extension of the physical window for GPU resources.
         ///
         /// @param machine Machine that owns the address space.
@@ -76,11 +91,12 @@ namespace foundry
         /// @param machine Machine that owns the address space.
         /// @param bytes Requested storage.
         /// @param physical Selects the GPU-visible range.
-        /// @return Whether a new block was committed.
-        bool ReserveIn(bjit::guest::Machine& machine, std::uint32_t bytes, bool physical);
+        /// @param sparse Leave pages uncommitted until first use.
+        /// @return Whether a new block was reserved.
+        bool ReserveIn(bjit::guest::Machine& machine, std::uint32_t bytes, bool physical, bool sparse = false);
 
         bjit::guest::Machine* owner = nullptr; ///< Machine holding the reservation.
-        bjit::guest::Address address = 0;      ///< First committed page.
+        bjit::guest::Address address = 0;      ///< First reserved page.
         std::uint32_t size = 0;                ///< Bytes the caller requested.
     };
 }

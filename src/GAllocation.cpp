@@ -76,12 +76,22 @@ namespace foundry
         return ReserveIn(machine, bytes, false);
     }
 
+    bool GAllocation::ReserveSparse(bjit::guest::Machine& machine, std::uint32_t bytes)
+    {
+        return ReserveIn(machine, bytes, false, true);
+    }
+
+    bool GAllocation::Commit(std::uint32_t offset, std::uint32_t bytes)
+    {
+        return owner && bytes && offset < size && bytes <= size - offset && owner->CommitMemory(address + offset, bytes).has_value();
+    }
+
     bool GAllocation::ReservePhysical(bjit::guest::Machine& machine, std::uint32_t bytes)
     {
         return ReserveIn(machine, bytes, true);
     }
 
-    bool GAllocation::ReserveIn(bjit::guest::Machine& machine, std::uint32_t bytes, bool physical)
+    bool GAllocation::ReserveIn(bjit::guest::Machine& machine, std::uint32_t bytes, bool physical, bool sparse)
     {
         auto& window = physical ? Physical : General;
         if (owner || !bytes || bytes > window.End - window.Begin)
@@ -96,7 +106,7 @@ namespace foundry
         owner = &machine;
         address = base;
         size = bytes;
-        if (!machine.CommitMemory(base, bytes))
+        if (!sparse && !Commit(0, bytes))
         {
             Reset();
             return false;
