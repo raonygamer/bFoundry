@@ -3,15 +3,18 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/black/Equipment.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/script/UnitEvents.hpp>
 
-#include <map>
+#include <algorithm>
+#include <array>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 
 namespace foundry::script
 {
@@ -29,16 +32,18 @@ namespace foundry::script
         {
             /// @param location Unique unit load.
             /// @param machine Machine running this mission.
-            /// @param header Relocated script awaiting list allocation.
-            Resident(Unit location, bjit::guest::Machine& machine, StageScript& header) noexcept :
+            /// @param stage Stage file owning the relocated script.
+            Resident(Unit location, bjit::guest::Machine& machine, GPointer<StageData> stage) noexcept :
                 Location(location),
-                Script(machine, header)
+                Stage(stage),
+                Script(machine, *stage->Spawn.As<StageScript>())
             {
             }
 
-            Unit Location;            ///< Stable identity through a checkpoint restart.
-            UnitScript Script;        ///< Owns the relocated additions.
-            std::uint32_t Visits = 0; ///< Number of times BLACK has started this script.
+            Unit Location;             ///< Stable identity through a checkpoint restart.
+            GPointer<StageData> Stage; ///< File identity, including on a cache hit at 0x1EB9C2.
+            UnitScript Script;         ///< Owns the relocated additions.
+            std::uint32_t Visits = 0;  ///< Number of times BLACK has started this script.
         };
 
         /// Publishes completed changes without holding a lock across the title or a mod callback.
@@ -49,15 +54,17 @@ namespace foundry::script
             void Prepare(GPointer<UnitSlot> slot)
             {
                 const auto* world = World::Get();
-                if (!world || !slot || slot->Requested < 1 || !slot->Stage || !slot->Stage->Spawn)
+                if (!world || !slot || slot->StageArena >= stages.size() || slot->Requested < 1 || !slot->Stage || !slot->Stage->Spawn)
                     return;
                 std::shared_ptr<Resident> unit;
+                std::shared_ptr<Resident> previous;
                 {
                     std::scoped_lock lock(mutex);
                     const Unit location = { world->Level, world->Stage, slot->Requested, ++next };
-                    unit = std::make_shared<Resident>(location, *GetRunner().Machine, *slot->Stage->Spawn.As<StageScript>());
-                    stages.insert_or_assign(slot, unit);
+                    unit = std::make_shared<Resident>(location, *GetRunner().Machine, slot->Stage);
+                    previous = std::exchange(stages[slot->StageArena], unit);
                 }
+                Retire(previous);
                 Preparing event(unit->Location, *slot, unit->Script);
                 GetRuntime().GetEvents().Publish(event);
             }
@@ -69,29 +76,58 @@ namespace foundry::script
                 std::optional<UnitChanged> event;
                 {
                     std::scoped_lock lock(mutex);
-                    const auto current = stages.find(slot);
+                    if (!slot || !slot->Stage)
+                        return;
+                    const auto current = std::ranges::find_if(stages, [slot](const auto& resident)
+                    {
+                        return resident && resident->Stage == slot->Stage;
+                    });
                     if (current == stages.end())
                         return;
-                    auto& unit = *current->second;
+                    auto& unit = **current;
                     if (state == Phase::Activated)
                         ++unit.Visits;
                     event.emplace(unit.Location, state, unit.Visits);
-                    if (state == Phase::Released)
-                        stages.erase(current);
                 }
                 GetRuntime().GetEvents().Publish(*event);
             }
 
+            /// Slot release only drops the cache reference at 0x1EB724. BLACK can bind the same
+            /// file on a retry without relocating it or rebuilding its lists. Retirement follows
+            /// eviction at 0x1F833B, before the allocator reuses that stage's memory.
+            ///
+            /// @param arena Arena whose resources have been invalidated.
+            void Forget(std::uint32_t arena)
+            {
+                if (arena >= stages.size())
+                    return;
+                std::shared_ptr<Resident> previous;
+                {
+                    std::scoped_lock lock(mutex);
+                    previous = std::move(stages[arena]);
+                }
+                Retire(previous);
+            }
+
         private:
-            std::mutex mutex;                                               ///< Serializes the two loader paths.
-            std::map<GPointer<UnitSlot>, std::shared_ptr<Resident>> stages; ///< Editors owned until native release.
-            std::uint64_t next = 0;                                         ///< Last relocation identifier.
+            /// @param unit Evicted script, if this was a stage arena.
+            static void Retire(const std::shared_ptr<Resident>& unit)
+            {
+                if (!unit)
+                    return;
+                UnitChanged event(unit->Location, Phase::Released, unit->Visits);
+                GetRuntime().GetEvents().Publish(event);
+            }
+
+            std::mutex mutex;                                                                               ///< Serializes the two loader paths.
+            std::array<std::shared_ptr<Resident>, std::tuple_size_v<decltype(LevelMemory::Arenas)>> stages; ///< One file per stage arena.
+            std::uint64_t next = 0;                                                                         ///< Last relocation identifier.
         };
     }
 
     void ObserveUnits(HookGroup& hooks)
     {
-        if (!World::Current || !UnitSlot::Activate || !UnitSlot::Deactivate || !UnitSlot::Release ||
+        if (!World::Current || !UnitSlot::Activate || !UnitSlot::Deactivate || !Resources::ForgetArena ||
             !game::Present(game::CodeSearch(*GetRunner().Machine), "unit scripts", std::span(&Relocated, 1)))
             return;
 
@@ -114,12 +150,10 @@ namespace foundry::script
             if (active && !slot->Active)
                 loader->Notify(slot, Phase::Deactivated);
         });
-        hooks.HookFunction(UnitSlot::Release, [loader](auto& original, GPointer<UnitSlot> slot)
+        hooks.HookFunction(Resources::ForgetArena, [loader](auto& original, GPointer<Resources> resources, std::uint32_t arena)
         {
-            const bool done = original(slot);
-            if (done && !slot->Stage)
-                loader->Notify(slot, Phase::Released);
-            return done;
+            original(resources, arena);
+            loader->Forget(arena);
         });
     }
 }

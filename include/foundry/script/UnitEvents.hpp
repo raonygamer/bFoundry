@@ -48,7 +48,7 @@ namespace foundry::script
     {
         Activated,   ///< BLACK created the script's objects.
         Deactivated, ///< The objects were taken out of the world.
-        Released,    ///< The game's last reference to this stage file was released.
+        Released,    ///< The stage file left the resource cache and cannot be activated again.
     };
 
     /// A script lifetime change. No stage pointers escape this event.
