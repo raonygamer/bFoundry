@@ -108,6 +108,11 @@ function(foundry_add_mod target)
         LIBRARY_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}/${libdir}>"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}/${libdir}>"
     )
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Mods load outside the runner's library directory. Keep only SDK libraries
+        # the mod uses, since a separately linked runner may not load the rest.
+        target_link_options(${target} PRIVATE "LINKER:--as-needed")
+    endif()
 
     set(MOD_API_VERSION "${FOUNDRY_MOD_API_VERSION}")
     set(MOD_EXECUTABLES "{ \"linux\": \"lib/linux/amd64/${linux}\", \"windows\": \"lib/windows/amd64/${windows}\", \"android\": \"lib/android/aarch64/${linux}\" }")
