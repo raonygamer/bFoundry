@@ -37,10 +37,12 @@ The loader checks the body, accessories, animation set, skeleton, optional clips
 
 ## Placing objects
 
-Call [GetProps().Prepare](../include/foundry/assets/Props.hpp) with a source unit and the zero-based indices of the placements you need. A prepared selection can be reused without another disc read. Call `Place` in an active or retained destination unit with a unique instance key and a world transform. The matrix and key belong to the new placement. Its source only selects the model. Use the same key on all peers.
+During loading, call [GetProps().Prepare](../include/foundry/assets/Props.hpp) with a source unit and the zero-based indices of the placements you need for the mission. For temporary selections, call `GetProps().Acquire(source, placements)` and keep the returned ticket until you finish placing those models. Check the ticket before use. Repeated selections can share models without another disc read.
+
+Call `Place` in an active or retained destination unit with a unique instance key and a world transform. The matrix and key belong to the new placement. Its source only selects the model. Use the same key on all peers. Releasing a ticket leaves live objects intact. Mission exit expires all prop preparations and tickets.
 
 The returned pointer is borrowed until removal, unit release or mission exit. See [standalone placements](prop-pools.md#standalone-placements) for damage, collision and removal. Some models reference scripted chains owned by the original unit. A failed preparation leaves existing placements alone. Skip the affected addition if its resources are unavailable.
 
 ## Lifetime
 
-The runtime owns imported graphics until the title stops. A private package resolves full texture names during its own material pass. The active mission keeps its dictionaries and other loading threads keep their own bindings. After relocation the loader checks each named material slot against the address of the expected image. A missing binding fails the import before the model can be used. Mods need only preserve their event subscriptions and script keys.
+The runtime owns imported graphics. It can reclaim prop packages after the last selection, placement and queued draw have let go. A private package resolves full texture names during its own material pass. The active mission keeps its dictionaries and other loading threads keep their own bindings. After relocation the loader checks each named material slot against the address of the expected image. A missing binding fails the import before the model can be used.

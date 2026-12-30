@@ -27,6 +27,38 @@ namespace foundry::assets
     public:
         using Matrix = decltype(black::PropPlacement::Matrix); ///< Local axes and origin in world space.
 
+        /// Pins a selection of models for placement in the current mission.
+        /// Dropping a ticket never calls into the title or removes a live object.
+        class FOUNDRY_API Ticket
+        {
+        public:
+            /// Starts without a selection.
+            Ticket() noexcept;
+            /// Releases the selection.
+            ~Ticket();
+            /// @param other Selection to take, left empty.
+            Ticket(Ticket&& other) noexcept;
+            /// @param other Selection to take, left empty unless assigning to itself.
+            /// @return This owner.
+            Ticket& operator=(Ticket&& other) noexcept;
+            /// Each acquisition has a single owner.
+            Ticket(const Ticket&) = delete;
+            /// Each acquisition has a single owner.
+            Ticket& operator=(const Ticket&) = delete;
+
+            /// @return Whether the selection still belongs to an open mission.
+            explicit operator bool() const noexcept;
+
+            /// Gives up the selection, even off the title thread. The title thread
+            /// reclaims unused storage once queued draws have finished reading it.
+            void Release() noexcept;
+
+        private:
+            friend class Props;
+            struct Pin;
+            std::vector<std::shared_ptr<Pin>> pins; ///< Shared with overlapping requests for each model.
+        };
+
         /// Starts without imported models or live placements.
         Props();
         /// Releases owned pages after the title stops.
@@ -41,10 +73,11 @@ namespace foundry::assets
         /// @param hooks Registrations to remove before this object is destroyed.
         void Install(HookGroup& hooks);
 
-        /// Collects unused storage after leaving a world.
+        /// Reclaims unused storage on the title thread without waiting for draws.
         void Frame();
 
-        /// Loads the models used by the given placement indices and their textures.
+        /// Keeps the models used by the given placement indices and their textures
+        /// prepared until mission exit.
         /// Repeating a prepared selection does no file I/O or relocation.
         ///
         /// @param source One spatial unit on the disc. Its stage number is ignored.
@@ -54,11 +87,19 @@ namespace foundry::assets
         ///         prepared models and live instances remain valid on failure.
         bool Prepare(Source source, std::span<const std::uint32_t> placements);
 
+        /// Prepares models for the lifetime of a ticket. Overlapping selections
+        /// share models. Each live object independently keeps its archive alive.
+        ///
+        /// @param source One spatial unit on the disc. Its stage number is ignored.
+        /// @param placements Zero-based indices in the unit file's placement array.
+        /// @return A ticket expiring at mission exit, or empty on failure as for Prepare.
+        [[nodiscard]] Ticket Acquire(Source source, std::span<const std::uint32_t> placements);
+
         /// Instantiates a prepared model. No disc access occurs in this call.
         ///
         /// @param world Currently running world.
         /// @param unit One-based active or retained unit that owns the new object.
-        /// @param source Spatial unit supplied to Prepare.
+        /// @param source Spatial unit supplied to Prepare or Acquire.
         /// @param placement Zero-based source placement identifying the model.
         /// @param key Unique, nonzero instance key in the destination mission.
         /// @param matrix Destination orientation and translation.
@@ -112,6 +153,7 @@ namespace foundry::assets
 
     private:
         struct Batch;
+        struct Pool;
         struct Object;
         struct Change;
 
@@ -121,23 +163,33 @@ namespace foundry::assets
         static GPointer<black::PropModel> FindModel(const black::UnitSlot& slot, std::uint64_t model);
 
         /// @return Storage for additions and moves involving the world's own models.
-        Batch& Native();
+        Pool& Native();
 
         /// @param source Imported spatial unit.
         /// @return Prepared batch, or null if none has been published.
         Batch* FindBatch(Source source) const noexcept;
 
-        /// @param batch Owner of the model and object storage.
+        /// @param source Source spatial unit.
+        /// @param placements Needed model indices.
+        /// @return The batch holding all requested models, or null on failure.
+        Batch* Load(Source source, std::span<const std::uint32_t> placements);
+
+        /// @param pool Owner of the model and object storage.
         /// @param unit Destination unit.
         /// @param key Unique instance key.
         /// @param model Source model key.
         /// @param shape Corresponding standalone model.
         /// @param matrix New placement.
         /// @return Live instance or null on invalid input or failed admission.
-        GPointer<black::UnitProp> Insert(Batch& batch, int unit, std::uint64_t key, std::uint64_t model, GPointer<black::PropModel> shape, const Matrix& matrix);
+        GPointer<black::UnitProp> Insert(Pool& pool, int unit, std::uint64_t key, std::uint64_t model, GPointer<black::PropModel> shape, const Matrix& matrix);
 
         /// @param unit Unit leaving the world, or zero for all units at mission exit.
         void Leave(int unit);
+
+        /// Expires the world's tickets, retaining pages still visible to the GPU.
+        void Close();
+        /// Polls retiring archives and discards fully drained batches.
+        void Collect();
 
         std::vector<std::unique_ptr<Batch>> batches; ///< Owned placements grouped by source dictionary.
         std::map<std::uint64_t, Object*> added;      ///< Live additions by destination key.

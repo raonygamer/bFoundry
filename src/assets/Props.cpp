@@ -4,6 +4,7 @@
 #include <foundry/Runner.hpp>
 #include <foundry/assets/ModelArchive.hpp>
 #include <foundry/assets/detail/ArchivePlan.hpp>
+#include <foundry/assets/detail/ArchiveRelease.hpp>
 #include <foundry/assets/detail/PropPlan.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Physics.hpp>
@@ -13,6 +14,7 @@
 #include <foundry/game/CodeSite.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <deque>
 #include <limits>
@@ -184,11 +186,51 @@ namespace foundry::assets
         }
     }
 
-    /// Added objects stay allocated after detachment. Physics, decals and
-    /// characters can still hold addresses inside them until world teardown.
+    /// A ticket may outlive either its mission or this service. The last owner
+    /// of a model only wakes the title thread's collector, even on another thread.
+    struct Props::Ticket::Pin
+    {
+        std::weak_ptr<std::atomic<bool>> Pending; ///< Expires when the mission ends.
+
+        /// Marks a source for collection if its mission is still active.
+        ~Pin()
+        {
+            if (const auto pending = Pending.lock())
+            {
+                pending->store(true, std::memory_order_release);
+            }
+        }
+    };
+
+    Props::Ticket::Ticket() noexcept = default;
+
+    Props::Ticket::~Ticket() = default;
+
+    Props::Ticket::Ticket(Ticket&& other) noexcept = default;
+
+    Props::Ticket& Props::Ticket::operator=(Ticket&& other) noexcept
+    {
+        if (this != &other)
+        {
+            pins = std::move(other.pins);
+        }
+        return *this;
+    }
+
+    Props::Ticket::operator bool() const noexcept
+    {
+        return !pins.empty() && !pins.front()->Pending.expired();
+    }
+
+    void Props::Ticket::Release() noexcept
+    {
+        pins.clear();
+    }
+
+    /// A detached object can be reused only within its original archive.
     struct Props::Object
     {
-        Batch* Owner;            ///< Owns the model, storage and spare list.
+        Pool* Owner;             ///< Owns the model, storage and spare list.
         GPointer<UnitProp> Prop; ///< Constructed compact or compound object.
         int Unit;                ///< Destination unit for the present placement.
         Object* Next;            ///< Next unused instance of this exact model.
@@ -203,18 +245,17 @@ namespace foundry::assets
         int Unit;                          ///< Owner of the original object.
     };
 
-    /// Each imported source has independent model identities, including duplicate
-    /// names across levels. The batch with no source stores native additions.
-    struct Props::Batch
+    /// All storage whose lifetime depends on the models packed together.
+    struct Props::Pool
     {
-        Source Origin = {};                                  ///< Zero unit for local objects.
-        PropPlan Index;                                      ///< Model key per source placement.
-        std::vector<ModelArchive> Archives;                  ///< GPU-visible model and texture pages.
-        std::map<std::uint64_t, GPointer<PropModel>> Models; ///< Prepared models by exact key.
-        std::vector<GAllocation> Pages;                      ///< Stable CPU pages in order of reservation.
-        std::uint32_t Used = 0;                              ///< Aligned cursor in the last page.
-        std::deque<Object> Objects;                          ///< Stable host records.
-        std::map<GPointer<void>, Object*> Available;         ///< Detached objects indexed by model address.
+        ModelArchive Archive;                        ///< Empty for native additions.
+        ArchiveRelease Retirement;                   ///< Readers of the most recent placement.
+        std::weak_ptr<std::atomic<bool>> Pending;    ///< Requests collection on the last detachment.
+        std::size_t Live = 0;                        ///< Instances that may still reach the archive.
+        std::vector<GAllocation> Pages;              ///< Stable CPU pages in order of reservation.
+        std::uint32_t Used = 0;                      ///< Aligned cursor in the last page.
+        std::deque<Object> Objects;                  ///< Stable host records.
+        std::map<GPointer<void>, Object*> Available; ///< Detached objects indexed by model address.
 
         /// @param bytes Total aligned size checked before the first guest call.
         /// @return Zeroed, private storage or null, without changing active objects.
@@ -272,10 +313,104 @@ namespace foundry::assets
         }
 
         /// @param object Detached instance to reuse only for the same model.
-        void Put(Object& object)
+        /// @return False if the world or the solver still owns this object.
+        bool Put(Object& object)
         {
+            if (object.Prop->Active || (object.Prop->Physics && object.Prop->Physics->Owner == object.Prop))
+            {
+                return false;
+            }
             auto& spare = Available[object.Prop->Model];
             object.Next = std::exchange(spare, &object);
+            if (!--Live && Archive.GetGeometry())
+            {
+                Retirement.Retire();
+                if (const auto pending = Pending.lock())
+                {
+                    pending->store(true, std::memory_order_release);
+                }
+            }
+            return true;
+        }
+    };
+
+    /// Each imported source has independent model identities, including duplicate
+    /// names across levels. The batch with no source stores native additions.
+    struct Props::Batch
+    {
+        /// A model can be selected independently of others packed beside it.
+        struct Model
+        {
+            GPointer<PropModel> Shape;                 ///< Relocated shape in this pool.
+            Pool* Owner;                               ///< Archive and object storage.
+            std::weak_ptr<Ticket::Pin> Selection = {}; ///< Held by all tickets for this model.
+            bool Permanent = false;                    ///< Selected until mission exit.
+
+            /// @return Whether new instances may still be placed.
+            bool IsPrepared() const noexcept
+            {
+                return Permanent || !Selection.expired();
+            }
+        };
+
+        Source Origin = {};                       ///< Zero unit for local objects.
+        PropPlan Index;                           ///< Model key per source placement.
+        std::vector<std::unique_ptr<Pool>> Pools; ///< Archives kept at stable addresses.
+        std::map<std::uint64_t, Model> Models;    ///< All resident models by exact key.
+        /// A release schedules one collection pass. Closing the world expires all tickets.
+        std::shared_ptr<std::atomic<bool>> Pending = std::make_shared<std::atomic<bool>>(false);
+
+        /// @return Whether this source can be discarded.
+        bool Collect()
+        {
+            if (!Origin.Unit)
+            {
+                return !Pending;
+            }
+            if (Pending && !Pending->load(std::memory_order_acquire))
+            {
+                return false;
+            }
+            if (Pending)
+            {
+                Pending->exchange(false, std::memory_order_acquire);
+            }
+            std::erase_if(Pools, [this](const auto& pool)
+            {
+                if (pool->Live)
+                {
+                    if (Pending)
+                    {
+                        return false;
+                    }
+                    // A world discarded without its normal final detach pass.
+                    pool->Live = 0;
+                    pool->Retirement.Retire();
+                }
+                const auto geometry = pool->Archive.GetGeometry();
+                const std::span entries(geometry->Entries.Get(), geometry->Count);
+                if (Pending && std::ranges::any_of(entries, [this](const auto& entry)
+                {
+                    return Models.at(entry.ID()).IsPrepared();
+                }))
+                {
+                    return false;
+                }
+                if (!pool->Retirement.CanRelease(pool->Archive))
+                {
+                    if (Pending)
+                    {
+                        Pending->store(true, std::memory_order_release);
+                    }
+                    return false;
+                }
+                for (const auto& entry : entries)
+                {
+                    Models.erase(entry.ID());
+                }
+                return true;
+            });
+            return Pools.empty();
         }
     };
 
@@ -350,7 +485,7 @@ namespace foundry::assets
             const bool finished = original(world);
             if (current && finished)
             {
-                batches.clear();
+                Close();
             }
             return finished;
         });
@@ -361,28 +496,47 @@ namespace foundry::assets
     {
         if (World::Current && !World::Get() && (!added.empty() || !changes.empty()))
         {
-            added.clear();
-            changes.clear();
-            batches.clear();
+            Close();
         }
+        Collect();
+    }
+
+    void Props::Close()
+    {
+        added.clear();
+        changes.clear();
+        for (const auto& batch : batches)
+        {
+            batch->Pending.reset();
+        }
+    }
+
+    void Props::Collect()
+    {
+        std::erase_if(batches, [](const auto& batch)
+        {
+            return batch->Collect();
+        });
     }
 
     Props::Batch* Props::FindBatch(Source source) const noexcept
     {
         const auto found = std::ranges::find_if(batches, [source](const auto& batch)
         {
-            return batch->Origin.Level == source.Level && batch->Origin.Unit == source.Unit;
+            return batch->Pending && batch->Origin.Level == source.Level && batch->Origin.Unit == source.Unit;
         });
         return found == batches.end() ? nullptr : found->get();
     }
 
-    Props::Batch& Props::Native()
+    Props::Pool& Props::Native()
     {
         if (auto* batch = FindBatch({}))
         {
-            return *batch;
+            return *batch->Pools.front();
         }
-        return *batches.emplace_back(std::make_unique<Batch>());
+        auto batch = std::make_unique<Batch>();
+        batch->Pools.push_back(std::make_unique<Pool>());
+        return *batches.emplace_back(std::move(batch))->Pools.front();
     }
 
     void Props::Leave(int unit)
@@ -395,10 +549,7 @@ namespace foundry::assets
                 return false;
             }
             Hide(*object.Prop);
-            if (unit && object.Owner->Origin.Unit)
-            {
-                object.Owner->Put(object);
-            }
+            object.Owner->Put(object);
             return true;
         });
         std::erase_if(changes, [unit](const auto& entry)
@@ -417,15 +568,50 @@ namespace foundry::assets
         if (auto* native = FindBatch({}))
         {
             // The next file can reuse an address for a completely different model.
-            native->Available.clear();
+            native->Pools.front()->Available.clear();
         }
     }
 
     bool Props::Prepare(Source source, std::span<const std::uint32_t> placements)
     {
-        if (!installed || !source.Unit || placements.empty())
+        auto* batch = Load(source, placements);
+        if (!batch)
         {
             return false;
+        }
+        for (const auto index : placements)
+        {
+            batch->Models.at(batch->Index.Models[index]).Permanent = true;
+        }
+        return true;
+    }
+
+    Props::Ticket Props::Acquire(Source source, std::span<const std::uint32_t> placements)
+    {
+        Ticket ticket;
+        if (auto* batch = Load(source, placements))
+        {
+            ticket.pins.reserve(placements.size());
+            for (const auto index : placements)
+            {
+                auto& model = batch->Models.at(batch->Index.Models[index]);
+                auto pin = model.Selection.lock();
+                if (!pin)
+                {
+                    pin = std::make_shared<Ticket::Pin>(batch->Pending);
+                    model.Selection = pin;
+                }
+                ticket.pins.push_back(std::move(pin));
+            }
+        }
+        return ticket;
+    }
+
+    Props::Batch* Props::Load(Source source, std::span<const std::uint32_t> placements)
+    {
+        if (!installed || !source.Unit || placements.empty())
+        {
+            return nullptr;
         }
         auto* batch = FindBatch(source);
         if (batch)
@@ -435,27 +621,31 @@ namespace foundry::assets
             {
                 if (index >= batch->Index.Models.size())
                 {
-                    return false;
+                    return nullptr;
                 }
                 ready &= batch->Models.contains(batch->Index.Models[index]);
             }
             if (ready)
             {
-                return true;
+                return batch;
             }
         }
+        // Give back unused selections before requesting more physical pages.
+        // A warm hit above can still reuse a retiring archive without file I/O.
+        Collect();
+        batch = FindBatch(source);
         const auto file = source.ReadGeometry();
         PropPlan index;
         if (!index.Read(file) || (batch && batch->Index.Models != index.Models))
         {
-            return false;
+            return nullptr;
         }
         std::vector<std::uint64_t> keys;
         for (const auto number : placements)
         {
             if (number >= index.Models.size())
             {
-                return false;
+                return nullptr;
             }
             const auto model = index.Models[number];
             if (!batch || !batch->Models.contains(model))
@@ -469,32 +659,32 @@ namespace foundry::assets
         ArchivePlan plan;
         if (!plan.Prepare(std::span(file).first(header.Animations), header.Textures, header.Models, keys))
         {
-            return false;
+            return nullptr;
         }
         for (const auto& record : plan.GetModels())
         {
             if (!PropPlan::Supports(record.Bytes))
             {
-                return false;
+                return nullptr;
             }
         }
-        ModelArchive archive;
-        if (!archive.Load(plan))
+        auto pool = std::make_unique<Pool>();
+        if (!pool->Archive.Load(plan))
         {
-            return false;
+            return nullptr;
         }
-        const auto geometry = archive.GetGeometry();
+        const auto geometry = pool->Archive.GetGeometry();
         if (!geometry || !geometry->Entries || geometry->Count != keys.size())
         {
-            return false;
+            return nullptr;
         }
-        std::map<std::uint64_t, GPointer<PropModel>> prepared;
+        std::map<std::uint64_t, Batch::Model> prepared;
         for (const auto& entry : std::span(geometry->Entries.Get(), geometry->Count))
         {
             const auto model = entry.Object.As<PropModel>();
-            if (!model || model->IsRegistered() || !PropPlan::Storage(model) || !prepared.emplace(entry.ID(), model).second)
+            if (!model || model->IsRegistered() || !PropPlan::Storage(model) || !prepared.try_emplace(entry.ID(), model, pool.get()).second)
             {
-                return false;
+                return nullptr;
             }
         }
         if (!batch)
@@ -503,9 +693,10 @@ namespace foundry::assets
             batch->Origin = source;
             batch->Index = std::move(index);
         }
-        batch->Archives.push_back(std::move(archive));
+        pool->Pending = batch->Pending;
+        batch->Pools.push_back(std::move(pool));
         batch->Models.merge(prepared);
-        return true;
+        return batch;
     }
 
     GPointer<UnitProp> Props::Place(World& world, int unit, Source source, std::uint32_t placement, std::uint64_t key, const Matrix& matrix)
@@ -517,7 +708,18 @@ namespace foundry::assets
         }
         const auto model = batch->Index.Models[placement];
         const auto found = batch->Models.find(model);
-        return found == batch->Models.end() ? nullptr : Insert(*batch, unit, key, model, found->second, matrix);
+        if (found == batch->Models.end())
+        {
+            return nullptr;
+        }
+        // A worker may release the caller's ticket while a constructor hook
+        // requests more models. Keep this selection through registration.
+        const auto selection = found->second.Selection.lock();
+        if (!found->second.Permanent && !selection)
+        {
+            return nullptr;
+        }
+        return Insert(*found->second.Owner, unit, key, model, found->second.Shape, matrix);
     }
 
     GPointer<PropModel> Props::FindModel(const UnitSlot& slot, std::uint64_t model)
@@ -586,13 +788,13 @@ namespace foundry::assets
         return found != world->Slots.end() ? &*found : nullptr;
     }
 
-    GPointer<UnitProp> Props::Insert(Batch& batch, int unit, std::uint64_t key, std::uint64_t model, GPointer<PropModel> shape, const Matrix& matrix)
+    GPointer<UnitProp> Props::Insert(Pool& pool, int unit, std::uint64_t key, std::uint64_t model, GPointer<PropModel> shape, const Matrix& matrix)
     {
         if (!key || !IsSound(matrix) || !*PhysicsSystem::Current || Find(key))
         {
             return nullptr;
         }
-        auto* object = batch.Take(model, shape);
+        auto* object = pool.Take(model, shape);
         if (!object)
         {
             return nullptr;
@@ -602,9 +804,10 @@ namespace foundry::assets
         placement->Keys[2] = static_cast<std::uint32_t>(key);
         placement->Keys[3] = static_cast<std::uint32_t>(key >> 32);
         object->Unit = unit;
+        ++pool.Live;
         if (!Show(*object->Prop))
         {
-            batch.Put(*object);
+            pool.Put(*object);
             return nullptr;
         }
         added.emplace(key, object);
@@ -672,7 +875,10 @@ namespace foundry::assets
         Hide(*prop);
         if (const auto own = added.find(key); own != added.end())
         {
-            own->second->Owner->Put(*own->second);
+            if (!own->second->Owner->Put(*own->second))
+            {
+                return false;
+            }
             added.erase(own);
         }
         return shown;

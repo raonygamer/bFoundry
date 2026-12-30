@@ -47,11 +47,13 @@ namespace black
 
     /// A D3D vertex buffer followed by the draw ranges for one detail level.
     /// @note Entries at +0xF0 and +0x10C of the held weapon and BP1_MED models.
+    ///       USA 0x268DF0 takes a device reference to the new stream. At
+    ///       0x268E0D the XDK timestamps the previous stream before releasing it.
     struct PickupMesh
     {
-        Padding<4> Unknown0;               ///< Resource flags.
+        std::uint32_t Common;              ///< D3D resource flags and reference counts.
         std::uint32_t Data;                ///< Physical address of the first vertex.
-        Padding<4> Unknown8;               ///< Lock state.
+        std::uint32_t Lock;                ///< Device time of the most recent use.
         GPointer<const PickupStrip> Draws; ///< Draw bounds and topology.
         std::uint32_t Count;               ///< Material runs in Draws.
         std::uint32_t Stride;              ///< Vertex bytes.
@@ -71,7 +73,8 @@ namespace black
         }
     };
 
-    static_assert(sizeof(PickupMesh) == 0x1C && offsetof(PickupMesh, Data) == 4 && offsetof(PickupMesh, Draws) == 0xC);
+    static_assert(offsetof(PickupMesh, Common) == 0 && offsetof(PickupMesh, Data) == 4 && offsetof(PickupMesh, Lock) == 8);
+    static_assert(sizeof(PickupMesh) == 0x1C && offsetof(PickupMesh, Draws) == 0xC);
     static_assert(offsetof(PickupMesh, Count) == 0x10 && offsetof(PickupMesh, Stride) == 0x14);
 
     /// Named diffuse resource in the guns.bin texture dictionary.

@@ -1,7 +1,9 @@
 #include <foundry/GAllocation.hpp>
+#include <foundry/assets/detail/ArchiveRelease.hpp>
 #include <foundry/assets/detail/PropPlan.hpp>
 #include <foundry/black/PickupModel.hpp>
 #include <foundry/debug/PropDirector.hpp>
+#include <foundry/fixes/detail/PoolProgress.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <runner/tests/Suite.hpp>
@@ -9,6 +11,8 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <type_traits>
+#include <utility>
 
 namespace
 {
@@ -28,6 +32,52 @@ namespace
 
     static_assert(sizeof(foundry::debug::PropDirector) == sizeof(PreviousDirector));
     static_assert(alignof(foundry::debug::PropDirector) == alignof(PreviousDirector));
+
+    /// Failed acquisition never grants placement or requires a live runtime to release.
+    void Tickets()
+    {
+        using foundry::assets::Props;
+        static_assert(std::is_nothrow_move_constructible_v<Props::Ticket>);
+        static_assert(std::is_nothrow_move_assignable_v<Props::Ticket>);
+        static_assert(!std::is_copy_constructible_v<Props::Ticket>);
+        static_assert(!std::is_copy_assignable_v<Props::Ticket>);
+        Props::Ticket owner;
+        RUNNER_CHECK(!owner);
+        {
+            Props service;
+            constexpr std::array<std::uint32_t, 1> Selection = { 0 };
+            RUNNER_CHECK(!service.Acquire({}, {}));
+            auto ticket = service.Acquire({ 3, 1, 1 }, Selection);
+            RUNNER_CHECK(!ticket);
+            owner = std::move(ticket);
+            RUNNER_CHECK(!ticket && !owner);
+        }
+        owner.Release();
+        owner.Release();
+        RUNNER_CHECK(!owner);
+    }
+
+    /// Both the presentation window and individual resource use cross 32-bit wrap.
+    void Retirement()
+    {
+        using foundry::assets::ArchiveRelease;
+        using foundry::fixes::PoolProgress;
+        using foundry::host::d3d::layout::Surface;
+        using foundry::host::d3d::layout::Texture;
+        constexpr auto Last = std::numeric_limits<std::uint32_t>::max();
+        constexpr auto Image = Texture::TypeTexture | 1u;
+        RUNNER_CHECK(!PoolProgress::HasPassed(4, 6));
+        RUNNER_CHECK(PoolProgress::HasPassed(4, 7));
+        RUNNER_CHECK(!PoolProgress::HasPassed(Last - 1, 0));
+        RUNNER_CHECK(PoolProgress::HasPassed(Last - 1, 1));
+        RUNNER_CHECK(ArchiveRelease::IsIdle(Image, 0, Last));
+        RUNNER_CHECK(ArchiveRelease::IsIdle(Image, 7, 7));
+        RUNNER_CHECK(!ArchiveRelease::IsIdle(Image + 1, 7, 9));
+        RUNNER_CHECK(!ArchiveRelease::IsIdle(Image | Surface::DeviceReference, 7, 9));
+        RUNNER_CHECK(!ArchiveRelease::IsIdle(1, 7, 6));
+        RUNNER_CHECK(!ArchiveRelease::IsIdle(1, 1, Last));
+        RUNNER_CHECK(ArchiveRelease::IsIdle(1, Last, 1));
+    }
 
     /// Reject incomplete arrays and unsorted section boundaries before model lookup.
     void Placements()
@@ -188,7 +238,9 @@ namespace
         RUNNER_CHECK(!PropPlan::Storage(nullptr));
     }
 
-    const Suite Files(BRUNNER_TEST_NAME, "placements", Placements);  ///< Disc ranges and lookup order.
-    const Suite Checks(BRUNNER_TEST_NAME, "models", Models);         ///< Structural and registration checks.
-    const Suite Storage(BRUNNER_TEST_NAME, "storage", Construction); ///< Constructor allocation plans.
+    const Suite Files(BRUNNER_TEST_NAME, "placements", Placements);   ///< Disc ranges and lookup order.
+    const Suite Selections(BRUNNER_TEST_NAME, "tickets", Tickets);    ///< Ownership of failed preparations.
+    const Suite Release(BRUNNER_TEST_NAME, "retirement", Retirement); ///< Queued readers and persistent bindings.
+    const Suite Checks(BRUNNER_TEST_NAME, "models", Models);          ///< Structural and registration checks.
+    const Suite Storage(BRUNNER_TEST_NAME, "storage", Construction);  ///< Constructor allocation plans.
 }

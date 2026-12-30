@@ -115,6 +115,7 @@ add_library(bFoundry SHARED
     src/apt/NameTable.cpp
     src/apt/Script.cpp
     src/assets/ArchivePlan.cpp
+    src/assets/ArchiveRelease.cpp
     src/assets/Characters.cpp
     src/assets/CharacterSet.cpp
     src/assets/Loader.cpp

@@ -11,11 +11,19 @@ Use [Props](../include/foundry/assets/Props.hpp) to place a prop from another un
 1. During loading, call `GetRuntime().GetAssets().GetProps().Prepare(source, placements)` once with the zero-based placement indices you need. For example, `foundry::assets::Source{ 3, 1, 1 }` selects Naszran Foundry unit 1, where placement 143 supplies an explosive oil drum. The middle field selects a stage for other assets. Props read the spatial unit file directly.
 2. After the destination unit activates, call `props.Place(world, unit, source, 143, key, matrix)` with the service from step 1. Use the one-based destination unit, a unique nonzero 64-bit instance key and three axes followed by a translation. Supply four floats per row, with zero in the last lane. A retained unit also accepts new placements.
 
-Preparation loads the selected models and referenced textures into a private dictionary. A repeated request for the same models in that source does no disc I/O. A missing placement, malformed record, unavailable resource or model requiring its original unit's script or chain tables fails the batch. Existing preparations remain valid. Placement never reads the disc. Check its result before using the borrowed pointer. Physics admission can fail even when there is room for another object.
+Preparation loads the selected models and referenced textures into a private dictionary. A repeated request for models already prepared in that source does no disc I/O. A missing placement, malformed record, unavailable resource or model requiring its original unit's script or chain tables fails the batch. Existing preparations remain valid. Placement never reads the disc. Check its result before using the borrowed pointer. Physics admission can fail even when there is room for another object.
 
 Each added instance has its own stable placement, damage state and collision storage. The compact and compound constructors use the prepared model even when another resident dictionary contains the same key. A compound uses its own physics assembly when the title requires one. The original unit's scripts, linked events and instance key stay in the source mission. The caller supplies the new key to `Find`, `Move` and `Remove`. Moving resets damage. Removal invalidates the borrowed pointer and lets the same model reuse the record.
 
-An instance follows its destination unit through handovers. Releasing that unit removes its additions. Mission teardown releases the private dictionaries and object pages. Prepare again after a restart, including a cached restart. The debug [PropDirector](../include/foundry/debug/PropDirector.hpp) uses the same service for edits involving resident props.
+An instance follows its destination unit through handovers. Releasing that unit removes its additions. Prepare again after a restart, including a cached restart. The debug [PropDirector](../include/foundry/debug/PropDirector.hpp) uses the same service for edits involving resident props.
+
+### Temporary selections
+
+`Prepare` keeps models available until mission exit. For a shorter lifetime, use `auto ticket = props.Acquire(source, placements)` at the same loading boundary. An empty ticket indicates failure. Keep the move-only ticket while you need to create instances. Let it go out of scope or call `ticket.Release()` when finished. Release can run on any thread. Acquiring, placing and editing belong on the title thread.
+
+Overlapping tickets share models. A model stays available for new instances while any ticket or mission preparation selects it. Each object already in the world keeps its own model live, even after all tickets expire. Mission exit invalidates all tickets. Releasing an old ticket after a restart cannot affect the new mission.
+
+New models requested together share an archive and retire together. Group models with similar lifetimes. The title thread frees unused archives and their spare object pages after the last detachment and queued draws. Three finished swaps cover the two title frames that can still refer to an object and the NV2A layer's one queued presentation. The collector also checks device bindings and outstanding resource fences. It never waits for a draw. If pages are still busy or the physical window is full, a new acquisition can fail. Keep existing selections and retry at the next loading boundary.
 
 ## Roots
 
