@@ -39,6 +39,8 @@ namespace black
         GPointer<std::int32_t> Parents; ///< Each component's parent, -1 for the root (0x15A560).
         std::uint8_t StateCount;        ///< How many Parts has.
         std::uint8_t ComponentCount;    ///< How many components it is made of.
+        std::uint8_t ShapeCount;        ///< Components supplying shapes at 0x1B5F60 and 0x1D18F3.
+        Padding<1> Unknown6B;           ///< Last detail level.
 
         /// @return Whether a compact prop shows it rather than a compound one, as the unit's counts choose (0x1C73FD).
         bool IsCompact() const noexcept
@@ -66,6 +68,7 @@ namespace black
 
     static_assert(offsetof(PropPart, Flags) == 0x5A && offsetof(PropPart, Chain) == 0xC8 && offsetof(PropPart, Next) == 0xCC && offsetof(PropPart, States) == 0xCE && sizeof(PropPart) == 0xD0);
     static_assert(offsetof(PropModel, Parts) == 0x48 && offsetof(PropModel, Parents) == 0x64 && offsetof(PropModel, ComponentCount) == 0x69);
+    static_assert(offsetof(PropModel, ShapeCount) == 0x6A && sizeof(PropModel) == 0x6C);
 
     /// @note Both activation loops at 0x1EB4BC dispatch through these slots.
     struct PropMethods

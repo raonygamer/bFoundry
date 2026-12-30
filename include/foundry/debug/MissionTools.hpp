@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/assets/Loader.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/CollisionScene.hpp>
 #include <foundry/debug/EnemyDirector.hpp>
@@ -134,6 +135,12 @@ namespace foundry::debug
             return props;
         }
 
+        /// @return Shared mounted asset service, available without opening the debugger.
+        assets::Loader& GetAssets() noexcept
+        {
+            return assets;
+        }
+
         /// @return The weapons of other levels, for the current one's characters and pickups.
         WeaponSupply& GetWeapons() noexcept
         {
@@ -178,8 +185,9 @@ namespace foundry::debug
         std::unique_ptr<PhysicsTrace> physics; ///< Optional dynamics observer.
         /// Uses no hooks. It follows the members whose inline accessors built mods use.
         ScenarioDirector scenario;
-        PropDirector props;   ///< Props added, moved and taken away. New members go from here, for the same reason.
-        WeaponSupply weapons; ///< Other levels' weapons.
+        PropDirector props;    ///< Props added, moved and taken away. New members go from here, for the same reason.
+        WeaponSupply weapons;  ///< Other levels' weapons.
+        assets::Loader assets; ///< Keeps imported packages alive after script callbacks return.
         /// The hooks of the members since scenario, after them for the same reason as hooks.
         hooks::OwnedHookGroup laterHooks;
     };

@@ -10,6 +10,33 @@
 
 namespace black
 {
+    /// Attachment key and the authored socket on a soldier rig.
+    /// @note The accessory loop at 0x1C59DA advances 0x30 bytes per part.
+    struct CharacterAttachment
+    {
+        std::uint64_t Mesh;          ///< Hat, mask or shield, including its damaged variants.
+        std::array<char, 32> Socket; ///< Native bone name.
+        Padding<8> Unknown28;        ///< Selection flags.
+    };
+
+    /// Body definition selected by the type key at 0x1C4C77.
+    struct CharacterAppearance
+    {
+        std::uint64_t Mesh;                             ///< Main body in the same dictionary.
+        std::uint64_t Animation;                        ///< Controller profile.
+        std::array<CharacterAttachment, 4> Attachments; ///< Optional parts in selection order.
+        std::uint32_t Count;                            ///< Authored attachment count.
+    };
+
+    /// @note At 0x17BDC7 the title pairs a skeleton with an optional extra clip set.
+    struct CharacterAnimation
+    {
+        std::uint64_t Skeleton; ///< Rig resource.
+        std::uint64_t Clips;    ///< Optional moves beyond the shared level clips.
+    };
+
+    static_assert(sizeof(CharacterAttachment) == 0x30 && offsetof(CharacterAppearance, Count) == 0xD0);
+
     /// The characters' bodies in a level's StLevel.bin or a unit's StUnitNN.bin.
     ///
     /// @note As a level or a unit starts, 0x1C4C30 looks each character type up in Types and keeps its body in the

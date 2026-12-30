@@ -56,12 +56,14 @@ namespace foundry::debug
         physics(std::make_unique<PhysicsTrace>(machine)),
         scenario(*this, controls),
         weapons(levels.GetEquipment()),
+        assets(levels.GetEquipment(), weapons, props.GetProps()),
         laterHooks(machine)
     {
         levels.Install(hooks);
         units.Install(hooks);
         camera.Install(hooks);
         enemies.Install(hooks);
+        assets.Install(laterHooks);
         props.Install(laterHooks);
         weapons.Install(laterHooks);
         frameEnd.Add("mission tools", [this]

@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 #include <foundry/GAllocation.hpp>
+#include <foundry/GPointer.hpp>
 #include <foundry/black/UnitFile.hpp>
 
 #include <expected>
@@ -87,6 +88,12 @@ namespace foundry::script
         /// @param key Area, timer or spawn to inspect.
         /// @return Its current outgoing keys, empty for no links or an unsupported record.
         std::span<const black::ScriptKey> GetLinks(black::ScriptKey key) const noexcept;
+
+        /// Allocates guest data whose lifetime is the stage file's, including cached retries.
+        ///
+        /// @param bytes Required CPU-visible bytes.
+        /// @return Stable page-aligned storage, or null on failure. Only during Preparing.
+        GPointer<std::byte> Allocate(std::uint32_t bytes);
 
         /// Validates a whole batch, then publishes its aligned guest records and list capacities together.
         ///

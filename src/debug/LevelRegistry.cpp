@@ -4,6 +4,7 @@
 #include <foundry/GAllocator.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/assets/Props.hpp>
 #include <foundry/black/Equipment.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/PickupManager.hpp>
@@ -11,7 +12,6 @@
 #include <foundry/debug/FreeCamera.hpp>
 #include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
-#include <foundry/debug/PropDirector.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
 #include <foundry/fixes/PickupPool.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -304,8 +304,7 @@ namespace foundry::debug
             if (!prop || prop->Active || prop->Physics)
                 continue;
             prop->Placement->Matrix[3] = { position[0], position[1] + (model == 0 ? .3f : .5f), position[2], 0.f };
-            PropDirector::Show(*prop);
-            return true;
+            return assets::Props::Show(*prop);
         }
         return false;
     }
@@ -318,7 +317,7 @@ namespace foundry::debug
         for (unsigned model = 0; model < 2; ++model)
             for (unsigned index = 1; index <= FlatUnit::Reserve; ++index)
                 if (auto* prop = Spare(*world, model, index))
-                    PropDirector::Hide(*prop);
+                    assets::Props::Hide(*prop);
     }
 
     bool LevelRegistry::Spawn(const LevelPickup& pickup)

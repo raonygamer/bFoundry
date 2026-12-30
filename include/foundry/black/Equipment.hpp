@@ -4,6 +4,8 @@
 
 namespace black
 {
+    struct PickupTexture;
+
     /// Item in the game's model dictionary. Entries are relative to the dictionary on disc.
     struct ModelEntry
     {
@@ -24,6 +26,10 @@ namespace black
         Padding<8> Unknown0;          ///< Dictionary metadata.
         std::uint32_t Count;          ///< Number of records.
         GPointer<ModelEntry> Entries; ///< First record.
+
+        /// Rebases the entries and processes each mesh, collision tree and material.
+        /// @note 0x14B50 receives ESI from the character and weapon package loaders.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<ModelDictionary>>)>::Resolved RelocateModels;
     };
 
     /// Stage model package loaded from guns.bin.
@@ -62,6 +68,10 @@ namespace black
 
         /// Clears dictionary and cache entries belonging to the arena before its reset at 0x1FBA2E.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Resources>>, std::uint32_t)>::Resolved ForgetArena;
+
+        /// Looks up the entire texture name in the current arena and level.
+        /// @note 0x1FBCE0 takes the resource manager and the string, ret 8 at 0x1FBD72.
+        FOUNDRY_API static GFunction<GPointer<const PickupTexture>(GPointer<Resources>, GPointer<const char>)>::Resolved FindTexture;
 
         /// Finds a model in the active dictionaries.
         ///

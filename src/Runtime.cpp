@@ -201,6 +201,11 @@ namespace foundry
 
     Runtime::~Runtime() = default;
 
+    assets::Loader& Runtime::GetAssets() noexcept
+    {
+        return missionTools->GetAssets();
+    }
+
     network::NetworkContextRegistry& Runtime::GetNetworkContexts() noexcept
     {
         return networkService->GetContexts();

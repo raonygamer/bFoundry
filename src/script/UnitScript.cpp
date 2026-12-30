@@ -51,6 +51,16 @@ namespace foundry::script
         }
     }
 
+    GPointer<std::byte> UnitScript::Allocate(std::uint32_t bytes)
+    {
+        GAllocation block;
+        if (!bytes || !block.Reserve(guest, bytes))
+            return nullptr;
+        const GPointer<std::byte> result(block.GetAddress());
+        pages.emplace_back(std::move(block));
+        return result;
+    }
+
     UnitScript::UnitScript(bjit::guest::Machine& machine, black::StageScript& header) noexcept :
         guest(machine),
         script(header)

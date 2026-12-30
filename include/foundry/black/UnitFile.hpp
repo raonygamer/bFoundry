@@ -22,7 +22,8 @@ namespace black
         foundry::Padding<0x1C - 0x10> Unknown10; ///< Optional indices.
         std::uint32_t Sectors;                   ///< Sector batches.
         std::uint32_t Models;                    ///< The props' ModelDictionary.
-        foundry::Padding<0x2C - 0x24> Unknown24; ///< Other dictionaries.
+        std::uint32_t Textures;                  ///< Texture dictionary relocated at 0x1D339E.
+        std::uint32_t Animations;                ///< ANIMDICTIONA records for animated geometry.
         std::uint32_t Props;                     ///< Prop placement table.
         foundry::Padding<0x38 - 0x30> Unknown30; ///< Auxiliary resources.
         std::uint32_t Details;                   ///< First detail group.

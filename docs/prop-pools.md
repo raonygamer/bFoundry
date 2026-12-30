@@ -2,7 +2,20 @@
 
 BLACK USA, default.xbe SHA-1 `c5bfed25449c8212d7a976f15246e87ead57713f`. All code addresses and field offsets below are hexadecimal guest virtual addresses and byte offsets. Recheck signatures on another release.
 
-**The last convenient place to change capacity is before the count pass at 1D62F9.** Earlier still, at 1D6204, the completed stream holds file offsets. A layout can supply more placements there and let BLACK construct everything. After relocation, each placement, prop and embedded spatial node has an address that must stay valid through teardown. Even the same addresses can refer to different objects on the next load.
+**Change the native arrays before the count pass at 1D62F9.** Earlier still, at 1D6204, the completed stream holds file offsets. A layout can supply more placements there and let BLACK construct everything. After relocation, each placement, prop and embedded spatial node has an address that must stay valid through teardown. Even the same addresses can refer to different objects on the next load.
+
+## Standalone placements
+
+Use [Props](../include/foundry/assets/Props.hpp) to place a prop from another unit without changing the destination's native arrays. Include `<foundry/assets/Loader.hpp>` and `<foundry/assets/Props.hpp>`. Both steps run on the title thread.
+
+1. During loading, call `GetRuntime().GetAssets().GetProps().Prepare(source, placements)` once with the zero-based placement indices you need. For example, `foundry::assets::Source{ 3, 1, 1 }` selects Naszran Foundry unit 1, where placement 143 supplies an explosive oil drum. The middle field selects a stage for other assets. Props read the spatial unit file directly.
+2. After the destination unit activates, call `props.Place(world, unit, source, 143, key, matrix)` with the service from step 1. Use the one-based destination unit, a unique nonzero 64-bit instance key and three axes followed by a translation. Supply four floats per row, with zero in the last lane. A retained unit also accepts new placements.
+
+Preparation loads the selected models and referenced textures into a private dictionary. A repeated request for the same models in that source does no disc I/O. A missing placement, malformed record, unavailable resource or model requiring its original unit's script or chain tables fails the batch. Existing preparations remain valid. Placement never reads the disc. Check its result before using the borrowed pointer. Physics admission can fail even when there is room for another object.
+
+Each added instance has its own stable placement, damage state and collision storage. The compact and compound constructors use the prepared model even when another resident dictionary contains the same key. A compound uses its own physics assembly when the title requires one. The original unit's scripts, linked events and instance key stay in the source mission. The caller supplies the new key to `Find`, `Move` and `Remove`. Moving resets damage. Removal invalidates the borrowed pointer and lets the same model reuse the record.
+
+An instance follows its destination unit through handovers. Releasing that unit removes its additions. Mission teardown releases the private dictionaries and object pages. Prepare again after a restart, including a cached restart. The debug [PropDirector](../include/foundry/debug/PropDirector.hpp) uses the same service for edits involving resident props.
 
 ## Roots
 

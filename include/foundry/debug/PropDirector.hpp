@@ -1,27 +1,24 @@
 #pragma once
 
 #include <foundry/HookGroup.hpp>
-#include <foundry/black/Streaming.hpp>
+#include <foundry/assets/Props.hpp>
 
 #include <cstdint>
-#include <map>
-#include <memory>
 #include <vector>
 
 namespace foundry::debug
 {
     /// Adds props to a running level's units, and moves and takes away the units' own.
     ///
-    /// A prop is named by its instance key, which no two of the disc's share. An added one belongs to a unit, whose
-    /// models it can have, and leaves the world with it; a change to a unit's own prop lasts as long. Whoever made
-    /// them makes them again each time the unit starts, around black::UnitSlot::Activate: moves before the game's own
-    /// work, so that the props start where they go, and the rest after it.
+    /// Each prop is named by its instance key. The shared placement service keeps changes
+    /// for the lifetime of the destination unit, including a retained unit. Apply moves
+    /// before activation and add new props once the unit has finished activating.
     ///
     /// @note Runs on the title's thread.
     class FOUNDRY_API PropDirector
     {
     public:
-        using Matrix = decltype(black::PropPlacement::Matrix); ///< Axes, then position, each with a zero last.
+        using Matrix = assets::Props::Matrix; ///< Axes, then position, each with a zero last.
 
         /// Starts without props.
         PropDirector();
@@ -96,28 +93,13 @@ namespace foundry::debug
         /// @param prop A prop, left alone unless it is in the world.
         static void Hide(black::UnitProp& prop);
 
+        /// @return Shared placement service for local and imported models.
+        assets::Props& GetProps() noexcept
+        {
+            return props;
+        }
+
     private:
-        struct Construction;
-        struct Object;
-        struct Change;
-
-        /// @param slot A unit's slot.
-        /// @param model The model's ResourceKey.
-        /// @return The unit's model, or null unless it can have more props of it.
-        static GPointer<black::PropModel> FindModel(const black::UnitSlot& slot, std::uint64_t model);
-
-        /// @param slot The unit's slot.
-        /// @param model The model's ResourceKey.
-        /// @param shape Its model.
-        /// @return A prop out of the world, one no longer used or a new one, or null without the storage.
-        Object* Take(const black::UnitSlot& slot, std::uint64_t model, GPointer<black::PropModel> shape);
-
-        /// @param slot A unit about to leave: its added props leave the world, and its own lose their changes.
-        void Leave(const black::UnitSlot& slot);
-
-        std::vector<std::unique_ptr<Object>> objects; ///< Props added to this level, kept for the next use.
-        std::map<std::uint64_t, Object*> added;       ///< Those in use, by instance key.
-        std::map<std::uint64_t, Change> changes;      ///< The units' own props moved, by instance key.
-        bool installed = false;                       ///< Whether props can be added.
+        assets::Props props; ///< Keeps the original vector, two maps and flag footprint in MissionTools.
     };
 }

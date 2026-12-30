@@ -2,8 +2,9 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/Runtime.hpp>
+#include <foundry/assets/Loader.hpp>
 #include <foundry/black/Equipment.hpp>
-#include <foundry/black/PickupModel.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -90,99 +91,6 @@ namespace foundry::debug
             }
         }
 
-        /// @param bytes Mounted package before relocation.
-        /// @param offset Offset relative to the package.
-        /// @param object Destination for an unaligned record.
-        /// @tparam T Trivially copyable title structure.
-        /// @return True if the full record is present.
-        template <typename T>
-        bool Read(std::span<const std::byte> bytes, std::size_t offset, T& object)
-        {
-            static_assert(std::is_trivially_copyable_v<T>);
-            if (offset > bytes.size() || sizeof(T) > bytes.size() - offset)
-                return false;
-            std::memcpy(&object, bytes.data() + offset, sizeof(T));
-            return true;
-        }
-
-        /// @param bytes Raw package.
-        /// @param key Desired geometry key.
-        /// @return Whether both dictionaries fit and the model exists.
-        bool Contains(std::span<const std::byte> bytes, std::uint64_t key)
-        {
-            ModelBundle header;
-            if (!Read(bytes, 0, header))
-                return false;
-            bool found = false;
-            for (const auto entry : { header.Textures, header.Geometry })
-            {
-                const std::size_t at = entry.GetAddress();
-                ModelDictionary dictionary;
-                if (!Read(bytes, at, dictionary) || dictionary.Count > 4096)
-                    return false;
-                const auto contents = bytes.subspan(at);
-                for (std::size_t i = 0; i < dictionary.Count; ++i)
-                {
-                    ModelEntry item;
-                    if (!Read(contents, dictionary.Entries.GetAddress() + i * sizeof(ModelEntry), item) || item.Object.GetAddress() >= contents.size())
-                        return false;
-                    if (entry == header.Geometry && item.ID() == key)
-                        found = true;
-                }
-            }
-            return found;
-        }
-
-        /// @param bundle Retained title allocation with both dictionaries relocated.
-        /// @param size Bytes in the allocation.
-        /// @param entry One model in the geometry dictionary.
-        ///
-        /// A streaming lookup can leave the diffuse empty when a weapon was absent from
-        /// this stage. Resolve it against its own bundle before publishing the model.
-        void BindMaterials(GPointer<ModelBundle> bundle, std::size_t size, const ModelEntry& entry)
-        {
-            const auto resident = [bundle, size]<typename T>(GPointer<T> pointer, std::size_t count = 1)
-            {
-                const auto offset = pointer.GetAddress() - bundle.GetAddress();
-                return offset % alignof(T) == 0 && offset < size && count <= (size - offset) / sizeof(T);
-            };
-            const auto model = entry.Object.As<const PickupModel>();
-            if (!resident(model) || model->TextureCount != 1 || !resident(model->TextureNames) ||
-                !model->Count || !resident(model->Materials, model->Count) || model->MaterialBytes != model->Count * sizeof(PickupMaterial))
-                return;
-            const auto name = *model->TextureNames;
-            if (!resident(name, ResourceKey::Length + 1))
-                return;
-            const auto key = ResourceKey::Encode({ name.Get(), strnlen(name.Get(), ResourceKey::Length + 1) });
-            if (!key)
-                return;
-            const auto dictionary = bundle->Textures;
-            if (!resident(dictionary) || !resident(dictionary->Entries, dictionary->Count))
-                return;
-            for (std::uint32_t i = 0; i < dictionary->Count; ++i)
-            {
-                const auto texture = dictionary->Entries[i].Object.As<const PickupTexture>();
-                if (!resident(texture) || !texture->Matches(*key))
-                    continue;
-                auto materials = model->Materials.As<PickupMaterial>();
-                for (std::uint32_t j = 0; j < model->Count; ++j)
-                    materials[j].BindMissing(texture);
-                break;
-            }
-        }
-
-        /// Relocation searches the first empty slot. Keep donor materials out of the active stage.
-        struct ModelScope
-        {
-            Dictionaries& Live; ///< Slots in guest memory.
-            Dictionaries Saved; ///< Original stage bindings.
-
-            /// Restores the stage even on an interrupted guest call.
-            ~ModelScope()
-            {
-                Live = Saved;
-            }
-        };
     }
 
     void Equipment::Install(HookGroup& hooks)
@@ -297,38 +205,6 @@ namespace foundry::debug
 
     GPointer<void> Equipment::Load(std::uint64_t model)
     {
-        if (const auto found = models.find(model); found != models.end())
-            return found->second;
-        auto* resources = Current();
-        if (!resources || !ModelBundle::Relocate || !Kernel::MmAllocateContiguousMemory)
-            return nullptr;
-        for (std::size_t i = 0; i < Mission::Count; ++i)
-        {
-            const auto level = Mission::Levels.Get()[i];
-            const auto path = std::format("levels/level_{:02}/stg_0001/guns.bin", level);
-            const auto bytes = GetRunner().Disc->ReadFile(path);
-            if (bytes.size() > 4 * 1024 * 1024 || !Contains(bytes, model))
-                continue;
-            const auto block = Kernel::MmAllocateContiguousMemory(static_cast<std::uint32_t>(bytes.size()));
-            if (!block)
-                return nullptr;
-            std::memcpy(block.Get(), bytes.data(), bytes.size());
-            const auto package = block.As<ModelBundle>();
-            {
-                const ModelScope scope = { resources->Models, std::exchange(resources->Models, {}) };
-                ModelBundle::Relocate(package);
-            }
-            const auto dictionary = package->Geometry;
-            for (std::size_t j = 0; j < dictionary->Count; ++j)
-            {
-                const auto& entry = dictionary->Entries[j];
-                BindMaterials(package, bytes.size(), entry);
-                models.try_emplace(entry.ID(), entry.Object);
-            }
-            Logger::Info("equipment: retained {} models from level {}", dictionary->Count, level);
-            break;
-        }
-        const auto found = models.find(model);
-        return found != models.end() ? found->second : GPointer<void>();
+        return GetRuntime().GetAssets().LoadWeaponModel(model);
     }
 }

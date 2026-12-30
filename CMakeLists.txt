@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.38 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.39 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -114,6 +114,14 @@ add_library(bFoundry SHARED
     src/apt/MovieData.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
+    src/assets/ArchivePlan.cpp
+    src/assets/Characters.cpp
+    src/assets/CharacterSet.cpp
+    src/assets/Loader.cpp
+    src/assets/ModelArchive.cpp
+    src/assets/PropPlan.cpp
+    src/assets/Props.cpp
+    src/assets/Source.cpp
     src/audio/VolumeMixer.cpp
     src/black/Black.cpp
     src/cinematics/FilmFrame.cpp
@@ -521,6 +529,8 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-script tests/UnitScriptTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-storage tests/UnitStorageTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-assets tests/AssetArchiveTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-props tests/PropsTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-passages tests/PassagesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-ledge-climb tests/LedgeClimbTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
