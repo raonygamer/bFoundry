@@ -225,6 +225,12 @@ namespace black
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
     constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
+    /// @note 0x1EE6A6 passes the manager in ECX. The return at 0x1B762C sets AL to one.
+    constinit decltype(PickupManager::Reset) PickupManager::Reset = { "PickupManager::reset", Cdecl, { 0x001B75D0, "53 33 DB 56 89 99 48 58 00 00 88 99 50 58 00 00 8D 91" } };
+    /// @note 0x1EBBF3 passes the manager in EAX. Only linked pickups leave the spatial index.
+    constinit decltype(PickupManager::Clear) PickupManager::Clear = { "PickupManager::clear", Cdecl, { 0x001CE470, "53 55 56 8B F0 57 8D AE 04 58 00 00 BB 40 00 00 00 80" } };
+    /// @note 0x20C43B passes the manager in EAX for virtual method +0x44 on all 64 objects.
+    constinit decltype(PickupManager::Initialize) PickupManager::Initialize = { "PickupManager::initialize", Cdecl, { 0x001B7630, "53 56 8B F0 57 C6 86 50 58 00 00 00 8D BE 04 58 00 00" } };
     /// @note The title's frame loads it into EAX for the manager's update at 0x20F781, 0x20F7CF and 0x20F80E.
     constinit decltype(ProfileManager::Current) ProfileManager::Current = { "ProfileManager::current", 0x002D19BC };
     /// @note EAX file, no stack arguments, plain ret at 0x1F2E4D.
@@ -869,6 +875,9 @@ namespace black
             &PickupManager::Spawn,
             &PickupManager::DropWeapon,
             &PickupManager::Current,
+            &PickupManager::Reset,
+            &PickupManager::Clear,
+            &PickupManager::Initialize,
             &ProfileManager::Current,
             &ProfileManager::Sign,
             &ProfileManager::Verify,

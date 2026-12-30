@@ -12,6 +12,8 @@
 #include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 #include <foundry/debug/PropDirector.hpp>
+#include <foundry/fixes/PhysicsCapacity.hpp>
+#include <foundry/fixes/PickupPool.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <numeric>
@@ -327,9 +329,8 @@ namespace foundry::debug
     bool LevelRegistry::Drop(const LevelPickup& pickup, const PickupMotion& motion)
     {
         const auto system = black::PhysicsSystem::Current ? *black::PhysicsSystem::Current : nullptr;
-        const auto solver = system ? system->Active : nullptr;
-        if (!std::isfinite(motion.Heading) || !std::isfinite(motion.Roll) || !black::PickupManager::Drop || !solver || !solver->World || !solver->World->FreeBodies || solver->AssemblyCount >= solver->AssemblyCapacity ||
-            solver->FixtureCount >= solver->FixtureCapacity)
+        if (!std::isfinite(motion.Heading) || !std::isfinite(motion.Roll) || !black::PickupManager::Drop || !system ||
+            !fixes::PhysicsCapacity::CanRegisterProp(*system))
             return false;
         for (unsigned i = 0; i < 3; ++i)
             if (!std::isfinite(motion.Linear[i]) || !std::isfinite(motion.Angular[i]))
@@ -355,8 +356,11 @@ namespace foundry::debug
         if (pickup.Variant >= counts[table])
             return false;
         const auto index = std::accumulate(counts.begin(), counts.begin() + table, pickup.Variant);
-        const auto free = std::ranges::count(manager->Occupied, 0);
-        if (index > 255 || !free || (pickup.Kind == 2 && !equipment.Supply(*manager, pickup.Variant)) || !manager->Models[index])
+        if (index > 255 || (pickup.Kind == 2 && !equipment.Supply(*manager, pickup.Variant)) || !manager->Models[index])
+            return false;
+
+        const auto slot = fixes::PickupPool::Prepare(*manager);
+        if (!slot)
             return false;
 
         // Both velocity loads use movaps. Keep the pose and both vectors
@@ -394,6 +398,6 @@ namespace foundry::debug
         else
             Manager::Spawn(manager, pickup.Kind, pickup.Variant, matrix);
         GAllocator::Free(block);
-        return std::ranges::count(manager->Occupied, 0) < free;
+        return fixes::PickupPool::Find(*manager, *slot) != nullptr;
     }
 }

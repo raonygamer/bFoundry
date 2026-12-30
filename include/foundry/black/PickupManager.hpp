@@ -79,7 +79,7 @@ namespace black
         Padding<7> Unknown149;                          ///< Per-item effects.
         std::uint16_t Rounds;                           ///< Loaded rounds transferred at 0x1C9E7E.
         std::uint8_t Flags;                             ///< Bit 3 selects the non-pool removal path at 0x1BED90.
-        Padding<1> Unknown153;                          ///< Unmapped instance flag.
+        std::uint8_t Generation;                        ///< Rotating stage number when the object was placed (0x1E1328).
         std::uint8_t Removing;                          ///< Pending removal at the next update.
         Padding<0x158 - 0x155> Unknown155;              ///< Remaining instance state.
         GPointer<void> OnCollect;                       ///< Script payload saved at USA 0x1DDF03, dispatched at 0x1E4643 on removal.
@@ -109,6 +109,16 @@ namespace black
         std::array<std::uint8_t, 64> Occupied; ///< Runtime resource tables.
         GPointer<PickupCatalog> Catalog;       ///< Current model counts.
         GPointer<Pickup> Nearest;              ///< Weapon selected for interaction at 0x1EAD89.
+        float Distance;                        ///< Squared distance for the current interaction candidate.
+        std::uint8_t Generation;               ///< Advanced modulo three at 0x1E1846.
+        Padding<0x5860 - 0x5851> Unknown5851;  ///< Storage allocated by 0x20C090.
+
+        /// Clears the slot flags on entry to a mission (USA 0x1EE6A6).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<PickupManager>>)>::Resolved Reset;
+        /// Unlinks the mission's registered pickups before tearing down the world (USA 0x1EBBF3).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>)>::Resolved Clear;
+        /// Builds the physics resources of each slot during startup (USA 0x20C43B).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>)>::Resolved Initialize;
         /// Player swap and soldier drop, manager in EAX. USA 0x1E2A45 passes a weapon ID, pose, two motion vectors and loaded rounds.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>, std::uint32_t, GPointer<CameraMatrix>, GPointer<void>, GPointer<void>, std::uint32_t)>::Resolved DropWeapon;
         /// Cell containing the active manager.
@@ -125,4 +135,5 @@ namespace black
 
     static_assert(offsetof(PickupManager, Occupied) == 0x5804 && offsetof(PickupManager, Nearest) == 0x5848);
     static_assert(offsetof(PickupManager, Models) == 0x5800 && offsetof(PickupManager, Catalog) == 0x5844);
+    static_assert(offsetof(PickupManager, Generation) == 0x5850 && sizeof(PickupManager) == 0x5860);
 }

@@ -127,6 +127,8 @@ A mod gives and reads translated texts through the runtime's `I18n` ([include/fo
 
 [Unit scripts](docs/unit-scripts.md) let multiple mods extend an encounter before BLACK creates its objects. The runtime preserves the original trigger links and keeps added records alive through checkpoint retries.
 
+[Pickup storage](docs/pickup-pools.md) grows in pages as the mission needs more items. The SDK can resolve a native pointer or enumerate every occupied slot, including loose weapons and moving drops.
+
 Mods and the runtime tell each other what happens through events ([include/foundry/events/EventBus.hpp](include/foundry/events/EventBus.hpp)), `foundry::GetRuntime().GetEvents()`. An event derives from `EventOf<T>`, which names it by `T::Name`: the runtime's start with `foundry.`, a mod's with its ID. `Subscribe<T>(handler, order)` returns a `Subscription` that lasts until it is destroyed or reset; handlers of a lower order run first, on the publisher's thread. Any mod publishes its own with `Publish(event)`. The runtime publishes `PageSceneMade` as it makes a scene in place of a front end movie, and `TitleMenuBuilding` ([include/foundry/ui/screens/TitleMenu.hpp](include/foundry/ui/screens/TitleMenu.hpp)) with the title menu's buttons, which handlers add to, take from and reorder. A reloadable mod resets its subscriptions in its `Stop`.
 
 A layout leaves the bytes it does not know as `Padding<Size>` ([include/foundry/Padding.hpp](include/foundry/Padding.hpp)), named `Unknown` and the offset they start at, as `Padding<0x24 - 0x20> Unknown20`.
