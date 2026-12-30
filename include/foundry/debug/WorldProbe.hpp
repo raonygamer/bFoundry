@@ -21,8 +21,8 @@ namespace foundry::debug
     class FOUNDRY_API WorldProbe
     {
     public:
-        static constexpr std::uint32_t Geometry = 1;                     ///< The level's own geometry alone.
-        static constexpr std::uint32_t Ground = black::WorldHit::Ground; ///< The level's geometry and its props.
+        static constexpr std::uint32_t Geometry = black::WorldHit::Geometry; ///< The level's own geometry alone.
+        static constexpr std::uint32_t Ground = black::WorldHit::Ground;     ///< The level's geometry and its props.
 
         /// @param from The line's start.
         /// @param to The line's end.

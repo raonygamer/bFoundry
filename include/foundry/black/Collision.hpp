@@ -16,6 +16,9 @@ namespace black
     /// What a ray through the world met first.
     struct alignas(16) WorldHit
     {
+        /// Static level sectors only, excluding props, characters and transient contacts.
+        static constexpr std::uint32_t Geometry = 1;
+
         /// The surfaces a character stands on: sectors and props, as its ground probe asks for (0x1DF696).
         static constexpr std::uint32_t Ground = 0xA1;
 
