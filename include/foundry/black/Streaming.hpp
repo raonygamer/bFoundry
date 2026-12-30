@@ -102,29 +102,51 @@ namespace black
     struct UnitGeometry;
     struct AreaTrigger;
 
+    /// Grass renderer owned by one unit, including its private patch list and wind state.
+    ///
+    /// @note USA 0x1D6315 constructs this at slot + 0x270. At 0x15E140 the patch data and
+    ///       pointer table come from the same geometry arena. 0x1764B8 advances the wind
+    ///       from world time. 0x160913 bounds the visible list and 0x173B12 empties it.
+    struct UnitGrass
+    {
+        GPointer<void> Data;               ///< Patch data from the unit file.
+        GPointer<GPointer<void>> Patches;  ///< Pointers to the individual patches.
+        Padding<0x438 - 8> Unknown8;       ///< Shader constants and visible patches.
+        std::uint32_t VisibleCount;        ///< Entries awaiting submission this frame.
+        Padding<0x448 - 0x43C> Unknown43C; ///< Visibility parameters.
+        GPointer<void> Definition;         ///< Checked at 0x1EEA1B before drawing.
+        Padding<0x470 - 0x44C> Unknown44C; ///< Draw resources.
+        float WindSpeed;                   ///< Rate used to derive the wind direction.
+    };
+
+    static_assert(offsetof(UnitGrass, VisibleCount) == 0x438 && offsetof(UnitGrass, Definition) == 0x448);
+    static_assert(offsetof(UnitGrass, WindSpeed) == 0x470 && sizeof(UnitGrass) == 0x474);
+
     /// @note The release path at 0x1EB6B0 requires state 0x1C for resident data.
     struct UnitSlot
     {
-        static constexpr int Ready = 0x1C;        ///< Stage data can be inspected.
-        std::int32_t State;                       ///< Streaming state.
-        std::int32_t Requested;                   ///< Target unit or -1 to release.
-        std::int32_t Resident;                    ///< Loaded unit or -1.
-        GPointer<UnitGeometry> Geometry;          ///< Relocated static geometry at the base of the unit buffer.
-        GPointer<StageData> Stage;                ///< Stage-specific data.
-        GPointer<UnitSector> Sectors;             ///< Spatial entities, stride 0xF0 at 0x1EB256.
-        GPointer<CompactProp> Compact;            ///< Compact pool.
-        GPointer<CompoundProp> Compound;          ///< Compound pool.
-        foundry::Padding<0x28 - 0x20> Unknown20;  ///< Resource handles.
-        std::uint32_t GeometryArena;              ///< Allocator index used for geometry.
-        std::uint32_t StageArena;                 ///< Allocator index used for stage data.
-        std::int32_t CompactCount;                ///< Compact prop count.
-        std::int32_t CompoundCount;               ///< Streaming metadata.
-        std::uint8_t Active;                      ///< Gameplay still references this unit.
-        std::uint8_t Bank;                        ///< Physics and script bank selected at 0x1D3692.
-        foundry::Padding<0x48 - 0x3A> Unknown3A;  ///< Activation state.
-        GPointer<GPointer<AreaTrigger>> Triggers; ///< Same table as the corresponding script list.
-        foundry::Padding<0x700 - 0x4C> Unknown4C; ///< Remaining slot resources.
-        std::array<UnitMesh, 4> Meshes;           ///< Four shapes, referenced directly by active fixtures.
+        static constexpr int Ready = 0x1C;          ///< Stage data can be inspected.
+        std::int32_t State;                         ///< Streaming state.
+        std::int32_t Requested;                     ///< Target unit or -1 to release.
+        std::int32_t Resident;                      ///< Loaded unit or -1.
+        GPointer<UnitGeometry> Geometry;            ///< Relocated static geometry at the base of the unit buffer.
+        GPointer<StageData> Stage;                  ///< Stage-specific data.
+        GPointer<UnitSector> Sectors;               ///< Spatial entities, stride 0xF0 at 0x1EB256.
+        GPointer<CompactProp> Compact;              ///< Compact pool.
+        GPointer<CompoundProp> Compound;            ///< Compound pool.
+        foundry::Padding<0x28 - 0x20> Unknown20;    ///< Resource handles.
+        std::uint32_t GeometryArena;                ///< Allocator index used for geometry.
+        std::uint32_t StageArena;                   ///< Allocator index used for stage data.
+        std::int32_t CompactCount;                  ///< Compact prop count.
+        std::int32_t CompoundCount;                 ///< Streaming metadata.
+        std::uint8_t Active;                        ///< Gameplay still references this unit.
+        std::uint8_t Bank;                          ///< Physics and script bank selected at 0x1D3692.
+        foundry::Padding<0x48 - 0x3A> Unknown3A;    ///< Activation state.
+        GPointer<GPointer<AreaTrigger>> Triggers;   ///< Same table as the corresponding script list.
+        foundry::Padding<0x270 - 0x4C> Unknown4C;   ///< Remaining stage resources.
+        UnitGrass Grass;                            ///< Draw state for this unit's grass.
+        foundry::Padding<0x700 - 0x6E4> Unknown6E4; ///< Remaining slot resources.
+        std::array<UnitMesh, 4> Meshes;             ///< Four shapes, referenced directly by active fixtures.
 
         /// Builds both prop arrays in the geometry arena on the disc thread at 0x1D62FF.
         FOUNDRY_API static GFunction<void(GPointer<UnitSlot>)>::Resolved ConstructProps;
@@ -154,6 +176,7 @@ namespace black
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(offsetof(UnitSlot, Sectors) == 0x14 && offsetof(UnitSlot, GeometryArena) == 0x28 && offsetof(UnitSlot, StageArena) == 0x2C);
     static_assert(offsetof(UnitSlot, Bank) == 0x39 && offsetof(UnitSlot, Meshes) == 0x700);
+    static_assert(offsetof(UnitSlot, Grass) == 0x270 && offsetof(UnitSlot, Grass) + offsetof(UnitGrass, Definition) == 0x6B8);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);
     static_assert(offsetof(StageStart, Records) == 4 && sizeof(StageStart) == 0x40);

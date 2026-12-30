@@ -81,6 +81,29 @@ namespace foundry::fixes::detail
             return true;
         }
 
+        /// Only the world-facing portion of a slot survives. Its script and trigger storage
+        /// belong exclusively to the original slot, which may be released immediately.
+        ///
+        /// @param source Unit still resident in the regular pair.
+        /// @param destination Zeroed descriptor allocated for the remainder of the mission.
+        static void Keep(const black::UnitSlot& source, black::UnitSlot& destination) noexcept
+        {
+            destination.State = black::UnitSlot::Ready;
+            destination.Resident = source.Resident;
+            destination.Requested = source.Resident;
+            destination.Geometry = source.Geometry;
+            destination.Sectors = source.Sectors;
+            destination.Compact = source.Compact;
+            destination.Compound = source.Compound;
+            destination.CompactCount = source.CompactCount;
+            destination.CompoundCount = source.CompoundCount;
+            destination.Active = 1;
+            destination.Bank = source.Bank;
+            destination.Grass = source.Grass;
+            destination.Grass.VisibleCount = 0;
+            destination.Meshes = source.Meshes;
+        }
+
         /// @param world World whose native handover is in progress.
         /// @param slot Slot awaiting deactivation.
         /// @return Whether the other active bank has taken over and this one is being

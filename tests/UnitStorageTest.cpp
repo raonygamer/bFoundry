@@ -72,6 +72,36 @@ namespace
         RUNNER_CHECK(!allocation && address == fresh.Geometry.Base);
     }
 
+    /// Retiring a bank retains the unit's patch table and wind parameters independently
+    /// of the next file, without resubmitting a previous frame or reviving the script.
+    void Scenery()
+    {
+        UnitSlot source = {};
+        source.Resident = 3;
+        source.Requested = 5;
+        source.Bank = 1;
+        source.Geometry = GPointer<black::UnitGeometry>(0x1000);
+        source.Stage = GPointer<black::StageData>(0x2000);
+        source.Triggers = GPointer<GPointer<black::AreaTrigger>>(0x3000);
+        source.Grass.Data = GPointer<void>(0x1100);
+        source.Grass.Patches = GPointer<GPointer<void>>(0x1200);
+        source.Grass.Definition = source.Grass.Data;
+        source.Grass.WindSpeed = 1.5f;
+        source.Grass.VisibleCount = 17;
+
+        UnitSlot retained = {};
+        UnitStorage::Keep(source, retained);
+        RUNNER_CHECK(source.Grass.VisibleCount == 17 && source.Requested == 5);
+        source = {};
+        RUNNER_CHECK(retained.State == UnitSlot::Ready && retained.Active && retained.Bank == 1);
+        RUNNER_CHECK(retained.Requested == 3 && retained.Resident == 3);
+        RUNNER_CHECK(!retained.Stage && !retained.Triggers);
+        RUNNER_CHECK(retained.Geometry.GetAddress() == 0x1000);
+        RUNNER_CHECK(retained.Grass.Data.GetAddress() == 0x1100 && retained.Grass.Definition == retained.Grass.Data);
+        RUNNER_CHECK(retained.Grass.Patches.GetAddress() == 0x1200);
+        RUNNER_CHECK(retained.Grass.WindSpeed == 1.5f && !retained.Grass.VisibleCount);
+    }
+
     /// A restart, debug replacement or unload must leave the title's cleanup intact.
     void Handover()
     {
@@ -140,5 +170,6 @@ namespace
     }
 
     const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);        ///< Checked ranges and paired ownership.
+    const Suite Grass(BRUNNER_TEST_NAME, "scenery", Scenery);        ///< Live geometry without script or draw-list reuse.
     const Suite Transition(BRUNNER_TEST_NAME, "handover", Handover); ///< Both slot orders through all representable units.
 }

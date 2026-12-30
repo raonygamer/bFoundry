@@ -32,10 +32,15 @@ namespace foundry::fixes
         /// The deactivator keeps handling the script, actors, emitters and transient effects.
         /// These three regions remove the scenery, its individual props and static fixtures.
         constexpr game::CodeSite UnlinkSectors = { 0x001EB223, "66 39 98 90 00 00 00 76 34 33 F6 8B FF 8B 55 14" };
+        /// First instruction after the sector loop, before retiring the unit's actors.
         constexpr game::CodeSite EndScript = { 0x001EB260, "A1 ? ? ? ? 8B 90 74 10 02 00 8D 88 D8 0F 02 00" };
+        /// Start of the compact and compound prop removal loops.
         constexpr game::CodeSite UnlinkProps = { 0x001EB293, "8B 45 30 33 DB 85 C0 7E 2E 89 5C 24 14 8B 75 18" };
+        /// Resume cleanup of transient objects after the persistent props.
         constexpr game::CodeSite RemoveDebris = { 0x001EB30A, "33 F6 8D 64 24 00 8B 55 28 A1 ? ? ? ? 6A 01 52" };
+        /// Remove the slot's physics registrations from the active solver.
         constexpr game::CodeSite UnlinkBodies = { 0x001EB344, "8B 0D ? ? ? ? 51 8B C5 E8 ? ? ? ? 8B 55 0C" };
+        /// Resume the unit's effect and audio cleanup after the static bodies.
         constexpr game::CodeSite RemoveSound = { 0x001EB352, "8B 55 0C 8B 52 34 85 D2 8B 35 ? ? ? ? 74 0B" };
 
         /// @return The resource manager whose address is also the title's string-table root.
@@ -339,27 +344,6 @@ namespace foundry::fixes
             }
         };
 
-        /// Only the world-facing portion of a slot survives. Its script and trigger storage
-        /// belong exclusively to the original slot, which may be released immediately.
-        ///
-        /// @param source Unit still resident in the regular pair.
-        /// @param destination Zeroed descriptor allocated for the remainder of the mission.
-        void Keep(const UnitSlot& source, UnitSlot& destination) noexcept
-        {
-            destination.State = UnitSlot::Ready;
-            destination.Resident = source.Resident;
-            destination.Requested = source.Resident;
-            destination.Geometry = source.Geometry;
-            destination.Sectors = source.Sectors;
-            destination.Compact = source.Compact;
-            destination.Compound = source.Compound;
-            destination.CompactCount = source.CompactCount;
-            destination.CompoundCount = source.CompoundCount;
-            destination.Active = 1;
-            destination.Bank = source.Bank;
-            destination.Meshes = source.Meshes;
-        }
-
         /// Detaches links into a script about to leave the scene. Other bindings may still
         /// refer to persistent mission objects.
         ///
@@ -452,7 +436,7 @@ namespace foundry::fixes
                     return false;
                 }
                 Banks[slot->Bank].Remember(*slot, GPointer<Replacement>(Transfers[Count].Physics.GetAddress()));
-                Keep(*slot, Slots()[Count]);
+                UnitStorage::Keep(*slot, Slots()[Count]);
                 Retiring = slot;
                 return true;
             }

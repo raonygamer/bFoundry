@@ -33,6 +33,8 @@ Scenery entities retain their regular world-list membership. The following terra
 | Colour | 1D6491 | 1D6882 |
 | Light | 1D68DE | 1D6C22 |
 
+The late world pass also visits earlier units that contain grass. The loader builds a separate draw context at slot +270 from geometry at 1D6315. Handover retains its patch pointers and wind settings, clearing the frame's visible count. After drawing the regular slots at 1EEA35, the pass re-enters the original loop at 1EEA14 for each additional context. The renderer still calculates wind from world time at 1764B8, culls patches against the current view and empties each unit's own list at 173B12. If the pass cannot be identified, the other scenery and collision hooks remain available.
+
 ## Limits
 
 Descriptor count comes from the mission definition and the available physics registrations. The game still uses 32-bit addresses. The GPU-visible portion of the extra guest memory spans 84000000 through 87FFFFFF and shares its address space with audio. Each handover reserves the sizes declared by the original level allocator, keeping the next two streams disjoint and aligned. If the next reservation fails, previously retained units stay available and subsequent handovers use the ordinary two banks.
