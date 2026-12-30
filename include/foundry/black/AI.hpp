@@ -201,7 +201,12 @@ namespace black
         /// How it fires: one of the behaviours above, another of its own, which sweeps, or null while it holds
         /// its fire.
         GPointer<const FiringBehaviour> Behaviour;
-        Padding<0x6DD - 0x64C> Unknown64C; ///< Unmapped bytes before Trigger.
+        Padding<0x6B0 - 0x64C> Unknown64C; ///< Unmapped bytes before AimYaw.
+        /// Requested aim heading in degrees, before smoothing.
+        /// @note USA 0x1E5F49 passes this brain's +0x660 to 0x1A0BA0. At 0x1A0CCA the request at
+        ///       +0x50 goes into 0x18E500 with Angles[2]. The result replaces Angles[2] at 0x1A0CE4.
+        float AimYaw;
+        Padding<0x6DD - 0x6B4> Unknown6B4; ///< Unmapped bytes before Trigger.
         /// Set while it pulls the trigger.
         std::uint8_t Trigger;
         Padding<0x820 - 0x6DE> Unknown6DE;                        ///< Unmapped bytes before Navigation.
@@ -268,7 +273,7 @@ namespace black
 
     static_assert(offsetof(AIBrain, InUse) == 0x88 && offsetof(AIBrain, Body) == 0x8C && offsetof(AIBrain, Kind) == 0x90 && offsetof(AIBrain, Targets) == 0x160);
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
-    static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
+    static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, AimYaw) == 0x6B0 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
     static_assert(offsetof(AIBrain, Navigation) == 0x820 && offsetof(AIBrain, Member) == 0x1EC0 && offsetof(AIBrain, NextFree) == 0x1F00);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
 
