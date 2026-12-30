@@ -43,7 +43,8 @@ namespace foundry::ui::scene
                 TexturedTriangle,
                 /// Cuts what follows to a rectangle, within the clips before it, until its ClipEnd.
                 Clip,
-                ClipEnd ///< Return to the enclosing clip.
+                ClipEnd,    ///< Return to the enclosing clip.
+                NativeImage ///< Presentation-owned image occupying a transformed rectangle.
             };
 
             Kind Type = Kind::Rectangle; ///< Operation to issue at this position in the list.
@@ -55,7 +56,7 @@ namespace foundry::ui::scene
             std::array<float, 6> Values = {};
             /// Three pairs of texture coordinates matching the triangle corners.
             std::array<float, 6> UV = {};
-            std::uint32_t Texture = 0; ///< Title address of the Direct3D texture header.
+            std::uint32_t Texture = 0; ///< Title texture address or native image handle, according to Type.
             /// Byte offset of a line in the shared character buffer.
             std::uint32_t TextStart = 0;
             std::uint32_t TextLength = 0; ///< Number of UTF-8 bytes in the line.
@@ -97,6 +98,14 @@ namespace foundry::ui::scene
         void Triangle(Point a, Point b, Point c, Colour colour)
         {
             commands.push_back({ .Type = Command::Kind::Triangle, .Tint = colour, .Values = { a.X, a.Y, b.X, b.Y, c.X, c.Y } });
+        }
+
+        /// @param image Live native image handle, retained by the caller through replay.
+        /// @param corners Top left, top right and bottom left in canvas space.
+        /// @param colour Final modulation after painter adjustments.
+        void NativeImage(std::uint32_t image, const std::array<Point, 3>& corners, Colour colour)
+        {
+            commands.push_back({ .Type = Command::Kind::NativeImage, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .Texture = image });
         }
 
         /// Records a segment with a canvas-space stroke width.

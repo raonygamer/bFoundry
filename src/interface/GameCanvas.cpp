@@ -508,6 +508,44 @@ namespace foundry::interface
         black::Batch2D::TexturedStrip(GPointer<const float>(scratchAddress + offsetof(Scratch, Triangle)), GPointer<const float>(scratchAddress + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratchAddress + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratchAddress + offsetof(Scratch, TriangleUV)));
     }
 
+    /// @param tint Linear canvas components.
+    /// @return Modulation in the native vertex byte order.
+    static std::uint32_t PackedColour(GameCanvas::Colour tint)
+    {
+        const auto channel = [](float value)
+        {
+            return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
+        };
+        return channel(tint[0]) | channel(tint[1]) << 8 | channel(tint[2]) << 16 | channel(tint[3]) << 24;
+    }
+
+    void GameCanvas::NativeImage(std::uint32_t image, const std::array<float, 6>& corners, Colour colour)
+    {
+        auto* const presentation = foundry::GetHost().Presentation;
+        if (!inPass || !image || !presentation)
+        {
+            return;
+        }
+        const auto clip = GetNativeClip();
+        if (clip.Left >= clip.Right || clip.Top >= clip.Bottom)
+        {
+            return;
+        }
+        FlushNative();
+        if (*black::Batch2D::VertexCount != 0)
+        {
+            black::Batch2D::Flush();
+        }
+        const float across = unit * narrow;
+        const auto tint = PackedColour(colour);
+        using foundry::host::nv2a::NativeVertex;
+        const NativeVertex a = { corners[0] * across, corners[1] * unit, 0.f, 0.f, tint };
+        const NativeVertex b = { corners[2] * across, corners[3] * unit, 1.f, 0.f, tint };
+        const NativeVertex c = { corners[4] * across, corners[5] * unit, 0.f, 1.f, tint };
+        const NativeVertex d = { b.X + c.X - a.X, b.Y + c.Y - a.Y, 1.f, 1.f, tint };
+        presentation->DrawNative(image, std::array{ a, b, c, b, d, c }, clip);
+    }
+
     void GameCanvas::NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont)
     {
         foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
@@ -550,15 +588,11 @@ namespace foundry::interface
             nativeGeneration = runtimeFont.GetGeneration();
         }
         const float across = unit * narrow;
-        const auto channel = [](float value)
-        {
-            return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
-        };
         for (int pass = shadow ? 1 : 0; pass >= 0; --pass)
         {
             const auto offset = static_cast<float>(pass);
             const Colour tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
-            const std::uint32_t packed = channel(tint[0]) | channel(tint[1]) << 8 | channel(tint[2]) << 16 | channel(tint[3]) << 24;
+            const std::uint32_t packed = PackedColour(tint);
             // The line's top left on a whole pixel of the interface, its glyphs on whole
             // pixels from it.
             const float left = std::round((x + offset) * across * targetAcross) / targetAcross;

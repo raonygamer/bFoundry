@@ -24,6 +24,11 @@ import org.libsdl.app.SDLActivity;
 public class RunnerActivity extends SDLActivity {
     private final BluetoothTriggers triggers = new BluetoothTriggers();
 
+    // The native caller owns the returned request and closes it when the user stops sharing.
+    public Object requestProjection(boolean playback) {
+        return ProjectionRequest.open(this, playback);
+    }
+
     // Invoked on bFoundry's update thread after explicit menu confirmation.
     public boolean prepareRunnerUpdate() throws IOException {
         return RunnerUpdate.prepare(this);
@@ -35,6 +40,9 @@ public class RunnerActivity extends SDLActivity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (ProjectionRequest.permission(this, code, results)) {
+            return;
+        }
         if (code == BluetoothTriggers.REQUEST_CONNECT) {
             triggers.permissionResult(results);
             return;
@@ -61,6 +69,7 @@ public class RunnerActivity extends SDLActivity {
 
     @Override
     protected void onDestroy() {
+        ProjectionRequest.destroy(this);
         triggers.close();
         super.onDestroy();
     }
@@ -86,6 +95,9 @@ public class RunnerActivity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (ProjectionRequest.result(this, request, result, data)) {
+            return;
+        }
         if (request != documentRequest) {
             super.onActivityResult(request, result, data);
             return;

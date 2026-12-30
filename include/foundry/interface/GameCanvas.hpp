@@ -187,6 +187,13 @@ namespace foundry::interface
         /// @param colour The tint the texture is drawn with.
         void TexturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour);
 
+        /// Draws a presentation image in batch order without allocating a texture in title memory.
+        ///
+        /// @param image Live Presentation::CreateNativeImage handle.
+        /// @param corners Top left, top right and bottom left of the transformed rectangle.
+        /// @param colour Modulation in RGBA order.
+        void NativeImage(std::uint32_t image, const std::array<float, 6>& corners, Colour colour);
+
         /// Cuts what is drawn after it to a rectangle, within the clips pushed before it, until
         /// PopClip().
         ///

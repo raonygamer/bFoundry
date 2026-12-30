@@ -123,6 +123,18 @@ namespace foundry::ui::scene
         list.TexturedTriangle(texture, { transform.Apply(corners[0]), transform.Apply(corners[1]), transform.Apply(corners[2]) }, uv, Shown(colour));
     }
 
+    void Painter::NativeImage(std::uint32_t image, const Rect& box, Colour colour)
+    {
+        if (!canvas || !image || !IsVisible(colour) || box.Width <= 0.f || box.Height <= 0.f)
+        {
+            return;
+        }
+        const Point origin = transform.Apply({ box.X, box.Y });
+        const Point right = transform.Apply({ box.X + box.Width, box.Y });
+        const Point bottom = transform.Apply({ box.X, box.Y + box.Height });
+        list.NativeImage(image, { origin, right, bottom }, Shown(colour));
+    }
+
     void Painter::Image(std::uint32_t image, const Rect& box, Colour colour)
     {
         if (!IsVisible(colour) || box.Width <= 0.f || box.Height <= 0.f)

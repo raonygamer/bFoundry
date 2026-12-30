@@ -8,4 +8,9 @@ namespace foundry::host::platform::android
     {
         return SDL_GetAndroidJNIEnv();
     }
+
+    void* GetJNIActivity() noexcept
+    {
+        return SDL_GetAndroidActivity();
+    }
 }

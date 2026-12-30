@@ -154,6 +154,13 @@ namespace foundry::ui::scene
         /// @param colour RGBA colour before painter adjustments.
         void TexturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour);
 
+        /// Displays a host image in a title scene, with the current transform, clip and opacity.
+        ///
+        /// @param image Presentation::CreateNativeImage handle kept alive through replay.
+        /// @param box Local rectangle for the full image.
+        /// @param colour RGBA modulation before painter adjustments.
+        void NativeImage(std::uint32_t image, const Rect& box, Colour colour);
+
         /// Centres an atlas image's ink in the box, skipping missing images and empty boxes.
         ///
         /// @param image One-based PromptAtlas image ID.
