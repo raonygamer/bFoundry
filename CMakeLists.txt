@@ -213,6 +213,7 @@ add_library(bFoundry SHARED
     src/fixes/StreamSlots.cpp
     src/fixes/UnitResidency.cpp
     src/fixes/UnitQueries.cpp
+    src/fixes/UnitDispatch.cpp
     src/fixes/WeaponPages.cpp
     src/fixes/WeaponPool.cpp
     src/fixes/Weapons.cpp

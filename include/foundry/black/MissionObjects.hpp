@@ -116,21 +116,50 @@ namespace black
 
     struct AreaTrigger;
 
+    /// Actions that retain a pointer to their unit's inline script header.
+    ///
+    /// @note USA 0x1B9E95, 0x1B9B39, 0x1B97C9, 0x1B9949 and 0x1B7CB9
+    ///       save the third argument here. 0x1C2013 uses it to find an order.
+    struct UnitAction
+    {
+        ScriptObject Object;   ///< Action and links.
+        Padding<8> Unknown18;  ///< Parameters and flags.
+        GPointer<void> Script; ///< Address from UnitSlot::GetScript.
+        GPointer<void> Data;   ///< Action record in the stage.
+
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Type27; ///< Table set at 0x1D7DAF.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Type39; ///< Table set at 0x1D82BD.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Type40; ///< Table set at 0x1D82E4.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Type41; ///< Table set at 0x1D830B.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Type42; ///< Table set at 0x1D8332.
+    };
+
+    static_assert(offsetof(UnitAction, Script) == 0x20 && sizeof(UnitAction) == 0x28);
+
     /// Script object lists for the current mission.
     ///
     /// @note The two sparse spawn tables at +0x78 and +0x7C are updated by 0x1E824A and 0x1E826F.
     ///       0x1E7FF0 also walks the two lists of area triggers starting at +0x48.
     struct MissionObjects
     {
+        using Counts = std::array<std::uint16_t, 2>;                             ///< Number of entries on each side of one pair.
+        using Lists = std::array<GPointer<GPointer<ScriptObject>>, 2>;           ///< Independently assigned pair of lists.
         std::array<std::uint16_t, 2> TriggerCounts;                              ///< Area counts in each resident list.
-        Padding<0x18 - 4> Unknown4;                                              ///< Other object counts.
+        std::array<Counts, 5> LogicCounts;                                       ///< Capacities for Logic.
         std::uint16_t SpawnCount;                                                ///< Slots including holes.
         std::uint16_t OtherSpawnCount;                                           ///< Slots in the second spawn list.
-        Padding<0x48 - 0x1C> Unknown1C;                                          ///< Remaining counts.
+        Counts EffectCounts;                                                     ///< Capacities for Effects.
+        Counts PropCounts;                                                       ///< Prop counts stored at 0x1E228D and 0x1E2299.
+        std::array<Counts, 3> OtherEffectCounts;                                 ///< Capacities for OtherEffects.
+        std::array<Counts, 6> OtherCounts;                                       ///< Capacities for Other.
         std::array<GPointer<GPointer<AreaTrigger>>, 2> Triggers;                 ///< Area lists per resident unit.
-        Padding<0x78 - 0x50> Unknown50;                                          ///< Other object lists.
+        std::array<Lists, 5> Logic;                                              ///< Object lists registered at 0x1E2121 through 0x1E21C2.
         GPointer<GPointer<CharacterSpawn>> Spawns;                               ///< Scene-owned spawn records.
         GPointer<GPointer<CharacterSpawn>> OtherSpawns;                          ///< Second resident list.
+        Lists Effects;                                                           ///< Lists updated at 0x1E827D.
+        std::array<Lists, 3> OtherEffects;                                       ///< Lists updated at 0x1E8322 through 0x1E8536.
+        Lists Props;                                                             ///< Prop objects registered at 0x1E2287 and 0x1E2293.
+        std::array<Lists, 6> Other;                                              ///< Remaining pairs including volumes and orders.
         FOUNDRY_API static GPointer<GPointer<MissionObjects>>::Resolved Current; ///< Active object table.
 
         /// Advances the current unit's script by one step of the level's clock: its areas, spawns, counters and the rest.
@@ -139,9 +168,18 @@ namespace black
         ///       (0x1F12A6) and so never while the game is paused. The spawns come near its end (0x1E822E).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<MissionObjects>>, float, GPointer<void>)>::Resolved Update;
 
+        /// Updates the continuous areas this step (ESI, movement, ret 4, 0x1F10B7).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<MissionObjects>>, GPointer<void>)>::Resolved UpdateContinuous;
+        /// Clears the disappearing actor's bit in both target lists (EAX, ECX, plain ret, 0x1AB977).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<MissionObjects>>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>)>::Resolved ClearTarget;
+        /// Looks up a target volume by script key (EAX, low and high, ret 8, 0x1930B3).
+        FOUNDRY_API static GFunction<GPointer<ScriptObject>(InRegister<bjit::guest::Register::EAX, GPointer<MissionObjects>>, std::uint32_t, std::uint32_t)>::Resolved FindTarget;
+        /// Looks up a trigger by script key (EAX, low and high, ret 8, 0x1A6D81).
+        FOUNDRY_API static GFunction<GPointer<AreaTrigger>(InRegister<bjit::guest::Register::EAX, GPointer<MissionObjects>>, std::uint32_t, std::uint32_t)>::Resolved FindArea;
+
         /// Finds an order of a unit's script by its key.
         ///
-        /// @note (objects in EAX, key low and high): ret 8, over the list at +0x3C of +0x7C orders. The brains' setup
+        /// @note (inline header from UnitSlot::GetScript in EAX, key low and high): ret 8, over the list at +0x3C of +0x7C orders. The brains' setup
         ///       asks each resident unit in turn (0x193934), and so does the script's change of orders (0x1C2016).
         FOUNDRY_API static GFunction<GPointer<ScriptObject>(InRegister<bjit::guest::Register::EAX, GPointer<MissionObjects>>, std::uint32_t, std::uint32_t)>::Resolved FindOrder;
 
@@ -157,6 +195,8 @@ namespace black
     static_assert(offsetof(MissionObjects, TriggerCounts) == 0 && offsetof(MissionObjects, Triggers) == 0x48);
     static_assert(offsetof(MissionObjects, OtherSpawnCount) == 0x1A && offsetof(MissionObjects, OtherSpawns) == 0x7C);
     static_assert(offsetof(MissionObjects, SpawnCount) == 0x18 && offsetof(MissionObjects, Spawns) == 0x78);
+    static_assert(offsetof(MissionObjects, PropCounts) == 0x20 && offsetof(MissionObjects, Props) == 0xA0);
+    static_assert(offsetof(MissionObjects, OtherCounts) == 0x30 && offsetof(MissionObjects, Other) == 0xA8 && sizeof(MissionObjects) == 0xD8);
 
     /// Transform block passed by the ally constructor (0x1B29D0).
     struct CharacterStart
@@ -214,6 +254,8 @@ namespace black
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EDX, GPointer<CharacterPool>>)>::Resolved MakeRoom;
         /// Returns the character and its AI resources to the pool (0x1DA1A0, ret 8).
         FOUNDRY_API static GFunction<void(GPointer<CharacterPool>, GPointer<Character>)>::Resolved Release;
+        /// Releases characters owned by one unit (pool in ESI, unit in EBX, plain ret, 0x1EB427).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<CharacterPool>>, InRegister<bjit::guest::Register::EBX, std::int32_t>)>::Resolved ReleaseUnit;
         FOUNDRY_API static GPointer<GPointer<CharacterPool>>::Resolved Current; ///< Pool passed to 0x1DF440.
 
         /// @return Living list with nulls for unoccupied slots. Count excludes the holes.

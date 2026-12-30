@@ -9,6 +9,7 @@
 
 namespace black
 {
+    struct MissionObjects;
     struct UnitEffects;
     struct UnitSlot;
     struct World;
@@ -52,9 +53,9 @@ namespace foundry::fixes
 
     /// Keeps the parts of a mission already played in the world as the next ones load.
     ///
-    /// @note BLACK alternates two slots at 0x1F115B. Their scripts, spawns, AI and sound still
-    ///       follow the mission. Earlier units keep their scenery and collision until the world
-    ///       unloads. Query on the title thread only, between handovers.
+    /// @note BLACK alternates two slots at 0x1F115B. Earlier units keep their scenery and
+    ///       collision until the world unloads. Check Stage on each retained slot before
+    ///       using its script. Query on the title thread only, between handovers.
     class FOUNDRY_API UnitResidency
     {
     public:
@@ -85,8 +86,15 @@ namespace foundry::fixes
 
         /// @param world Mission being played.
         /// @return Earlier units in order of handover, borrowed until the next streaming step.
-        /// @note These slots describe the retained scenery. They have no running script.
+        /// @note Stage is null when the script could not be transferred. Arena indices
+        ///       belong exclusively to the regular pair and are unused on earlier slots.
         static std::span<const black::UnitSlot> GetRetained(const black::World& world) noexcept;
+
+        /// @param world Mission being played.
+        /// @return Additional live script tables in GetRetained order. Empty on titles without
+        ///         script retention, with a zero table for each scenery-only handover otherwise.
+        /// @note Borrow until the next streaming step. The area lists exclude travel commands.
+        static std::span<const black::MissionObjects> GetRetainedObjects(const black::World& world) noexcept;
 
         /// @param world Mission being played.
         /// @return Earlier units' placed effects in handover order. An entry with no

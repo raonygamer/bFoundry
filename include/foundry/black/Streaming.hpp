@@ -101,6 +101,32 @@ namespace black
     static_assert(sizeof(UnitSector) == 0xF0 && sizeof(UnitMesh) == 0x60);
     struct UnitGeometry;
     struct AreaTrigger;
+    struct CharacterSpawn;
+    struct ScriptObject;
+
+    /// Lists following the first two pairs of a unit's inline script header.
+    ///
+    /// @note USA 0x1D77A0 allocates one pointer table per class. At 0x1E20D5
+    ///       these are handed to MissionObjects independently, in a different order.
+    ///       The capacities and prop count are read again at 0x1B4ED4 and 0x1BA847.
+    struct UnitLists
+    {
+        using List = GPointer<GPointer<ScriptObject>>; ///< An array of script object pointers.
+        std::array<List, 5> Logic;                     ///< Timers, counters, relays, actions and target volumes.
+        GPointer<GPointer<CharacterSpawn>> Spawns;     ///< Templates for the unit's characters.
+        List Positions;                                ///< List handed separately to the AI manager at 0x1E23B2.
+        std::array<List, 4> Effects;                   ///< Lists registered at 0x1E21C6 through 0x1E226A.
+        List Orders;                                   ///< Orders searched at 0x1BA9B0.
+        std::array<List, 4> Other;                     ///< Remaining scripted objects.
+        std::array<std::uint32_t, 17> Counts;          ///< Counts for the lists above.
+        List Props;                                    ///< Scripted scenery, 0x1E226E.
+        std::uint32_t PropCapacity;                    ///< Prop entries allocated.
+        std::uint32_t PropCount;                       ///< Prop entries used.
+        Padding<0x1E0 - 0x90> Unknown90;               ///< Inline placement data to the end of this script.
+    };
+
+    static_assert(offsetof(UnitLists, Spawns) == 0x14 && offsetof(UnitLists, Orders) == 0x2C);
+    static_assert(offsetof(UnitLists, Counts) == 0x40 && offsetof(UnitLists, Props) == 0x84 && sizeof(UnitLists) == 0x1E0);
 
     /// Grass renderer owned by one unit, including its private patch list and wind state.
     ///
@@ -141,9 +167,13 @@ namespace black
         std::int32_t CompoundCount;                 ///< Streaming metadata.
         std::uint8_t Active;                        ///< Gameplay still references this unit.
         std::uint8_t Bank;                          ///< Physics and script bank selected at 0x1D3692.
-        foundry::Padding<0x48 - 0x3A> Unknown3A;    ///< Activation state.
+        foundry::Padding<0x40 - 0x3A> Unknown3A;    ///< Activation state.
+        UnitLists::List Volumes;                    ///< Start of the inline script header, passed at 0x1EB28E.
+        std::uint32_t VolumeCount;                  ///< Number of entries in Volumes.
         GPointer<GPointer<AreaTrigger>> Triggers;   ///< Same table as the corresponding script list.
-        foundry::Padding<0x270 - 0x4C> Unknown4C;   ///< Remaining stage resources.
+        std::uint32_t TriggerCount;                 ///< Entries reset at 0x1B4EC1.
+        UnitLists Lists;                            ///< Remaining script tables and placement state.
+        foundry::Padding<0x270 - 0x230> Unknown230; ///< Remaining stage resources.
         UnitGrass Grass;                            ///< Draw state for this unit's grass.
         foundry::Padding<0x700 - 0x6E4> Unknown6E4; ///< Remaining slot resources.
         std::array<UnitMesh, 4> Meshes;             ///< Four shapes, referenced directly by active fixtures.
@@ -165,6 +195,16 @@ namespace black
         ///       the level left, for both slots (0x1EBB5D).
         FOUNDRY_API static GFunction<void(GPointer<UnitSlot>)>::Resolved Deactivate;
 
+        /// Returns each scripted object to its initial state and unlinks its list from the mission.
+        /// @note The inline header in EAX starts at Volumes (0x1EB28B). AL reports success, plain ret.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<void>>)>::Resolved ResetScript;
+
+        /// @return Guest address of the embedded header used by ResetScript and order lookups.
+        GPointer<void> GetScript() noexcept
+        {
+            return GPointer<void>::Of(&Volumes);
+        }
+
         /// @return Whether a new request can safely replace the current one.
         bool IsSettled() const noexcept
         {
@@ -173,6 +213,7 @@ namespace black
     };
 
     static_assert(offsetof(UnitSlot, Geometry) == 0xC && offsetof(UnitSlot, Triggers) == 0x48);
+    static_assert(offsetof(UnitSlot, Volumes) == 0x40 && offsetof(UnitSlot, Lists) == 0x50 && offsetof(UnitSlot, Unknown230) == 0x230);
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(offsetof(UnitSlot, Sectors) == 0x14 && offsetof(UnitSlot, GeometryArena) == 0x28 && offsetof(UnitSlot, StageArena) == 0x2C);
     static_assert(offsetof(UnitSlot, Bank) == 0x39 && offsetof(UnitSlot, Meshes) == 0x700);

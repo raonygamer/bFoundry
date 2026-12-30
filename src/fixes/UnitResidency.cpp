@@ -5,6 +5,7 @@
 #include <foundry/Runner.hpp>
 #include <foundry/black/Equipment.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
+#include <foundry/fixes/detail/UnitDispatch.hpp>
 #include <foundry/fixes/detail/UnitStorage.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
@@ -20,6 +21,7 @@ namespace foundry::fixes
     {
         using black::LevelArena;
         using black::LevelMemory;
+        using black::MissionObjects;
         using black::PhysicsAssembly;
         using black::PhysicsGroup;
         using black::PhysicsSolver;
@@ -28,11 +30,12 @@ namespace foundry::fixes
         using black::UnitEffects;
         using black::UnitSlot;
         using black::World;
+        using detail::UnitDispatch;
         using detail::UnitGeneration;
         using detail::UnitStorage;
 
-        /// The deactivator keeps handling the script, actors, audio and transient effects.
-        /// These three regions remove the scenery, its individual props and static fixtures.
+        /// The deactivator still runs at every handover. These three regions remove
+        /// the scenery, its individual props and static fixtures.
         constexpr game::CodeSite UnlinkSectors = { 0x001EB223, "66 39 98 90 00 00 00 76 34 33 F6 8B FF 8B 55 14" };
         /// First instruction after the sector loop, before retiring the unit's actors.
         constexpr game::CodeSite EndScript = { 0x001EB260, "A1 ? ? ? ? 8B 90 74 10 02 00 8D 88 D8 0F 02 00" };
@@ -240,7 +243,11 @@ namespace foundry::fixes
                 slot.Compound = nullptr;
                 slot.CompactCount = 0;
                 slot.CompoundCount = 0;
+                slot.Volumes = nullptr;
+                slot.VolumeCount = 0;
                 slot.Triggers = nullptr;
+                slot.TriggerCount = 0;
+                slot.Lists = {};
             }
         };
 
@@ -250,6 +257,7 @@ namespace foundry::fixes
             GAllocation Resources;      ///< Next geometry and stage, held through mission teardown.
             GAllocation Physics;        ///< Replacement and previous assembly pointers.
             UnitStorage Next;           ///< Next arena descriptors, published after the old cache releases.
+            UnitDispatch Script;        ///< Optional live stage and delayed actor retirement.
             std::array<float, 4> Start; ///< Original spawn pose, independent of script lifetime.
 
             /// @param slot Still active bank about to be reused.
@@ -382,16 +390,25 @@ namespace foundry::fixes
             GPointer<UnitSlot> Pending;            ///< Arena replacement pending a successful release.
             UnitGeneration Generation;             ///< Geometry load identities for title-side frame capture.
             GAllocation Descriptors;               ///< Stable, consecutive guest slots for the query loops.
+            GAllocation Tables;                    ///< Optional script dispatch table per retained unit.
             std::unique_ptr<Transfer[]> Transfers; ///< Backing storage for handovers, in order.
             std::uint32_t Capacity = 0;            ///< Descriptor count from the mission definition.
             std::uint32_t Count = 0;               ///< Transfers visible to world queries.
             bool Enabled = false;                  ///< Cleared on exit or after an unavailable reservation.
             bool EffectsEnabled = false;           ///< Both placement traversals are available in this release.
+            bool ScriptsEnabled = false;           ///< A stage can outlive its original script bank.
+            bool ActorsEnabled = false;            ///< Actor references can be resolved in the additional tables.
 
             /// @return Base of the additional guest descriptors.
             GPointer<UnitSlot> Slots() const noexcept
             {
                 return GPointer<UnitSlot>(Descriptors.GetAddress());
+            }
+
+            /// @return Parallel object registries when script retention is available.
+            GPointer<MissionObjects> Objects() const noexcept
+            {
+                return GPointer<MissionObjects>(Tables.GetAddress());
             }
 
             /// @return Parallel load identities in the aligned tail of the same block.
@@ -430,6 +447,10 @@ namespace foundry::fixes
                     Descriptors.Reset();
                     Logger::Warn("streaming: cannot reserve {} extra units for level {}", wanted, world->Level);
                 }
+                else if (ScriptsEnabled && !Tables.Reserve(*GetRunner().Machine, Capacity * sizeof(MissionObjects)))
+                {
+                    Logger::Warn("streaming: no script tables for level {}, retaining scenery", world->Level);
+                }
             }
 
             /// @param slot Unit entering BLACK's deactivation routine.
@@ -462,12 +483,27 @@ namespace foundry::fixes
                 return Retiring && system && entries.Get() == system->Units.data() && UnitStorage::KeepEffects(system->Units, instances, LevelMemory::Instance->Arenas[Retiring->GeometryArena], Effects()[Count]);
             }
 
-            /// Completes a prepared handover after the script and its actors have stopped.
+            /// @param header Embedded header passed to the native script reset.
+            /// @return Whether the entire stage has moved and its reset is now deferred.
+            bool CaptureScript(GPointer<void> header)
+            {
+                if (!Tables || !Retiring || Retiring->GetScript() != header || Slots()[Count].Stage)
+                    return false;
+                if (Transfers[Count].Script.Take(*Retiring, Slots()[Count], Objects()[Count], ActorsEnabled))
+                    return true;
+                Logger::Warn("streaming: cannot retain script for level {} unit {}, retaining scenery", Owner->Level, Retiring->Resident);
+                return false;
+            }
+
+            /// Completes a prepared handover after the regular slot has stopped.
             void Retain()
             {
                 const auto slot = std::exchange(Retiring, nullptr);
                 auto& retained = Slots()[Count];
-                ForgetScript(retained, LevelMemory::Instance->Arenas[slot->StageArena]);
+                if (!retained.Stage)
+                {
+                    ForgetScript(retained, LevelMemory::Instance->Arenas[slot->StageArena]);
+                }
                 Transfers[Count].Exchange(retained, *PhysicsSystem::Get());
                 Identities()[Count] = Generation.Get(retained.Bank);
                 Pending = slot;
@@ -498,12 +534,23 @@ namespace foundry::fixes
                 while (Count)
                 {
                     --Count;
+                    auto& earlier = Slots()[Count];
+                    auto& transfer = Transfers[Count];
+                    if (earlier.Stage)
+                    {
+                        transfer.Script.Stop(earlier, Objects()[Count]);
+                    }
                     const auto effects = Effects();
                     if (const auto instances = effects[Count].Instances)
                     {
                         UnitEffects::Detach(effects + (Count & ~1u), instances);
                     }
-                    Transfers[Count].Remove(Owner, Slots()[Count], PhysicsSystem::Get()->Active);
+                    transfer.Remove(Owner, earlier, PhysicsSystem::Get()->Active);
+                    if (earlier.Stage)
+                    {
+                        transfer.Script.Release();
+                        earlier.Stage = nullptr;
+                    }
                 }
             }
 
@@ -531,6 +578,7 @@ namespace foundry::fixes
                     bank = {};
                 }
                 Transfers.reset();
+                Tables.Reset();
                 Descriptors.Reset();
                 Capacity = 0;
                 Owner = nullptr;
@@ -565,6 +613,25 @@ namespace foundry::fixes
         }
         auto state = std::make_shared<Residency>();
         Current = state.get();
+        state->ScriptsEnabled = UnitDispatch::Install(hooks);
+        if (state->ScriptsEnabled)
+        {
+            hooks.HookFunction(UnitSlot::ResetScript, [state](auto& original, GPointer<void> header)
+            {
+                return state->CaptureScript(header) || original(header);
+            });
+            state->ActorsEnabled = UnitDispatch::InstallActors(hooks);
+            if (state->ActorsEnabled)
+            {
+                hooks.HookFunction(black::CharacterPool::ReleaseUnit, [state](auto& original, GPointer<black::CharacterPool> pool, std::int32_t unit)
+                {
+                    if (!state->Retiring || unit != state->Retiring->Resident || pool.Get() != black::CharacterPool::Get() || !state->Transfers[state->Count].Script.HasActors())
+                    {
+                        original(pool, unit);
+                    }
+                });
+            }
+        }
         state->EffectsEnabled = SceneEffects::Current && UnitEffects::Detach && InstallEffects(hooks);
         if (state->EffectsEnabled)
         {
@@ -713,6 +780,15 @@ namespace foundry::fixes
             return {};
         }
         return { Current->Slots().Get(), Current->Count };
+    }
+
+    std::span<const MissionObjects> UnitResidency::GetRetainedObjects(const World& world) noexcept
+    {
+        if (!Current || Current->Owner.Get() != &world || !Current->Tables || !Current->Count)
+        {
+            return {};
+        }
+        return { Current->Objects().Get(), Current->Count };
     }
 
     std::span<const UnitEffects> UnitResidency::GetRetainedEffects(const World& world) noexcept

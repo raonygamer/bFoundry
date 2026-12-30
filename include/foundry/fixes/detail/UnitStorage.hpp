@@ -84,8 +84,8 @@ namespace foundry::fixes::detail
             return true;
         }
 
-        /// Only the world-facing portion of a slot survives. Its script and trigger storage
-        /// belong exclusively to the original slot, which may be released immediately.
+        /// Retains the world-facing portion first. The script and trigger storage
+        /// transfer separately only after their registrations have been verified.
         ///
         /// @param source Unit still resident in the regular pair.
         /// @param destination Zeroed descriptor allocated for the remainder of the mission.

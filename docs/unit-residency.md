@@ -4,9 +4,9 @@ BLACK USA, default.xbe SHA-1 `c5bfed25449c8212d7a976f15246e87ead57713f`. Address
 
 ## What stays in the world
 
-The mission advances in its original order. It still has two script banks, with the current unit in one and a successor warming up in the other. When the successor takes over, [UnitResidency](../include/foundry/fixes/UnitResidency.hpp) keeps the old terrain, sectors, prop instances, current destruction state and collision in place. The old script, actor and sound cleanup still runs. Returning to the area does not restart the mission or replay its script. The last two active units can still exchange script events.
+The mission advances in its original order. The two streaming banks load the current unit and its successor. When the successor takes over, [UnitResidency](../include/foundry/fixes/UnitResidency.hpp) keeps the old terrain, sectors, prop instances, destruction state and collision in place. Supported stages also keep their running scripts and characters. Returning to an area does not restart the mission or reactivate a consumed trigger.
 
-A mod on the title thread can query `IsEnabled(world)` and `IsResident(world, unit)` or enumerate `GetRetained(world)`. The latter contains only the additional units, in the order the game handed them over. Each entry borrows the original scenery until teardown. Its stage and trigger pointers are null. Use `GetStart(world, unit)` for a saved starting pose. Do not send these descriptors back through the loader or activation routines.
+A mod on the title thread can query `IsEnabled(world)` and `IsResident(world, unit)` or enumerate `GetRetained(world)`. The latter contains only the additional units, in the order the game handed them over. Each entry borrows the original scenery until teardown. Check `Stage` before using its script. The allocator indices apply only to the two streaming banks. Use `GetStart(world, unit)` for a saved starting pose. Do not send these descriptors back through the loader or activation routines.
 
 For frame capture, `auto units = UnitResidency::Capture(world)` exposes `units.GetSize()` and `units[index]`. The regular pair comes first, followed by retained units. Check each slot's state and geometry. A nonzero `units.GetGeneration(index)` identifies one load even when ownership moves to a different index. The same file loaded again receives a fresh identity. Build an owned frame snapshot on the title thread before handing anything to a worker or renderer.
 
@@ -34,6 +34,18 @@ Scenery entities retain their regular world-list membership. The following terra
 | Light | 1D68DE | 1D6C22 |
 
 The late world pass also visits earlier units that contain grass. The loader builds a separate draw context at slot +270 from geometry at 1D6315. Handover retains its patch pointers and wind settings, clearing the frame's visible count. After drawing the regular slots at 1EEA35, the pass re-enters the original loop at 1EEA14 for each additional context. The renderer still calculates wind from world time at 1764B8, culls patches against the current view and empties each unit's own list at 173B12. If the pass cannot be identified, the other scenery and collision hooks remain available.
+
+## Scripts and actors
+
+The script at slot +40 has a separate list for each object class. Registration at 1E20D5 chooses the first free side of each pair in [MissionObjects](../include/foundry/black/MissionObjects.hpp). A unit can occupy different sides for its timers, spawns and actions. At 1EB28E the runtime checks each pointer against both the inline header and the retiring stage's allocated range. It verifies the whole table before changing any registration.
+
+On success the title keeps the adjoining unit's registrations. The departing lists move into a private table at the same time the [script loader](unit-scripts.md) transfers ownership of any additional records. The action types that save a pointer to the inline header receive the stable header in the retained slot. The other objects, resolved links, timers, spawn counters and area state stay at their original addresses.
+
+`UnitResidency::GetRetainedObjects(world)` exposes these tables in the same order as `GetRetained(world)`. It is empty without script support and has a zero entry for each scenery-only transfer otherwise. The original dispatchers at 1E7FF0 and 1B8D50 visit the extra tables on the same steps as the regular pair. Earlier areas can still fire their links. Travel commands are excluded from the additional dispatch lists so that only the forward mission can load a successor or advance a checkpoint.
+
+The actor pool retains the characters of a transferred stage by deferring its group release at 1EB427. Brains update normally. Their target and area searches prefer the current tables, and their order lookup checks both ready banks before looking in the earlier units. Target removal clears the corresponding bit in each live registry. The title still switches its navigation context and cleans up transient effects. Pool pressure, scripted removal and ordinary deaths can all retire an actor before the mission ends.
+
+At world teardown 1B4EB0 resets the earlier objects against their own table. The runtime redirects only its two table reads while it resets that exact header. The normal group release then removes surviving actors, and the script is retired after the scenery leaves the world. A missing hook, unusable list, absent editor or failed allocation leaves the original script cleanup in charge. If actor retention is unavailable, a unit containing spawns follows the original lifetime as well. Scenery can still be retained independently.
 
 ## Placed effects
 

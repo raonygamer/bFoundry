@@ -81,12 +81,14 @@ namespace foundry::script
     {
         Activated,   ///< BLACK created the script's objects.
         Deactivated, ///< The objects were taken out of the world.
-        Released,    ///< The stage file left the resource cache and cannot be activated again.
+        Released,    ///< The stage left both cache and live simulation and cannot be activated again.
     };
 
     /// A script lifetime change. No stage pointers escape this event.
     ///
     /// @note Count visits to the same Load to distinguish checkpoint reactivation from a fresh load.
+    ///       A retained stage stays active across handovers. Its final Deactivated and Released
+    ///       arrive together after world objects have stopped using it.
     struct UnitChanged final : events::EventOf<UnitChanged>
     {
         static constexpr std::string_view Name = "foundry.unit.changed"; ///< Event bus key.

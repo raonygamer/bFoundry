@@ -8,6 +8,7 @@
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/script/UnitEvents.hpp>
+#include <foundry/script/detail/StageLease.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,19 +19,9 @@
 
 namespace foundry::script
 {
-    /// An incoming file can be prepared by the loader while the title plays an adjacent unit.
-    namespace
+    namespace detail
     {
         using namespace black;
-
-        /// EBX holds the destination slot. StageData has been relocated by 0xB6530 and the first
-        /// consumption of the updated record counts is the call to 0x1D77A0 at 0x1DAF5E.
-        constexpr game::CodeSite Relocated = { 0x001DAF43, "8B 4B 34 8B 53 1C 8B 43 30 51 8B 4B 18 52 8B 53 10 50 8B 42 04" };
-
-        /// EBP holds the incoming slot. AL selects eviction of the geometry at 0x1EB895.
-        /// A geometry miss also evicts its script at 0x1EB8F3. Both files contain resolved
-        /// links into one another and must be reconstructed together.
-        constexpr game::CodeSite Lookup = { 0x001EB875, "84 C0 74 21 8B 0D ? ? ? ? 66 0F BE B1 EC 5A 00 00 33 D2 8A 75 04 BF 04 00 00" };
 
         /// The editor and all its allocations must outlive checkpoint deactivation.
         struct Resident
@@ -50,6 +41,22 @@ namespace foundry::script
             UnitScript Script;         ///< Owns the relocated additions.
             std::uint32_t Visits = 0;  ///< Number of times BLACK has started this script.
         };
+    }
+
+    /// An incoming file can be prepared by the loader while the title plays an adjacent unit.
+    namespace
+    {
+        using namespace black;
+        using detail::Resident;
+
+        /// EBX holds the destination slot. StageData has been relocated by 0xB6530 and the first
+        /// consumption of the updated record counts is the call to 0x1D77A0 at 0x1DAF5E.
+        constexpr game::CodeSite Relocated = { 0x001DAF43, "8B 4B 34 8B 53 1C 8B 43 30 51 8B 4B 18 52 8B 53 10 50 8B 42 04" };
+
+        /// EBP holds the incoming slot. AL selects eviction of the geometry at 0x1EB895.
+        /// A geometry miss also evicts its script at 0x1EB8F3. Both files contain resolved
+        /// links into one another and must be reconstructed together.
+        constexpr game::CodeSite Lookup = { 0x001EB875, "84 C0 74 21 8B 0D ? ? ? ? 66 0F BE B1 EC 5A 00 00 33 D2 8A 75 04 BF 04 00 00" };
 
         /// Publishes completed changes without holding a lock across the title or a mod callback.
         class UnitLoader
@@ -140,7 +147,21 @@ namespace foundry::script
                 Retire(previous);
             }
 
-        private:
+            /// @param slot Active unit giving back its arena.
+            /// @return Its editor and event identity, or null without changing the cache.
+            std::shared_ptr<Resident> Detach(const UnitSlot& slot)
+            {
+                const auto* world = World::Get();
+                if (!world || !slot.Active || !slot.Stage || slot.StageArena >= stages.size())
+                    return {};
+                std::scoped_lock lock(mutex);
+                auto& unit = stages[slot.StageArena];
+                if (!unit || !unit->Visits || unit->Stage != slot.Stage || unit->Location.Level != world->Level ||
+                    unit->Location.Stage != world->Stage || unit->Location.Number != slot.Resident)
+                    return {};
+                return std::move(unit);
+            }
+
             /// @param unit Evicted script, if this was a stage arena.
             static void Retire(const std::shared_ptr<Resident>& unit)
             {
@@ -150,10 +171,32 @@ namespace foundry::script
                 GetRuntime().GetEvents().Publish(event);
             }
 
+        private:
             std::mutex mutex;                                                                               ///< Serializes the two loader paths.
             std::array<std::shared_ptr<Resident>, std::tuple_size_v<decltype(LevelMemory::Arenas)>> stages; ///< One file per stage arena.
             std::uint64_t next = 0;                                                                         ///< Last relocation identifier.
         };
+
+        std::weak_ptr<UnitLoader> Active; ///< The hook group owns the loader through shutdown.
+    }
+
+    bool detail::StageLease::Take(const black::UnitSlot& slot)
+    {
+        const auto loader = Active.lock();
+        if (owner || !loader)
+            return false;
+        owner = loader->Detach(slot);
+        return owner != nullptr;
+    }
+
+    void detail::StageLease::Release()
+    {
+        if (const auto unit = std::move(owner))
+        {
+            UnitChanged event(unit->Location, Phase::Deactivated, unit->Visits);
+            GetRuntime().GetEvents().Publish(event);
+            UnitLoader::Retire(unit);
+        }
     }
 
     void ObserveUnits(HookGroup& hooks)
@@ -164,6 +207,7 @@ namespace foundry::script
             return;
 
         const auto loader = std::make_shared<UnitLoader>();
+        Active = loader;
         hooks.HookInstruction(Relocated.Address, [loader](bjit::hook::InstructionContext& context)
         {
             loader->Prepare(GPointer<UnitSlot>(context.GetRegister(bjit::guest::Register::EBX)));

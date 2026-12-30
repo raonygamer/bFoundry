@@ -86,6 +86,7 @@ namespace black
     constinit decltype(UnitSlot::Activate) UnitSlot::Activate = { "UnitSlot::activate", Stdcall, { { 0x001EB440 }, "55 8B 6C 24 08 83 7D 00 1C 0F 85 ? ? ? ? 8B 45 10" } };
     /// @note Called for both slots at 0x1EBB5D and 0x1EBB69, ret 4 at 0x1EB434.
     constinit decltype(UnitSlot::Deactivate) UnitSlot::Deactivate = { "UnitSlot::deactivate", Stdcall, { { 0x001EB1F0 }, "55 8B 6C 24 08 8A 45 38 84 C0 0F 84 ? ? ? ? A1" } };
+    constinit decltype(UnitSlot::ResetScript) UnitSlot::ResetScript = { "UnitSlot::resetScript", Cdecl, { { 0x001B4EB0 }, "53 55 56 8B F0 8B 46 0C 57 33 DB 33 FF 3B C3 7E 13 8B 46 08" } };
     /// @note 0x1EB509 supplies the physics system, prop and zero, with ECX = -1 and EAX = 8.
     constinit decltype(UnitProp::RegisterPhysics) UnitProp::RegisterPhysics = { "UnitProp::registerPhysics", Stdcall, { { 0x000E0820 }, "55 8B EC 83 E4 F0 51 53 8B 5D 08 56 8B F1 83 FE FF 57" } };
     /// @note 0x1EB51F pushes the world. 0x1CE207 links EAX into its object list.
@@ -510,6 +511,7 @@ namespace black
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
     constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
     constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
+    constinit decltype(CharacterPool::ReleaseUnit) CharacterPool::ReleaseUnit = { "CharacterPool::releaseUnit", Cdecl, { { 0x001DA2F0 }, "8B 86 B4 79 00 00 57 33 FF 85 C0 7E 2A 8D 49 00 8B 86 BC 79 00 00" } };
     constinit decltype(CharacterSpawn::Spawn) CharacterSpawn::Spawn = { "CharacterSpawn::spawn", Cdecl, { 0x001B3030, "8B 46 44 8B 56 40 0F B6 4E 14 53 8B 5E 10 57 8B" } };
     constinit decltype(Bullet::Step) Bullet::Step = { "Bullet::step", Stdcall, { 0x001E26E0, "55 8B EC 83 E4 F0 83 EC 64 53 56 8B F0 8A 86 88 00 00 00" } };
     /// @note Called by the world at 0x1F1222. Reads the world delta at +0x1C, then steps 36 shots at +0x20 and 16 at +0x6E0.
@@ -529,7 +531,15 @@ namespace black
     constinit decltype(CharacterSpawn::Methods) CharacterSpawn::Methods = { "CharacterSpawn::methods", 0x0028EEF0 };
     /// @note Stored at 0x1D85AA as the object of a kind 55 record is made.
     constinit decltype(HoldOrder::Methods) HoldOrder::Methods = { "HoldOrder::methods", 0x0028F06C };
-    /// @note Returns the entry whose +8 and +0xC match, or null.
+    constinit decltype(UnitAction::Type27) UnitAction::Type27 = { "UnitAction::type27", 0x0028F0B8 };
+    constinit decltype(UnitAction::Type39) UnitAction::Type39 = { "UnitAction::type39", 0x0028EB18 };
+    constinit decltype(UnitAction::Type40) UnitAction::Type40 = { "UnitAction::type40", 0x0028EAA4 };
+    constinit decltype(UnitAction::Type41) UnitAction::Type41 = { "UnitAction::type41", 0x0028F110 };
+    constinit decltype(UnitAction::Type42) UnitAction::Type42 = { "UnitAction::type42", 0x0028F0CC };
+    constinit decltype(MissionObjects::UpdateContinuous) MissionObjects::UpdateContinuous = { "MissionObjects::updateContinuous", Stdcall, { { 0x001B8D50 }, "8B 46 48 53 8B 1D ? ? ? ? 55 8B 6C 24 0C 83 C3 30 85 C0 57 74 37" } };
+    constinit decltype(MissionObjects::ClearTarget) MissionObjects::ClearTarget = { "MissionObjects::clearTarget", Cdecl, { { 0x001B7E60 }, "8B 89 78 03 00 00 BA 01 00 00 00 53 D3 E2 8B 48 70" } };
+    constinit decltype(MissionObjects::FindTarget) MissionObjects::FindTarget = { "MissionObjects::findTarget", Stdcall, { { 0x001B7EF0 }, "53 55 8B 6C 24 0C 56 57 8B F8 8B 5F 70 85 DB 74 2B 0F B7 77 14" } };
+    constinit decltype(MissionObjects::FindArea) MissionObjects::FindArea = { "MissionObjects::findArea", Stdcall, { { 0x001B7F70 }, "53 55 8B 6C 24 0C 56 57 8B F8 8B 5F 48 85 DB 74 2B 0F B7 37" } };
     constinit decltype(MissionObjects::Update) MissionObjects::Update = { "MissionObjects::update", Stdcall, { { 0x001E7FF0 }, "51 A1 ? ? ? ? 83 C0 30 53 89 44 24 04 8B 46 48 55 33 DB 3B C3 57 BD 03 00 00 00" } };
     constinit decltype(CharacterModels::Relocate) CharacterModels::Relocate = { "CharacterModels::relocate", Cdecl, { { 0x000B5E10 }, "8B 57 1C 8B 4F 2C 8B 47 30 53 8B 5F 24 55 8B 6F 20 56 8B 77 28 03 D7" } };
     constinit decltype(CharacterModels::TypeKeys) CharacterModels::TypeKeys = { "CharacterModels::typeKeys", 0x00288A10 };
@@ -824,6 +834,7 @@ namespace black
             &UnitSlot::Release,
             &UnitSlot::Activate,
             &UnitSlot::Deactivate,
+            &UnitSlot::ResetScript,
             &UnitProp::RegisterPhysics,
             &UnitProp::Attach,
             &UnitProp::Detach,
@@ -946,6 +957,7 @@ namespace black
             &CharacterPool::Create,
             &CharacterPool::MakeRoom,
             &CharacterPool::Release,
+            &CharacterPool::ReleaseUnit,
             &CharacterSpawn::Spawn,
             &Bullet::Step,
             &BulletPool::Update,
@@ -959,6 +971,15 @@ namespace black
             &CharacterSpawn::Methods,
             &HoldOrder::Methods,
             &MissionObjects::Update,
+            &MissionObjects::UpdateContinuous,
+            &MissionObjects::ClearTarget,
+            &MissionObjects::FindTarget,
+            &MissionObjects::FindArea,
+            &UnitAction::Type27,
+            &UnitAction::Type39,
+            &UnitAction::Type40,
+            &UnitAction::Type41,
+            &UnitAction::Type42,
             &CharacterModels::Relocate,
             &CharacterModels::TypeKeys,
             &MissionObjects::FindOrder,
