@@ -201,6 +201,8 @@ add_library(bFoundry SHARED
     src/fixes/StreamSlots.cpp
     src/fixes/UnitResidency.cpp
     src/fixes/UnitQueries.cpp
+    src/fixes/WeaponPages.cpp
+    src/fixes/WeaponPool.cpp
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
@@ -520,6 +522,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-pickup-pool tests/PickupPoolTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)

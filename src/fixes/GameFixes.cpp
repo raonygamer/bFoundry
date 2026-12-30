@@ -15,6 +15,7 @@
 #include <foundry/fixes/SoundCountdowns.hpp>
 #include <foundry/fixes/StreamSlots.hpp>
 #include <foundry/fixes/UnitResidency.hpp>
+#include <foundry/fixes/WeaponPool.hpp>
 #include <foundry/fixes/Weapons.hpp>
 #include <foundry/script/UnitLoader.hpp>
 
@@ -30,6 +31,7 @@ namespace foundry::fixes
         RunDiscJobsBackToBack(hooks);
         EmptyPoolsAfterFrames(hooks);
         PickupPool::Install(hooks);
+        WeaponPool::Install(hooks);
         PhysicsCapacity::Install(hooks);
         UnitResidency::Install(hooks);
         SkipLoaderWait(hooks);
