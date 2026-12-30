@@ -66,17 +66,43 @@ The following checks used the USA game at 30 Hz with enemies off. The [debug com
 
 Clearance is signed distance from the door plane at the end of the walk. Positive is through the door. Check the active [area](../include/foundry/black/AreaTrigger.hpp) by script key in the [mission object lists](../include/foundry/black/MissionObjects.hpp). In all four runs the area was armed before entry, disarmed on entry and remained disarmed after returning. The current mission units after firing and after walking back were respectively 5, 6, 5 and 6. The first test walked back onto retained unit 4.
 
-## Terrain candidates
+## Returning up a drop
+
+After walking off one of the edges below, walk back to the same opening and keep moving toward the ledge. The player starts climbing after about 0.15 seconds of pressure. Release movement or turn away to let go. No jump button is needed.
+
+At the broken floor in **Naszran Town**, walk to the far side of the hole in the ceiling. Look up at the low, sloping rim and walk toward it. Keep looking up through the ascent. Looking straight ahead lets you walk underneath. At the broad **Naszran Foundry** embankment, return to the middle of the face near X 59 and Z 80.
+
+A [climb](../src/fixes/LedgeClimb.cpp) requires the player's own continuous descent, the same loaded terrain and a return within the measured opening. Loading a checkpoint at the bottom gives no descent history. Loading the next unit normally keeps the history while the old terrain is resident. Death, replacement of the character or a fresh load of that terrain clears it.
+
+The local player has one [LedgeClimb](../include/foundry/fixes/LedgeClimb.hpp). A server driving a partner owns one per participant and calls `Update` on the title thread after recording the movement for animation. Call `Reset` when control of the body changes. Replicas and ordinary AI have no automatic climb. The filter never writes a position. It requests up to 3 m/s of ascent through BLACK's ordinary character collision. USA 0x1DF6CC treats a body rising at 0.1 m/s as airborne. USA 0x1F0AD4 adds that component to the requested movement. The filter subtracts it from the requested speed first.
+
+### Repeating the walks
+
+Use `scenario` with enemies off and the heading in radians from `atan2(X, Z)` of the facing shown. When starting one unit before the edge, activate the next unit at its A record. Also activate unit 4 from Town unit 3 and use a pitch of 0.67 radians on the return through the hole. Use `player action=move` once to set up the start position and allow 0.4 seconds to settle. Hold backward for the first duration, release for about 0.4 seconds, then hold forward for the second. All movement between the high and low landings uses player input. Each comparison below ran at 30 Hz. The last two columns give observed feet Y after the return attempt, in metres. The starting unit, current unit and facing disambiguate stacked floors.
+
+| Mission | Start → current unit | Start XYZ | Facing XZ | Back / forward (s) | Original Y | Return Y |
+|---|---|---|---|---|---:|---:|
+| Treneska | 3 → 4 | −647.8, 27.5, 234.2 | 0.61, −0.792 | 1.94 / 3.15 | 22.02 | 26.39 |
+| Town | 3 → 3 | 3.25, 6.65, 150.6 | 0, −1 | 1.26 / 2.90 | 3.43 | 6.52 |
+| Foundry | 1 → 1 | 62, 4.56, 80 | 1, 0 | 1.36 / 2.75 | 0.54 | 4.20 |
+| Foundry | 1 → 2 | −47.6, −3.62, 204 | 1, 0 | 1.24 / 2.55 | −6.11 | −3.86 |
+| Asylum | 1 → 1 | −190, 22.84, −92.4 | 0, −1 | 1.32 / 2.75 | 20.00 | 22.67 |
+| Dockyard | 1 → 2 | 67, 7.27, 40.2 | 0, 1 | 1.72 / 2.95 | 4.62 | 7.00 |
+| Gulag | 1 → 2 | −59, −13.06, −128.1 | −0.887, −0.461 | 1.77 / 3.13 | −14.06 | −13.35 |
+
+For a control, start a fresh Foundry unit 1 at X 56, Y 0.5, Z 80 facing +X. Holding forward from below stopped at Y 0.55. After descending normally, the stationary player stayed at the lower height. Releasing movement during a climb returned the player from Y 1.28 to Y 0.56. A fresh attempt reached the top.
+
+## Other terrain checks
 
 The audit's `columns` preserve all upward-facing static intersections at selected XZ points. A change in height flags a route to check with a live character. It can also be a slope, roof, stacked tunnel or dynamic crossing. These samples alone do not establish that a player is trapped.
 
-| Mission | Units needing closer checks |
+| Mission | Other observations and remaining checks |
 |---|---|
 | Veblensk | Only unit 1. No streaming gates. Keep both demolition commands. |
-| Treneska | Unit 4 at X −650, Z 237. The high centre of unit 2's advance box lies six metres above its floor. |
-| Naszran Town | Unit 2 by Z 13, units 3–4 at X −4, Z 155–159 and the stacked floors around unit 5's advance. |
-| Naszran Foundry | Unit 1 near X 59, Z 80 and unit 2 by X −50, Z 204. |
-| Tivliz Asylum | Unit 1 near the initial breach. The stairwells in units 4 and 6 span several stories. |
-| Vratska Dockyard | Unit 2 near X 67, Z 37 and X 77, Z 28. Unit 5's sloping route has another floor underneath. |
+| Treneska | The centre of unit 2's advance box lies six metres above its floor. |
+| Naszran Town | Unit 2 by Z 13, unit 4 near X −16, Z 172 and the stacked floors around unit 5's advance. |
+| Naszran Foundry | Both surveyed drops are listed above. The high bank in unit 1 extends beyond the central return corridor. |
+| Tivliz Asylum | The stairwells in units 4 and 6 span several stories. |
+| Vratska Dockyard | At Z 28, the player stopped at X 76.78 before the candidate step. Unit 5's sloping route has another floor underneath. |
 | Graznei Bridge | Unit 1's starting tunnel has coincident surfaces at several heights. Units 1 and 3 share distant terrain. |
-| Spetriniv Gulag | Unit 1 near X −106, Z −214, unit 2 at advance 18 and unit 5 near advance 486. |
+| Spetriniv Gulag | The apparent ledge at X −106, Z −214 is beyond an intact wall. The player stopped on the upper floor at X −108.03. Check unit 5 near advance 486. |

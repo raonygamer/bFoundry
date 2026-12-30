@@ -4,6 +4,7 @@
 
 #include <foundry/Padding.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -50,7 +51,10 @@ namespace black
         Padding<0x45 - 0x24> Unknown24; ///< Unmapped bytes before AimWanted.
         /// Whether the player aims down the sight, which the aim button toggles.
         std::uint8_t AimWanted;
-        Padding<0x8C - 0x46> Unknown46; ///< Unmapped bytes before Body.
+        Padding<0x60 - 0x46> Unknown46; ///< Unmapped bytes before Move.
+        /// Physical movement direction formed at 0x1CC77C, then scaled by Speed and the step at 0x1F0A63.
+        std::array<float, 4> Move;
+        Padding<0x8C - 0x70> Unknown70; ///< Unmapped bytes before Body.
         GPointer<Character> Body;       ///< Owner read on event 5 at 0x1D54D7.
         Padding<0xA8 - 0x90> Unknown90; ///< Unmapped bytes before Pad.
         GPointer<PadDevice> Pad;        ///< Assigned controller read at 0x1EC495.
@@ -100,6 +104,7 @@ namespace black
     static_assert(offsetof(LookController, Body) == 0x8C && offsetof(LookController, DeathSequence) == 0x110);
     static_assert(offsetof(LookController, Yaw) == 0x18 && offsetof(LookController, Pitch) == 0x1C);
     static_assert(offsetof(LookController, AimWanted) == 0x45 && offsetof(LookController, AimHeld) == 0x104);
+    static_assert(offsetof(LookController, Move) == 0x60);
     static_assert(offsetof(LookController, Speed) == 0x20 && offsetof(LookController, Strafe) == 0xE0 && offsetof(LookController, Forward) == 0xE4);
     static_assert(offsetof(LookController, Pad) == 0xA8);
     static_assert(offsetof(LookController, YawSpeed) == 0xB8 && offsetof(LookController, PitchSpeed) == 0xBC);

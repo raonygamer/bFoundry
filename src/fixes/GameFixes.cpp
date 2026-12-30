@@ -5,6 +5,7 @@
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
 #include <foundry/fixes/GlowHistory.hpp>
+#include <foundry/fixes/LedgeClimb.hpp>
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Passages.hpp>
@@ -36,6 +37,7 @@ namespace foundry::fixes
         PhysicsCapacity::Install(hooks);
         UnitResidency::Install(hooks);
         Passages::Install(hooks);
+        LedgeClimb::Install(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);

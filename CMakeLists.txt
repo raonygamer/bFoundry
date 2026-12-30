@@ -181,6 +181,7 @@ add_library(bFoundry SHARED
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
     src/fixes/GlowHistory.cpp
+    src/fixes/LedgeClimb.cpp
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/Passages.cpp
@@ -521,6 +522,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-unit-script tests/UnitScriptTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-storage tests/UnitStorageTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-passages tests/PassagesTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-ledge-climb tests/LedgeClimbTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
