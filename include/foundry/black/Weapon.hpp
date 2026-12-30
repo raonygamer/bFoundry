@@ -181,9 +181,17 @@ namespace black
     /// The weapons the game knows, and the pools their instances and fire modes come from.
     struct WeaponDatabase
     {
+        /// USA 0x1C258E allocates 0x31F0 bytes and 0x1C25A6 requests 47 occupancy bytes.
+        static constexpr std::size_t InstanceCount = 47;
+        /// USA 0x1C25BF allocates 0x708 bytes and 0x1C25D1 requests 50 occupancy bytes.
+        static constexpr std::size_t ModeCount = 50;
+
         GPointer<const WeaponTable> Table;  ///< Definition table owned by the game.
         GPointer<WeaponInstance> Instances; ///< Pool of 0x110-byte records indexed by 0x1E2A68.
         GPointer<std::uint8_t> Occupied;    ///< One byte per pooled weapon cleared by 0x1E2A8F.
+
+        GPointer<FireMode> Modes;            ///< Pool indexed at 0x1C9B2B.
+        GPointer<std::uint8_t> ModeOccupied; ///< One byte per fire mode set at 0x1C9B53.
 
         /// Guest cell holding the database.
         ///
@@ -210,6 +218,20 @@ namespace black
         static WeaponDatabase* Get() noexcept
         {
             return Current->Get();
+        }
+
+        /// @param id Zero-based weapon definition.
+        /// @return Whether the two native allocation loops can find space for this weapon and all its modes.
+        /// @note Call on the title thread immediately before Create. Neither 0x1CEE10 nor 0x1C9B14 bounds its search.
+        bool CanCreate(std::uint32_t id) const noexcept
+        {
+            const auto* entry = Definition(id);
+            if (!entry || !entry->Optics || !Instances || !Occupied || !Modes || !ModeOccupied)
+                return false;
+            const auto* used = Occupied.Get();
+            const auto* modes = ModeOccupied.Get();
+            const auto needed = entry->Optics->Secondary ? 2 : 1;
+            return std::find(used, used + InstanceCount, 0) != used + InstanceCount && std::count(modes, modes + ModeCount, 0) >= needed;
         }
 
         /// Looks up a definition by number.
@@ -297,6 +319,7 @@ namespace black
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
+    static_assert(offsetof(WeaponDatabase, Modes) == 0xC && offsetof(WeaponDatabase, ModeOccupied) == 0x10);
     static_assert(offsetof(WeaponDatabase, Instances) == 4 && offsetof(WeaponDatabase, Occupied) == 8);
     static_assert(offsetof(WeaponInstance, Suppressed) == 0x108 && offsetof(WeaponInstance, Empty) == 0x10B && sizeof(WeaponInstance) == 0x110);
 
@@ -398,7 +421,7 @@ namespace black
         std::uint32_t Reserve;
         /// Remaining count sampled across the game's fire update; firing the primary takes one from it.
         std::uint16_t Rounds;
-        Padding<0x30 - 0x1A> Unknown1A; ///< Mode state through the end of the pooled slot.
+        Padding<0x24 - 0x1A> Unknown1A; ///< USA 0x1C9B31 multiplies the mode index by nine DWORDs.
 
         /// Fires the weapon once: a bullet or a shotgun's pellets.
         ///
@@ -464,5 +487,6 @@ namespace black
 
     static_assert(offsetof(ShotTrace, Hit) == 0x12 && offsetof(ShotTrace, Ricochets) == 0x24 && offsetof(ShotTrace, Origin) == 0x30);
     static_assert(offsetof(ShotTrace, Direction) == 0x40 && offsetof(ShotTrace, Impact) == 0x70 && offsetof(ShotTrace, End) == 0xB0);
-    static_assert(offsetof(WeaponInstance, InventoryOwner) == 0xFC && offsetof(WeaponOptics, FireType) == 0x90 && sizeof(FireMode) == 0x30);
+    static_assert(offsetof(WeaponInstance, InventoryOwner) == 0xFC && offsetof(WeaponOptics, FireType) == 0x90 && sizeof(FireMode) == 0x24);
+    static_assert(sizeof(FireMode) * WeaponDatabase::ModeCount == 0x708 && sizeof(WeaponInstance) * WeaponDatabase::InstanceCount == 0x31F0);
 }
