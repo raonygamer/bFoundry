@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.37 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.38 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -103,6 +103,7 @@ endforeach()
 
 add_library(bFoundry SHARED
     src/Features.cpp
+    src/GAllocation.cpp
     src/Module.cpp
     src/ResolvedAddress.cpp
     src/Runner.cpp
@@ -504,6 +505,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
