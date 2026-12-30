@@ -463,6 +463,10 @@ namespace black
     constinit decltype(CompactProp::Change) CompactProp::Change = { "CompactProp::change", Stdcall, { 0x001E3DB0, "53 55 56 8B F0 8B 86 A4 01 00 00 83 F8 FF 74 13" } };
     constinit decltype(CompoundProp::Change) CompoundProp::Change = { "CompoundProp::change", Stdcall, { 0x001E4B80, "8B 4C 24 04 53 55 56 57 8B F0 8B 86 A0 01 00 00" } };
     constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
+    /// @note 0x1B0F90 checks the aligned point in ESI from the character reached via the navigation owner.
+    constinit decltype(AINavigation::CanStep) AINavigation::CanStep = { "AINavigation::canStep", Cdecl, { 0x001AF3A0, "8B 81 10 03 00 00 8B 80 8C 00 00 00 05 A0 00 00 00 51 E8 ? ? ? ? C3" } };
+    /// @note The sidestep at 0x1B0CBB passes navigation in EAX, point in EDI and one for direct movement.
+    constinit decltype(AINavigation::Step) AINavigation::Step = { "AINavigation::step", Stdcall, { 0x0018D6E0, "F3 0F 10 05 ? ? ? ? 56 8B F0 8B 86 10 03 00 00 C6 80 E4 06 00 00 00" } };
     /// @note Dispatches by definition kind, ret 0x14.
     constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
     /// @note Seven callers, one for each enemy kind's branch of Create and the dispatcher's (0x1B278F to 0x1B29AF).
@@ -876,6 +880,8 @@ namespace black
             &CompoundProp::Change,
             &CharacterSpawn::Create,
             &CharacterSpawn::Enlist,
+            &AINavigation::CanStep,
+            &AINavigation::Step,
             &CharacterSpawn::Initialize,
             &CharacterSpawn::Update,
             &CharacterSpawn::Methods,

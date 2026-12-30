@@ -118,6 +118,36 @@ namespace black
     static_assert(offsetof(Formation, Leader) == 0x10 && offsetof(Formation, PlayerTarget) == 0x30 && sizeof(Formation) == 0x40);
     static_assert(offsetof(FormationMember, Anchor) == 0x10 && offsetof(FormationMember, Offset) == 0x20 && offsetof(FormationMember, Group) == 0x30);
 
+    /// A soldier's navigation request, advanced by the brain's own update.
+    ///
+    /// @note USA 0x1E5E97 passes the brain's +0x820 to 0x195810, which updates
+    ///       the active movement handler when Mode is nonzero. The sidestep at
+    ///       0x1B0CAF uses this same object and requests direct movement.
+    struct AINavigation
+    {
+        Vector4 Destination;             ///< World position copied by 0x18D382 on a new request.
+        Padding<0x40 - 0x10> Unknown10;  ///< Steering and progress.
+        std::uint32_t Mode;              ///< Active handler index, or zero when idle (0x195817).
+        Padding<0x310 - 0x44> Unknown44; ///< Movement handlers and path data.
+        GPointer<AIBrain> Brain;         ///< Owner whose character supplies the starting position.
+
+        /// Checks a direct step against clearance and ground at the destination.
+        ///
+        /// @note USA 0x1AF3A0 takes navigation in ECX and a 16-byte aligned destination in ESI.
+        ///       It calls 0x1AF220 from the owner's feet, testing a corridor with the soldier's
+        ///       diameter (0x1AF304) and probing the floor at the far end (0x1AF38B). Plain ret.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<AINavigation>>, InRegister<bjit::guest::Register::ESI, GPointer<const Vector4>>)>::Resolved CanStep;
+
+        /// Requests movement at the soldier's own speed, returning false on rejection.
+        ///
+        /// @note USA 0x1B0F90 passes CanStep's result on the stack for direct movement,
+        ///       navigation in EAX and the same aligned destination in EDI. The call at
+        ///       0x1B0FA8 selects the handler at 0x18D735 and returns success in AL. Ret 4.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<AINavigation>>, InRegister<bjit::guest::Register::EDI, GPointer<const Vector4>>, std::uint32_t)>::Resolved Step;
+    };
+
+    static_assert(offsetof(AINavigation, Destination) == 0 && offsetof(AINavigation, Mode) == 0x40 && offsetof(AINavigation, Brain) == 0x310 && sizeof(AINavigation) == 0x314);
+
     /// The AI's brain for one character.
     struct AIBrain
     {
@@ -174,7 +204,9 @@ namespace black
         Padding<0x6DD - 0x64C> Unknown64C; ///< Unmapped bytes before Trigger.
         /// Set while it pulls the trigger.
         std::uint8_t Trigger;
-        Padding<0xCA8 - 0x6DE> Unknown6DE; ///< Unmapped bytes before Type.
+        Padding<0x820 - 0x6DE> Unknown6DE;                        ///< Unmapped bytes before Navigation.
+        AINavigation Navigation;                                  ///< Movement owned by this brain.
+        Padding<0xCA8 - 0x820 - sizeof(AINavigation)> UnknownB34; ///< Unmapped bytes before Type.
         /// The character it runs.
         std::uint32_t Type;
         Padding<0xED0 - 0xCAC> UnknownCAC; ///< Unmapped bytes before States.
@@ -237,7 +269,7 @@ namespace black
     static_assert(offsetof(AIBrain, InUse) == 0x88 && offsetof(AIBrain, Body) == 0x8C && offsetof(AIBrain, Kind) == 0x90 && offsetof(AIBrain, Targets) == 0x160);
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
     static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
-    static_assert(offsetof(AIBrain, Member) == 0x1EC0 && offsetof(AIBrain, NextFree) == 0x1F00);
+    static_assert(offsetof(AIBrain, Navigation) == 0x820 && offsetof(AIBrain, Member) == 0x1EC0 && offsetof(AIBrain, NextFree) == 0x1F00);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
 
     /// An AI brain's hearing, which the noises it hears reach.
