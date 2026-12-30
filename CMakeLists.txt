@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.39 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.40 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -216,10 +216,13 @@ add_library(bFoundry SHARED
     src/fixes/WeaponPages.cpp
     src/fixes/WeaponPool.cpp
     src/fixes/Weapons.cpp
+    src/game/CharacterDrawing.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
+    src/game/Kinematics.cpp
     src/game/NameHash.cpp
     src/game/PositionalSample.cpp
+    src/game/Posture.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -539,6 +542,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-pickup-pool tests/PickupPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-actor-tables tests/ActorTablesTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-posture tests/PostureTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
