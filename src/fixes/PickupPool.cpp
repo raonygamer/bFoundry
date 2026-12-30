@@ -16,6 +16,7 @@ namespace foundry::fixes
         using bjit::guest::Register;
         using bjit::hook::InstructionContext;
         using black::Pickup;
+        /// Native owner shared by the original and extra pages.
         using Manager = black::PickupManager;
 
         /// The inline page has no free slot. EDI is its base. ESI is still zero for a failed allocation.
@@ -234,14 +235,14 @@ namespace foundry::fixes
         return PickupPages::Width * (1 + (Current && Current->Pages.Owns(manager) ? Current->Pages.Count() : 0));
     }
 
-    const Pickup* PickupPool::Find(const Manager& manager, std::size_t index) noexcept
+    const black::Pickup* PickupPool::Find(const black::PickupManager& manager, std::size_t index) noexcept
     {
         const Manager* page = index < PickupPages::Width ? &manager : Extra(manager, index);
         const auto local = index % PickupPages::Width;
         return page && page->Occupied[local] ? &page->Items[local] : nullptr;
     }
 
-    Pickup* PickupPool::Find(Manager& manager, std::size_t index) noexcept
+    black::Pickup* PickupPool::Find(black::PickupManager& manager, std::size_t index) noexcept
     {
         return const_cast<Pickup*>(Find(std::as_const(manager), index));
     }

@@ -16,7 +16,9 @@ namespace foundry::fixes
     {
         using bjit::guest::Register;
         using bjit::hook::InstructionContext;
+        /// Weapon definitions and the initial instance bank.
         using Database = black::WeaponDatabase;
+        /// One live weapon and its borrowed fire modes.
         using Weapon = black::WeaponInstance;
 
         /// The original arrays have just been cleared together for this attempt.
@@ -40,6 +42,7 @@ namespace foundry::fixes
         /// Owned by the hook group. All registered paths run on the title thread.
         struct Storage
         {
+            /// Release the borrowed owner on hook removal.
             ~Storage();
             WeaponPages Pages; ///< Extra allocations until the title clears the database.
         };

@@ -21,7 +21,9 @@ namespace foundry::fixes
         using black::PhysicsSolver;
         using black::PhysicsSystem;
         using black::PropCollider;
+        /// One additional character collider and its slot metadata.
         using CharacterSlot = PhysicsPool<CharacterCollider>::Slot;
+        /// One additional prop collider and its slot metadata.
         using PropSlot = PhysicsPool<PropCollider>::Slot;
 
         /// Scratch used only while calling the two size queries and constructors.
@@ -272,10 +274,12 @@ namespace foundry::fixes
         /// All absolute accesses to the title's 166 entries at 0x2ED418. Leave each instruction
         /// intact for its own range so other consumers still see the original table.
         constexpr game::CodeSite LookupOwner = { 0x000DBA8D, "8B 04 8D ? ? ? ? 5E C3" };
+        /// Collision processing looks up each body owner by its ID in EAX.
         constexpr std::array ReadOwners = {
             game::CodeSite{ 0x000E0CCB, "8B 0C 85 ? ? ? ? 89 4C 24 20 8B 0B" },
             game::CodeSite{ 0x000E0CF4, "8B 0C 85 ? ? ? ? 8B 56 60 8A 82 8C 00 00 00" },
         };
+        /// Registration sites storing the owning collider from ESI by body ID.
         constexpr std::array WriteOwners = {
             game::CodeSite{ 0x000DBAF2, "89 34 85 ? ? ? ? 5B C2 04 00" },
             game::CodeSite{ 0x000DBB52, "89 34 85 ? ? ? ? 5B C2 04 00" },
@@ -284,6 +288,7 @@ namespace foundry::fixes
             game::CodeSite{ 0x000DF482, "89 34 85 ? ? ? ? 5F B0 01 5E 8B E5 5D C2 04 00" },
             game::CodeSite{ 0x000E090C, "89 34 85 ? ? ? ? 5F 5E C7 83 04 8B 00 00" },
         };
+        /// The two detachment sites clear a body's absolute owner entry.
         constexpr std::array ClearOwners = {
             game::CodeSite{ 0x000DC402, "C7 04 85 ? ? ? ? 00 00 00 00 8B 44 24 14" },
             game::CodeSite{ 0x000DC460, "C7 04 85 ? ? ? ? 00 00 00 00 5B 59 C2 04 00" },
@@ -291,25 +296,37 @@ namespace foundry::fixes
 
         /// Exhaustion of the inline character table normally passes a null ESI to 0xDF120.
         constexpr game::CodeSite CharacterFull = { 0x000DF421, "33 F6 8B 7D 08 E8 ? ? ? ? 8B 4E 34" };
+        /// Constructs a character registration in the selected ESI record.
         constexpr game::CodeSite CharacterReady = { 0x000DF423, "8B 7D 08 E8 ? ? ? ? 8B 4E 34 6A 04 C6 46 3C" };
+        /// Restores the caller's registers after the registration attempt.
         constexpr game::CodeSite CharacterExit = { 0x000DF489, "5F B0 01 5E 8B E5 5D C2 04 00" };
+        /// Success result overridden on exhaustion of both collider pools.
         constexpr game::CodeSite CharacterResult = { 0x000DF48A, "B0 01 5E 8B E5 5D C2 04 00" };
 
         /// The selector serves both the availability checks and the registration call.
         /// Its second loop would pick an occupied slot and destroy the earlier prop.
         constexpr game::CodeSite PropsFull = { 0x000DC2C2, "56 57 33 FF 8D B1 88 00 00 00 8D 64 24 00" };
+        /// Return the selected index in EAX without displacing a live collider.
         constexpr game::CodeSite PropIndex = { 0x000DC303, "5D 5B C3 CC CC CC CC CC CC CC CC CC CC" };
+        /// Inline occupancy check while claiming a free prop record.
         constexpr game::CodeSite ClaimProp = { 0x000E07FA, "8A 84 3E B0 22 00 00 84 C0 74 08 57 8B C6" };
+        /// Return the selected prop collider in EAX.
         constexpr game::CodeSite ReturnProp = { 0x000E081E, "5E C3 55 8B EC 83 E4 F0 51 53 8B 5D 08 56" };
+        /// Inline occupancy check while constructing a prop registration.
         constexpr game::CodeSite RegisterProp = { 0x000E0845, "8A 84 1E B0 22 00 00 84 C0 74 08 53 8B C6" };
+        /// Failure return for a prop that cannot fit in the solver.
         constexpr game::CodeSite PropRejected = { 0x000E086B, "32 C0 5F 5E 5B 8B E5 5D C2 0C 00" };
+        /// Initialize the prop collider selected in ESI.
         constexpr game::CodeSite PropReady = { 0x000E0876, "E8 ? ? ? ? C6 46 3C 01 8A 87 3A 01 00" };
 
         /// Enter the same transform and result passes for the extra live colliders.
         /// The following character loops remain available to mods with their own registrations.
         constexpr game::CodeSite BeforeStep = { 0x000E0B4B, "33 FF 8D B3 54 23 00 00 8A 84 3B 60 29 00 00" };
+        /// Copy a live prop's transform into its assembly before solving.
         constexpr game::CodeSite Transform = { 0x000E0ACB, "8B 46 FC 0F 28 40 70 0F 28 88 80 00 00 00" };
+        /// Start the character pass after applying the prop results.
         constexpr game::CodeSite AfterStep = { 0x000E0C30, "33 F6 8D BB 20 23 00 00 EB 06 8D 9B 00 00 00 00" };
+        /// Apply the solver result to the prop collider in EDI.
         constexpr game::CodeSite Apply = { 0x000E0C20, "8B C7 E8 ? ? ? ? 46 83 C7 50 83 FE 6E 7C E5" };
 
         /// @param hooks Group owning all accesses to the parallel owner table.
