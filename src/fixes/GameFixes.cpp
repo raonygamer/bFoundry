@@ -7,6 +7,7 @@
 #include <foundry/fixes/GlowHistory.hpp>
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
+#include <foundry/fixes/Passages.hpp>
 #include <foundry/fixes/Physics.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
 #include <foundry/fixes/PickupPool.hpp>
@@ -34,6 +35,7 @@ namespace foundry::fixes
         WeaponPool::Install(hooks);
         PhysicsCapacity::Install(hooks);
         UnitResidency::Install(hooks);
+        Passages::Install(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);

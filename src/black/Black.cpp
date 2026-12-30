@@ -164,6 +164,8 @@ namespace black
 
     constinit decltype(PropAction::Methods) PropAction::Methods = { "PropAction::methods", 0x0028EF58 };
 
+    constinit decltype(PropAction::Trigger) PropAction::Trigger = { "PropAction::trigger", Stdcall, { { 0x001B4CC0 }, "56 57 8B F9 8B 47 20 8A 48 04 33 F6 84 C9 76 1C 8B 4F 24 0F BE 40 08 8B 0C B1 8B 11 50 FF 52 5C" } };
+
     constinit decltype(AreaTrigger::Methods) AreaTrigger::Methods = { "AreaTrigger::methods", 0x0028EF88 };
 
     constinit decltype(SceneAction::Type31) SceneAction::Type31 = { "SceneAction::type31", 0x0028F0E0 };
@@ -848,6 +850,7 @@ namespace black
             &CompoundProp::Damage,
             &AreaTrigger::Methods,
             &PropAction::Methods,
+            &PropAction::Trigger,
             &SceneAction::Type31,
             &SceneAction::Type32,
             &AreaTrigger::Unit,

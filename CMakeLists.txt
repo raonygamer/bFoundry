@@ -182,6 +182,7 @@ add_library(bFoundry SHARED
     src/fixes/GlowHistory.cpp
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
+    src/fixes/Passages.cpp
     src/fixes/PickupPool.cpp
     src/fixes/PoolRelease.cpp
     src/fixes/BodyIntegrator.cpp
@@ -518,6 +519,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-script tests/UnitScriptTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-storage tests/UnitStorageTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-passages tests/PassagesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)

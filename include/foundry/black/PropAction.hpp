@@ -40,6 +40,11 @@ namespace black
         GPointer<GPointer<UnitProp>> Targets; ///< Resolved in the current resident unit.
 
         FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods; ///< Distinguishes prop commands from other outputs.
+
+        /// Dispatches the command to its resolved targets.
+        ///
+        /// @note USA 0x1B4CC0, virtual +8 on Methods. The action is in ECX and ret 4 removes the instigator.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<ScriptObject>>, GPointer<void>)>::Resolved Trigger;
     };
 
     static_assert(offsetof(PropCommand, Count) == 4 && offsetof(PropCommand, Operation) == 8);
