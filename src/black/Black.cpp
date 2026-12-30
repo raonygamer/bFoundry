@@ -68,6 +68,16 @@ namespace black
     constinit decltype(World::ActivateNext) World::ActivateNext = { "World::activateNext", Cdecl, { { 0x001C7620 }, "39 8E F0 5A 00 00 74 03 32 C0 C3 8D 51 01 33 C0" } };
     /// @note ECX world, ret 4. Requests transition 1 at 0x1B73CD.
     constinit decltype(World::Advance) World::Advance = { "World::advance", Stdcall, { { 0x001B73B0 }, "8B 91 F4 5A 00 00 0F B6 52 11 8B 81 F0 5A 00 00" } };
+    /// @note 0x1FBA2E–0x1FBA3C invalidate the owner's dictionary entries before resetting its arena.
+    constinit decltype(LevelMemory::Instance) LevelMemory::Instance = { "LevelMemory::instance", 0x002D12E8 };
+    constinit decltype(LevelMemory::Reset) LevelMemory::Reset = { "LevelMemory::reset", Stdcall, { 0x001F40A0, "55 8B 6C 24 0C 56 57 8B 3D ? ? ? ? BE 04 00 00 00" } };
+    constinit decltype(Resources::ForgetArena) Resources::ForgetArena = { "Resources::forgetArena", Stdcall, { 0x001F82D0, "53 55 8B 6C 24 0C 56 57 8B F0 55 8D BE 90 0C 00 00 BB 0B 00 00" } };
+    /// @note One group per bank at 0xE02ED. The corresponding 0xDC42C registers its single body.
+    constinit decltype(PhysicsGroup::Construct) PhysicsGroup::Construct = { "PhysicsGroup::construct", Stdcall, { 0x000DEC60, "55 8B EC 83 E4 F0 83 EC 78 33 C0 53 8B 5D 08 66 89 46 0E" } };
+    /// @note 0x1EB23B unlinks each sector via the intrusive world list. 0x1EDCAB waits for unload.
+    constinit decltype(World::Unlink) World::Unlink = { "World::unlink", Cdecl, { 0x001BEB40, "8B 87 B4 5C 00 00 53 33 DB 33 C9 3B C3 56 74 2E 3B C2" } };
+    constinit decltype(World::Unload) World::Unload = { "World::unload", Stdcall, { 0x001EBD60, "53 55 8B 6C 24 0C 8B 85 E4 5A 00 00 83 C0 E3 83 F8 04 56 57" } };
+    constinit decltype(UnitSlot::ConstructProps) UnitSlot::ConstructProps = { "UnitSlot::constructProps", Stdcall, { 0x001D3610, "83 EC 10 53 55 8B 6C 24 1C 56 8B 75 30 33 DB 3B F3 57 89 5D 18" } };
     /// @note USA 0x1EB6B1 takes a stack pointer to the slot, ret 4 at 0x1EB7CE.
     constinit decltype(UnitSlot::Release) UnitSlot::Release = { "UnitSlot::release", Stdcall, { { 0x001EB6B0 }, "55 8B 6C 24 08 8B 45 00 83 F8 02 0F 8C" } };
     /// @note Called with the active unit's slot at 0x1F11BE and once a unit has loaded at 0x1EBC5C, ret 4 at 0x1EB6A5.
@@ -778,6 +788,13 @@ namespace black
             &World::WaitForLoader,
             &MissionEnding::Update,
             &World::Load,
+            &LevelMemory::Instance,
+            &LevelMemory::Reset,
+            &Resources::ForgetArena,
+            &PhysicsGroup::Construct,
+            &World::Unlink,
+            &World::Unload,
+            &UnitSlot::ConstructProps,
             &UnitSlot::Release,
             &UnitSlot::Activate,
             &UnitSlot::Deactivate,

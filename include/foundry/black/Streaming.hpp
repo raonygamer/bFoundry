@@ -39,6 +39,66 @@ namespace black
         GPointer<CharacterModels> Models; ///< Bodies of the unit's characters that the level's own file lacks (0x1EB452).
     };
 
+    /// A pool in the level allocator. BLACK resets Top to Base after the frame wait at 0x1F40D4.
+    struct LevelArena
+    {
+        std::uint8_t Enabled;        ///< Nonzero for a configured pool.
+        Padding<8 - 1> Unknown1;     ///< Pool metadata.
+        GPointer<std::byte> Base;    ///< Lower bound compared at 0x1F8320.
+        GPointer<std::byte> End;     ///< Exclusive upper bound at 0x1F8325.
+        GPointer<std::byte> Top;     ///< First available byte, advanced by 0x1F401F.
+        std::uint32_t Alignment;     ///< Requested alignment, reset to 128 for a stream.
+        GPointer<void> Last;         ///< Last allocation, null on failure.
+        Padding<4> Unknown1C;        ///< Pool metadata.
+        GPointer<std::byte> Storage; ///< Original backing allocation.
+    };
+
+    static_assert(sizeof(LevelArena) == 0x24 && offsetof(LevelArena, Top) == 0x10);
+    static_assert(offsetof(LevelArena, Base) == 8 && offsetof(LevelArena, Storage) == 0x20);
+
+    /// Allocator selected for a disc job at 0x1FBA49–0x1FBA5D.
+    struct LevelMemory
+    {
+        Padding<4> Unknown0;               ///< Allocator state.
+        std::array<LevelArena, 24> Arenas; ///< Scanned to identify the owner of a resource.
+        GPointer<LevelArena> Selected;     ///< Destination of Allocator::Reserve on the loader thread.
+        Padding<4> Unknown368;             ///< Selection state.
+        std::int32_t Index;                ///< Selected arena's index.
+
+        /// Global allocator passed to 0x1F40A0 at 0x1FBA37.
+        FOUNDRY_API static GPointer<LevelMemory>::Resolved Instance;
+        /// Waits for submitted frames and resets the arena cursor, ret 8.
+        FOUNDRY_API static GFunction<void(GPointer<LevelMemory>, std::uint32_t)>::Resolved Reset;
+    };
+
+    static_assert(offsetof(LevelMemory, Selected) == 0x364 && offsetof(LevelMemory, Index) == 0x36C);
+
+    struct UnitSector;
+
+    /// Methods on each scenery entity.
+    struct UnitSectorMethods
+    {
+        Padding<0xC> Unknown0;                                                                 ///< Entity methods.
+        GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<UnitSector>>)> Release; ///< Called after removal at 0x1EB248.
+    };
+
+    /// Live sector occupying one world-list entry per sector descriptor.
+    struct UnitSector
+    {
+        GPointer<UnitSectorMethods> Methods; ///< Virtual table set at construction.
+        Padding<0xF0 - 4> Unknown4;          ///< Spatial links and rendering data.
+    };
+
+    /// One static fixture's shape. The four trees are installed at 0x1C7489.
+    struct UnitMesh
+    {
+        Padding<0x40> Unknown0;         ///< Shape transform.
+        GPointer<void> Tree;            ///< Collision tree, absent for unused meshes.
+        Padding<0x60 - 0x44> Unknown44; ///< Shape methods and flags.
+    };
+
+    static_assert(offsetof(UnitSectorMethods, Release) == 0xC);
+    static_assert(sizeof(UnitSector) == 0xF0 && sizeof(UnitMesh) == 0x60);
     struct UnitGeometry;
     struct AreaTrigger;
 
@@ -51,16 +111,23 @@ namespace black
         std::int32_t Resident;                    ///< Loaded unit or -1.
         GPointer<UnitGeometry> Geometry;          ///< Relocated static geometry at the base of the unit buffer.
         GPointer<StageData> Stage;                ///< Stage-specific data.
-        foundry::Padding<4> Unknown14;            ///< Sector array.
+        GPointer<UnitSector> Sectors;             ///< Spatial entities, stride 0xF0 at 0x1EB256.
         GPointer<CompactProp> Compact;            ///< Compact pool.
         GPointer<CompoundProp> Compound;          ///< Compound pool.
-        foundry::Padding<0x30 - 0x20> Unknown20;  ///< Resource handles.
+        foundry::Padding<0x28 - 0x20> Unknown20;  ///< Resource handles.
+        std::uint32_t GeometryArena;              ///< Allocator index used for geometry.
+        std::uint32_t StageArena;                 ///< Allocator index used for stage data.
         std::int32_t CompactCount;                ///< Compact prop count.
         std::int32_t CompoundCount;               ///< Streaming metadata.
         std::uint8_t Active;                      ///< Gameplay still references this unit.
-        foundry::Padding<0x48 - 0x39> Unknown39;  ///< Activation state.
+        std::uint8_t Bank;                        ///< Physics and script bank selected at 0x1D3692.
+        foundry::Padding<0x48 - 0x3A> Unknown3A;  ///< Activation state.
         GPointer<GPointer<AreaTrigger>> Triggers; ///< Same table as the corresponding script list.
-        foundry::Padding<0x880 - 0x4C> Unknown4C; ///< Remaining slot resources.
+        foundry::Padding<0x700 - 0x4C> Unknown4C; ///< Remaining slot resources.
+        std::array<UnitMesh, 4> Meshes;           ///< Four shapes, referenced directly by active fixtures.
+
+        /// Builds both prop arrays in the geometry arena on the disc thread at 0x1D62FF.
+        FOUNDRY_API static GFunction<void(GPointer<UnitSlot>)>::Resolved ConstructProps;
 
         /// Releases the inactive slot through the title's allocator.
         FOUNDRY_API static GFunction<bool(GPointer<UnitSlot>)>::Resolved Release;
@@ -85,6 +152,8 @@ namespace black
 
     static_assert(offsetof(UnitSlot, Geometry) == 0xC && offsetof(UnitSlot, Triggers) == 0x48);
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
+    static_assert(offsetof(UnitSlot, Sectors) == 0x14 && offsetof(UnitSlot, GeometryArena) == 0x28 && offsetof(UnitSlot, StageArena) == 0x2C);
+    static_assert(offsetof(UnitSlot, Bank) == 0x39 && offsetof(UnitSlot, Meshes) == 0x700);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);
     static_assert(offsetof(StageStart, Records) == 4 && sizeof(StageStart) == 0x40);

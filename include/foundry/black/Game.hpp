@@ -77,7 +77,7 @@ namespace black
         std::array<UnitSlot, 2> Slots;          ///< Alternating area buffers.
         Padding<0x10> Unknown5AD0;              ///< Streaming bookkeeping.
         std::int32_t LoadState;                 ///< 0x1EE73E marks the world ready with 0x1C.
-        Padding<4> Unknown5AE4;                 ///< Following loader step.
+        std::int32_t UnloadState;               ///< Starts at 0x1D and reaches 0x37 at 0x1EBFBF.
         std::uint32_t Transition;               ///< Nonzero during a unit handover.
         std::uint8_t Level;                     ///< Active disc level.
         std::uint8_t Stage;                     ///< Current stage of the mission.
@@ -121,6 +121,11 @@ namespace black
         ///       the previous level (0x1EDCAB).
         FOUNDRY_API static GFunction<bool(GPointer<World>)>::Resolved Load;
 
+        /// Unlinks a live entity and its spatial node, as the sector loop does at 0x1EB23B.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<World>>, InRegister<bjit::guest::Register::EDX, GPointer<void>>)>::Resolved Unlink;
+        /// Takes one step toward releasing the mission. Returns true after the last step.
+        FOUNDRY_API static GFunction<bool(GPointer<World>)>::Resolved Unload;
+
         /// Reads the resolved world cell.
         ///
         /// @return The borrowed level world, or null outside a level.
@@ -131,6 +136,7 @@ namespace black
     };
 
     static_assert(offsetof(World, Local) == 0x30 && offsetof(World, Objectives) == 0x930 && offsetof(World, ObjectiveCount) == 0x934);
+    static_assert(offsetof(World, UnloadState) == 0x5AE4);
     static_assert(offsetof(World, Stage) == 0x5AED);
     static_assert(offsetof(World, SilverWeapons) == 0x5CB0 && offsetof(World, BonusM16A2) == 0x5CB1);
     static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4 && offsetof(World, GunSounds) == 0x5B30);

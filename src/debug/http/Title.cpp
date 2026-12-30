@@ -12,6 +12,7 @@
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/MissionTools.hpp>
+#include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/input/camera/CameraInput.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
 
@@ -373,8 +374,24 @@ namespace foundry::debug::http
                 result["available_props"] = { tools.GetLevels().AvailableProps(0), tools.GetLevels().AvailableProps(1) };
                 result["unit"] = world->Unit;
                 result["units"] = world->Definition->UnitCount;
-                for (const auto& slot : world->Slots)
-                    result["slots"].push_back({ { "resident", slot.Resident }, { "requested", slot.Requested }, { "active", slot.Active != 0 }, { "settled", slot.IsSettled() } });
+                result["retention"] = fixes::UnitResidency::IsEnabled(*world);
+                result["retained"] = JSON::array();
+                const auto units = fixes::UnitResidency::Capture(*world);
+                for (std::size_t i = world->Slots.size(); i < units.GetSize(); ++i)
+                {
+                    const auto& slot = units[i];
+                    result["retained"].push_back({
+                        { "resident", slot.Resident },
+                        { "generation", units.GetGeneration(i) },
+                        { "sectors", slot.Geometry.As<black::UnitFile>()->SectorCount },
+                        { "props", slot.CompactCount + slot.CompoundCount },
+                    });
+                }
+                for (std::size_t i = 0; i < world->Slots.size(); ++i)
+                {
+                    const auto& slot = units[i];
+                    result["slots"].push_back({ { "resident", slot.Resident }, { "requested", slot.Requested }, { "active", slot.Active != 0 }, { "settled", slot.IsSettled() }, { "generation", units.GetGeneration(i) } });
+                }
             }
             for (const auto& box : tools.GetScene().GetBoxes())
             {

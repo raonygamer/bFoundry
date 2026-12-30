@@ -1,5 +1,7 @@
 #include <foundry/debug/UnitDirector.hpp>
 
+#include <foundry/fixes/UnitResidency.hpp>
+
 #include <numbers>
 #include <utility>
 
@@ -102,7 +104,7 @@ namespace foundry::debug
         auto* world = LevelRegistry::Ready();
         if (!installed || visiting || deferred || !ValidUnit(world, unit) || (world->Unit % 2) == (unit % 2))
             return false;
-        if (!load && world->Slots[1 - world->GetSlot()].Resident != unit)
+        if ((load && fixes::UnitResidency::IsResident(*world, unit)) || (!load && world->Slots[1 - world->GetSlot()].Resident != unit))
             return false;
         if (!Request(*world, load ? unit : -1))
             return false;
@@ -115,12 +117,22 @@ namespace foundry::debug
         auto* world = LevelRegistry::Ready();
         if (!ValidUnit(world, unit) || world->Transition || scene.IsActive())
             return false;
+        const auto move = [&](const std::array<float, 4>& pose)
+        {
+            return placement.Move(world->Local, { pose[0], pose[1], pose[2] }, pose[3] * (std::numbers::pi_v<float> / 180.f));
+        };
+        if (const auto* start = fixes::UnitResidency::GetStart(*world, unit))
+        {
+            if (!move(*start))
+                return false;
+            visiting = 0;
+            return true;
+        }
         for (const auto& slot : world->Slots)
         {
             if (slot.State != black::UnitSlot::Ready || !slot.IsSettled() || slot.Resident != unit || !slot.Stage || !slot.Stage->Spawn)
                 continue;
-            const auto& p = slot.Stage->Spawn->Placement;
-            if (!placement.Move(world->Local, { p[0], p[1], p[2] }, p[3] * (std::numbers::pi_v<float> / 180.f)))
+            if (!move(slot.Stage->Spawn->Placement))
                 return false;
             visiting = unit == world->Unit ? 0 : unit;
             return true;

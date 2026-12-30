@@ -96,7 +96,7 @@ The following commands share F7's title-thread services. Send them while the gam
 | `settings` | Root entries, or rows and available commands for a `path` array of indices |
 | `hooks` | Registration IDs, addresses, kinds, owner, state and editability |
 | `enemies`, `spawns` | AI slots, states and targets, or independent source records from this mission |
-| `scene` | Platform state, box handles and poses, current one-based `unit`, total `units`, streaming `slots` and `available_props` in car, metal order |
+| `scene` | Platform state, box handles and poses, current one-based `unit`, total `units`, streaming `slots`, the `retention` flag, earlier units in `retained` (resident number, sectors and props), and `available_props` in car, metal order. A nonzero `generation` identifies the same load across both lists. |
 
 ### Title changes
 
@@ -121,7 +121,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | `experiment` | `action=start`, `reset` or `clear`. Clear removes test fixtures and returns the player in a campaign mission. Checkerboard retains its ground. |
 | `experiment` | `action=prop` with `model` 0 for car or 1 for metal, and `position` at the contact point. `clear_props` releases the placed instances. Checkerboard only. |
 | `experiment` | `action=pickup` with `position`, zero-based `variant` and `kind` (0 health, 1 ammo, 2 equipment, 3 objective, 4 attachment). Availability depends on the catalog. |
-| `experiment` | `action=load`, `unload`, `teleport` or `travel` with a one-based `unit`. A successful load or unload queues work. Check `scene.slots` for completion. Travel restarts the mission at the requested unit. |
+| `experiment` | `action=load`, `unload`, `teleport` or `travel` with a one-based `unit`. A successful load or unload queues work. Check `scene.slots` for completion. Teleport also accepts [retained units](unit-residency.md) and keeps mission progress. Travel restarts the mission at the requested unit. |
 | `experiment` | `action=add` with `position`, `half` and optional `fixed` and `heading`. Half extents are local. Heading defaults to zero radians and turns +Z towards +X about the vertical axis. Use returned `id` with `move` and `position`, or with `remove`. |
 
 To navigate settings, start at `settings`. The first entry in `path` is a root index. Each later entry is a child row index. Check the returned label, availability and step support. Direction -1 steps left, 1 steps right and 0 confirms. For example, if root 3 is Display and row 2 is FPS Counter, toggle it with the following command.

@@ -60,6 +60,9 @@ namespace black
         Padding<0xC64 - 10 * sizeof(StreamJob)> UnknownC58; ///< Stream handles.
         Dictionaries Models;                                ///< Active stage dictionaries.
 
+        /// Clears dictionary and cache entries belonging to the arena before its reset at 0x1FBA2E.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Resources>>, std::uint32_t)>::Resolved ForgetArena;
+
         /// Finds a model in the active dictionaries.
         ///
         /// @note (resources, key low and high): ret 0xC, or null when no dictionary has it. The held and dropped

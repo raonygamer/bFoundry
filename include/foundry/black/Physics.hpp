@@ -368,16 +368,36 @@ namespace black
     static_assert(offsetof(CharacterCollider, Owner) == 0x30 && offsetof(CharacterCollider, Assembly) == 0x34);
     static_assert(offsetof(CharacterCollider, Dynamic) == 0x3C && sizeof(CharacterCollider) == 0x50);
 
+    struct PhysicsDefinition;
+
+    /// Compound props in a bank can share a single static body at 0xDC42C.
+    struct PhysicsGroup
+    {
+        GPointer<void> Members;                 ///< Array of eight-byte entries at 0xDECAB.
+        GPointer<PhysicsDefinition> Definition; ///< Assembly description created at 0xDED19.
+        GPointer<PhysicsAssembly> Assembly;     ///< Shared body created at 0xDEE4F.
+        std::uint16_t Capacity;                 ///< Maximum number of members.
+        std::uint16_t Count;                    ///< Reset at 0x1D36A3 on each new unit.
+
+        /// Constructs the group using the selected level arena, ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<PhysicsGroup>>, std::uint32_t)>::Resolved Construct;
+    };
+
+    static_assert(sizeof(PhysicsGroup) == 0x10 && offsetof(PhysicsGroup, Count) == 0xE);
+
     /// Entry point for the current simulation.
     struct PhysicsSystem
     {
-        GPointer<PhysicsSolver> Active;               ///< Solver in use by the level.
-        Padding<0x50 - 4> Unknown4;                   ///< Unit collision registrations.
-        std::array<PropCollider, 110> Props;          ///< Single-body prop registrations, 0xDF530.
-        std::array<std::uint8_t, 110> PropUsed;       ///< Occupancy scanned at 0xDC2B1.
-        Padding<0x2320 - 0x231E> Unknown231E;         ///< Collider alignment.
-        std::array<CharacterCollider, 20> Characters; ///< Character registrations scanned by 0xDBBE8.
-        std::array<std::uint8_t, 20> Used;            ///< Parallel occupancy flags tested at 0xDF410.
+        GPointer<PhysicsSolver> Active;                                 ///< Solver in use by the level.
+        GPointer<PhysicsDefinition> MeshDefinition;                     ///< Shared description passed to the mesh constructor.
+        std::array<std::array<GPointer<PhysicsAssembly>, 2>, 4> Meshes; ///< Four pairs at 0xDC3B8.
+        std::array<PhysicsGroup, 2> Groups;                             ///< Shared compound bodies, one per streaming bank.
+        Padding<0x50 - 0x48> Unknown48;                                 ///< Collider alignment.
+        std::array<PropCollider, 110> Props;                            ///< Single-body prop registrations, 0xDF530.
+        std::array<std::uint8_t, 110> PropUsed;                         ///< Occupancy scanned at 0xDC2B1.
+        Padding<0x2320 - 0x231E> Unknown231E;                           ///< Collider alignment.
+        std::array<CharacterCollider, 20> Characters;                   ///< Character registrations scanned by 0xDBBE8.
+        std::array<std::uint8_t, 20> Used;                              ///< Parallel occupancy flags tested at 0xDF410.
 
         /// Parallel body ownership table cleared at 0xDD371, read at 0xE0CCB and 0xE0CF4.
         using OwnerTable = std::array<GPointer<void>, 166>;
@@ -406,6 +426,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(PhysicsSystem, Meshes) == 8 && offsetof(PhysicsSystem, Groups) == 0x28);
     static_assert(offsetof(PhysicsSystem, Props) == 0x50 && offsetof(PhysicsSystem, PropUsed) == 0x22B0);
     static_assert(offsetof(PhysicsSystem, Characters) == 0x2320 && offsetof(PhysicsSystem, Used) == 0x2960);
 }

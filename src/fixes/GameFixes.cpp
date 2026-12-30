@@ -13,6 +13,7 @@
 #include <foundry/fixes/ProfileMessages.hpp>
 #include <foundry/fixes/SoundCountdowns.hpp>
 #include <foundry/fixes/StreamSlots.hpp>
+#include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/fixes/Weapons.hpp>
 #include <foundry/script/UnitLoader.hpp>
 
@@ -28,6 +29,7 @@ namespace foundry::fixes
         RunDiscJobsBackToBack(hooks);
         EmptyPoolsAfterFrames(hooks);
         PhysicsCapacity::Install(hooks);
+        UnitResidency::Install(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);

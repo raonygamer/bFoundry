@@ -1,0 +1,211 @@
+#include <foundry/fixes/UnitResidency.hpp>
+
+#include <foundry/HookGroup.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Game.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+
+namespace foundry::fixes
+{
+    namespace
+    {
+        using bjit::guest::Register;
+        using bjit::hook::InstructionContext;
+        using black::UnitSlot;
+        using black::World;
+        using game::CodeSite;
+
+        /// Each pair designates a completed traversal and its per-unit body. The regular
+        /// slots are visited first, including their active checks and any short-circuit hit.
+        constexpr CodeSite TraceEnd = { 0x001DB11F, "F6 C1 6F 74 69 8D 54 24 20 52 68 ? ? ? ? 8B C2" };
+        constexpr CodeSite TraceUnit = { 0x001DB0C2, "8A 43 30 84 C0 74 3F 8A 45 14 84 C0 8D 44 24 20 74 16" };
+        constexpr CodeSite VisibilityEnd = { 0x001D6EBB, "F6 C3 6F 74 18 8D 54 24 10 52 68 ? ? ? ?" };
+        constexpr CodeSite VisibilityUnit = { 0x001D6E65, "8A 46 38 84 C0 74 3B 8A 45 14 84 C0 74 19 8B D3" };
+        constexpr CodeSite SweepEnd = { 0x001BEAB0, "8A 44 24 13 5D 5B 5F 5E 83 C4 24 C2 14 00" };
+        constexpr CodeSite SweepUnit = { 0x001BE970, "8A 83 38 F9 FF FF 84 C0 0F 84 ? ? ? ? 8B 44 24 44 33 ED" };
+        constexpr CodeSite OverlapEnd = { 0x001CDCCB, "8B 5D 08 8B 75 0C 8B 43 58 8D 94 24 A0 00 00 00 52 51" };
+        constexpr CodeSite OverlapUnit = { 0x001CDBF0, "8A 86 38 F9 FF FF 84 C0 0F 84 ? ? ? ? 8B 45 10" };
+        constexpr CodeSite SegmentEnd = { 0x001D3C0A, "8B 4D 08 F6 C1 6F 74 77 8A 44 24 1B 84 C0 74 08" };
+        constexpr CodeSite SegmentUnit = { 0x001D3B9B, "8B 48 0C 8B 79 08 8D 94 24 C0 00 00 00 52" };
+        constexpr CodeSite RayEnd = { 0x001D8F1A, "8A 44 24 17 84 C0 74 63 0F 28 4C 24 20 0F 28 16" };
+        constexpr CodeSite RayUnit = { 0x001D8E34, "8B 48 0C 8B 79 08 8D 94 24 E0 00 00 00 52" };
+        constexpr CodeSite ColourEnd = { 0x001D6882, "8A 44 24 0F 5F 5E 5B 8B E5 5D C2 10 00" };
+        constexpr CodeSite ColourUnit = { 0x001D6491, "83 38 1C 0F 85 ? ? ? ? 8B 40 0C 8B 70 0C 85 F6" };
+        constexpr CodeSite LightEnd = { 0x001D6C22, "8A 44 24 1B 5F 5E 5B 8B E5 5D C2 08 00" };
+        constexpr CodeSite LightUnit = { 0x001D68DE, "83 38 1C 0F 85 ? ? ? ? 8B 50 0C 8B 72 0C 85 F6" };
+
+        /// Frames at ESP when each pointer-based loop falls through.
+        struct TraceFrame
+        {
+            Padding<0x18> Unknown0;  ///< Trace flags and temporary hit.
+            std::uint32_t Remaining; ///< Countdown at 0x1DB119.
+        };
+
+        struct VisibilityFrame
+        {
+            Padding<0xC> Unknown0; ///< Saved registers.
+            std::uint32_t Index;   ///< Ascending counter at 0x1D6EB5.
+        };
+
+        struct MeshFrame
+        {
+            Padding<0x1C> Unknown0;                 ///< Working data for one mesh.
+            GPointer<const black::UnitMesh> Meshes; ///< Restored by the inner loop.
+            std::uint32_t Counter;                  ///< Countdown at 0x1BEAA6 or ascending index at 0x1CDCBD.
+        };
+
+        /// The loop saves its colour index at ESP+30 while EBX holds colour channels.
+        struct ColourLocals
+        {
+            Padding<0x30> Unknown0; ///< Working colour and position.
+            std::uint32_t Index;    ///< Restored at 0x1D6868.
+        };
+
+        /// Frame at EBP for the four arguments of the per-unit colour lookup.
+        struct ColourFrame
+        {
+            Padding<0x14> Unknown0; ///< Saved registers and first three arguments.
+            std::int32_t Unit;      ///< Specific unit requested at 0x1D6430 or negative for all.
+        };
+
+        /// @return Additional, already active scenery on the title thread.
+        std::span<const UnitSlot> Retained() noexcept
+        {
+            const auto* world = World::Get();
+            return world ? UnitResidency::GetRetained(*world) : std::span<const UnitSlot>();
+        }
+
+        /// Checks the cursor for the regular banks. No work is repeated when the additional
+        /// pass itself finishes, or when the caller's mask omitted terrain entirely.
+        ///
+        /// @param cursor Current guest address.
+        /// @param field Offset visited within each slot.
+        /// @return Whether the cursor reached the end of the world's own pair.
+        bool Finished(bjit::guest::Address cursor, std::size_t field) noexcept
+        {
+            const auto* world = World::Get();
+            const auto end = GPointer<const UnitSlot>::Of(world->Slots.data()) + world->Slots.size();
+            return cursor == end.GetAddress() + field;
+        }
+
+        /// Both mesh traversals use the same frame slots but opposite counting directions.
+        ///
+        /// @param context State on leaving the outer bank loop.
+        /// @param sweep Whether the query decrements a count in EBX's traversal.
+        void ContinueMeshes(InstructionContext& context, bool sweep)
+        {
+            const auto retained = Retained();
+            auto& cursor = context.GetRegister(sweep ? Register::EBX : Register::ESI);
+            if (retained.empty() || !Finished(cursor, offsetof(UnitSlot, Meshes)))
+            {
+                return;
+            }
+            const GPointer<MeshFrame> frame(context.GetRegister(Register::ESP));
+            frame->Meshes = GPointer<const black::UnitMesh>::Of(retained.front().Meshes.data());
+            cursor = frame->Meshes.GetAddress();
+            const auto count = static_cast<std::uint32_t>(retained.size());
+            // The ascending loop increments a signed index and stops at two. Its address
+            // comes directly from the cursor, independently of the starting index.
+            frame->Counter = sweep ? count : 2u - count;
+            context.ContinueAt(sweep ? SweepUnit.Address : OverlapUnit.Address);
+        }
+
+        /// The indexed loops already advance their counter through the frame. Enter with
+        /// EAX pointing to the next slot, bypassing the native two-slot address calculation.
+        ///
+        /// @param context State after incrementing the loop counter.
+        /// @param target First instruction that reads the chosen slot.
+        void ContinueIndexed(InstructionContext& context, const CodeSite& target)
+        {
+            const auto retained = Retained();
+            const auto index = context.GetRegister(Register::EAX) - 2u;
+            if (index < retained.size())
+            {
+                context.GetRegister(Register::EAX) = GPointer<const UnitSlot>::Of(&retained[index]).GetAddress();
+                context.ContinueAt(target.Address);
+            }
+        }
+
+        /// @param context End of the regular colour query, with the bank number in EBX.
+        void ContinueColour(InstructionContext& context)
+        {
+            const auto retained = Retained();
+            auto& cursor = context.GetRegister(Register::EBX);
+            const auto index = cursor - 2u;
+            if (index >= retained.size())
+            {
+                return;
+            }
+            const GPointer<ColourFrame> frame(context.GetRegister(Register::EBP));
+            for (auto i = index; i < retained.size(); ++i)
+            {
+                const auto& slot = retained[i];
+                if (frame->Unit < 0 || frame->Unit == slot.Resident)
+                {
+                    cursor = i + 2u;
+                    const GPointer<ColourLocals> locals(context.GetRegister(Register::ESP));
+                    locals->Index = cursor;
+                    context.GetRegister(Register::EAX) = GPointer<const UnitSlot>::Of(&slot).GetAddress();
+                    context.ContinueAt(ColourUnit.Address);
+                    return;
+                }
+            }
+        }
+    }
+
+    bool UnitResidency::InstallQueries(HookGroup& hooks)
+    {
+        constexpr std::array Sites = { TraceEnd, TraceUnit, VisibilityEnd, VisibilityUnit, SweepEnd, SweepUnit, OverlapEnd, OverlapUnit, SegmentEnd, SegmentUnit, RayEnd, RayUnit, ColourEnd, ColourUnit, LightEnd, LightUnit };
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "retained unit queries", Sites))
+        {
+            return false;
+        }
+        hooks.HookInstruction(TraceEnd.Address, [](InstructionContext& context)
+        {
+            const auto retained = Retained();
+            auto& cursor = context.GetRegister(Register::EBX);
+            if (!retained.empty() && Finished(cursor, offsetof(UnitSlot, Resident)))
+            {
+                const GPointer<TraceFrame> frame(context.GetRegister(Register::ESP));
+                frame->Remaining = static_cast<std::uint32_t>(retained.size());
+                cursor = GPointer<const std::int32_t>::Of(&retained.front().Resident).GetAddress();
+                context.ContinueAt(TraceUnit.Address);
+            }
+        });
+        hooks.HookInstruction(VisibilityEnd.Address, [](InstructionContext& context)
+        {
+            const auto retained = Retained();
+            auto& cursor = context.GetRegister(Register::ESI);
+            if (!retained.empty() && Finished(cursor, 0))
+            {
+                const GPointer<VisibilityFrame> frame(context.GetRegister(Register::ESP));
+                frame->Index = 2u - static_cast<std::uint32_t>(retained.size());
+                cursor = GPointer<const UnitSlot>::Of(retained.data()).GetAddress();
+                context.ContinueAt(VisibilityUnit.Address);
+            }
+        });
+        hooks.HookInstruction(SweepEnd.Address, [](InstructionContext& context)
+        {
+            ContinueMeshes(context, true);
+        });
+        hooks.HookInstruction(OverlapEnd.Address, [](InstructionContext& context)
+        {
+            ContinueMeshes(context, false);
+        });
+        hooks.HookInstruction(SegmentEnd.Address, [](InstructionContext& context)
+        {
+            ContinueIndexed(context, SegmentUnit);
+        });
+        hooks.HookInstruction(RayEnd.Address, [](InstructionContext& context)
+        {
+            ContinueIndexed(context, RayUnit);
+        });
+        hooks.HookInstruction(ColourEnd.Address, &ContinueColour);
+        hooks.HookInstruction(LightEnd.Address, [](InstructionContext& context)
+        {
+            ContinueIndexed(context, LightUnit);
+        });
+        return true;
+    }
+}

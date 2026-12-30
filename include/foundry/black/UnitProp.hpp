@@ -9,6 +9,7 @@ namespace black
 
     struct PhysicsAssembly;
     struct PhysicsSystem;
+    struct PhysicsGroup;
     struct UnitProp;
     struct World;
 
@@ -155,7 +156,9 @@ namespace black
 
         Padding<0x1A0 - 0x13C> Unknown13C; ///< Compound components.
         GPointer<Component> Parts;         ///< Damage table.
-        Padding<0x1F5 - 0x1A4> Unknown1A4; ///< Component metadata.
+        Padding<0x1B8 - 0x1A4> Unknown1A4; ///< Component metadata.
+        GPointer<PhysicsGroup> Group;      ///< Shared body chosen at 0x1D1A89, null for an independent prop.
+        Padding<0x1F5 - 0x1BC> Unknown1BC; ///< Component state.
         std::uint8_t Count;                ///< Table length.
         Padding<0x200 - 0x1F6> Unknown1F6; ///< Trailing flags.
         /// Damages one component of the compound prop in EAX.
@@ -177,5 +180,6 @@ namespace black
     static_assert(offsetof(UnitProp, Position) == 0xA0 && offsetof(UnitProp, Physics) == 0xB4);
     static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, ImpactSide) == 0x124 && offsetof(UnitProp, Active) == 0x13B);
     static_assert(sizeof(CompactProp) == 0x1D0 && sizeof(CompoundProp) == 0x200);
+    static_assert(offsetof(CompoundProp, Group) == 0x1B8);
     static_assert(offsetof(CompactProp, State) == 0x1A4 && offsetof(CompoundProp, Parts) == 0x1A0 && offsetof(CompoundProp, Count) == 0x1F5);
 }

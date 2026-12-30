@@ -1,0 +1,40 @@
+# Mission residency
+
+BLACK USA, default.xbe SHA-1 `c5bfed25449c8212d7a976f15246e87ead57713f`. Addresses below are hexadecimal guest addresses. The runtime resolves functions by release and checks the instruction sequences before installing the handover and terrain hooks.
+
+## What stays in the world
+
+The mission advances in its original order. It still has two script banks, with the current unit in one and a successor warming up in the other. When the successor takes over, [UnitResidency](../include/foundry/fixes/UnitResidency.hpp) keeps the old terrain, sectors, prop instances, current destruction state and collision in place. The old script, actor and sound cleanup still runs. Returning to the area does not restart the mission or replay its script. The last two active units can still exchange script events.
+
+A mod on the title thread can query `IsEnabled(world)` and `IsResident(world, unit)` or enumerate `GetRetained(world)`. The latter contains only the additional units, in the order the game handed them over. Each entry borrows the original scenery until teardown. Its stage and trigger pointers are null. Use `GetStart(world, unit)` for a saved starting pose. Do not send these descriptors back through the loader or activation routines.
+
+For frame capture, `auto units = UnitResidency::Capture(world)` exposes `units.GetSize()` and `units[index]`. The regular pair comes first, followed by retained units. Check each slot's state and geometry. A nonzero `units.GetGeneration(index)` identifies one load even when ownership moves to a different index. The same file loaded again receives a fresh identity. Build an owned frame snapshot on the title thread before handing anything to a worker or renderer.
+
+The debug HTTP `scene` response includes `retention` and a `retained` array with the unit number, sector count and prop count. `experiment` with action `teleport` can visit these units without using a spare slot. Action `travel` still requests a mission restart.
+
+## Ownership and timing
+
+1. The level loader builds a unit in one of two pairs of arenas. The slot fields at +28 and +2C select its geometry and stage descriptors in the level allocator. The prop pass at 1D62FF owns the current allocator selection on the disc thread. At this point the runtime can prepare a spare compound group and four mesh assemblies with the title's constructors, in private guest storage. The original allocation context is restored before the regular prop pass.
+2. A forward handover at 1F115B advances the unit number and requests the next file in the outgoing slot. A matching deactivation reserves both replacement arenas before any part of cleanup changes. During this call only, the sector removal at 1EB223, prop removal at 1EB293 and static body removal at 1EB344 are deferred until mission exit. The earlier [prop arrays](prop-pools.md) and spatial nodes keep their guest addresses.
+3. Each retained unit owns a descriptor with the four mesh shapes at +700. The previous assemblies remain registered. Their fixture pointers follow the stable shapes, and compound props keep a stable reference to their original group. The physical manager receives the fresh group and assemblies for the next load.
+4. Upon a successful slot release, both old arena ranges are removed from the resource lookup before publishing new empty descriptors. The loader can then reuse the same arena numbers. Earlier geometry, models and textures stay at their original addresses.
+5. World unload at 1EBD60 first unlinks additional entities and detaches their solver registrations in reverse order. After regular cleanup the runtime removes the last cache entries, waits for submitted frames through the title's arena reset and restores the original bank allocations. Only then are the additional pages released.
+
+Scenery entities retain their regular world-list membership. The following terrain loops also need the extra descriptors. Each extension runs after the two regular banks, preserving the title's masks, filters and early hits.
+
+| Query | Loop body | End |
+|---|---|---|
+| Trace | 1DB0C2 | 1DB11F |
+| Visibility | 1D6E65 | 1D6EBB |
+| Mesh sweep | 1BE970 | 1BEAB0 |
+| Mesh overlap | 1CDBF0 | 1CDCCB |
+| Segment | 1D3B9B | 1D3C0A |
+| Ray | 1D8E34 | 1D8F1A |
+| Colour | 1D6491 | 1D6882 |
+| Light | 1D68DE | 1D6C22 |
+
+## Limits
+
+Descriptor count comes from the mission definition and the available physics registrations. The game still uses 32-bit addresses. The GPU-visible portion of the extra guest memory spans 84000000 through 87FFFFFF and shares its address space with audio. Each handover reserves the sizes declared by the original level allocator, keeping the next two streams disjoint and aligned. If the next reservation fails, previously retained units stay available and subsequent handovers use the ordinary two banks.
+
+The physics solver has intrusive pointers into contiguous tables and 16-bit broad-phase links. It grows at an empty mission boundary. [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) accounts for four meshes and one compound body per extra unit, plus character, pickup and prop allowances from the mission's unit count. Call `Request(characters, props)` before the next mission to raise the minimums. Query the resulting capacities after loading and use the admission checks for a physical character or dropped item.
