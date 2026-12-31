@@ -53,6 +53,7 @@ namespace foundry::arsenal
         /// Inventory in its Character.
         constexpr Address InCharacter = offsetof(Character, Carried);
 
+        /// Instructions that access ammunition by kind in an inventory.
         constexpr std::array<ReserveSite, 20> Reserves = {
             {
                 { { { 0x001BAADF }, "0F B7 04 42 0F B6 49 60 99 F7 F9" }, Register::EDX, Register::EAX },
@@ -160,17 +161,17 @@ namespace foundry::arsenal
         return type ? type->Limit : 0;
     }
 
-    std::uint16_t AmmoRegistry::GetReserve(const Inventory& inventory, std::uint32_t kind) const noexcept
+    std::uint16_t AmmoRegistry::GetReserve(const black::Inventory& inventory, std::uint32_t kind) const noexcept
     {
         return kind < RetailKinds ? inventory.Ammo[kind] : Load(Of(inventory), kind);
     }
 
-    std::uint32_t AmmoRegistry::GetReserve(const Loadout& loadout, std::uint32_t kind) const noexcept
+    std::uint32_t AmmoRegistry::GetReserve(const black::Loadout& loadout, std::uint32_t kind) const noexcept
     {
         return kind < RetailKinds ? loadout.Ammo[kind] : Load(Of(loadout), kind);
     }
 
-    std::uint16_t AmmoRegistry::SetReserve(Inventory& inventory, std::uint32_t kind, std::uint32_t rounds)
+    std::uint16_t AmmoRegistry::SetReserve(black::Inventory& inventory, std::uint32_t kind, std::uint32_t rounds)
     {
         const auto count = static_cast<std::uint16_t>(std::min<std::uint32_t>(rounds, GetLimit(kind)));
         if (kind < RetailKinds)
@@ -180,7 +181,7 @@ namespace foundry::arsenal
         return count;
     }
 
-    std::uint32_t AmmoRegistry::SetReserve(Loadout& loadout, std::uint32_t kind, std::uint32_t rounds)
+    std::uint32_t AmmoRegistry::SetReserve(black::Loadout& loadout, std::uint32_t kind, std::uint32_t rounds)
     {
         const auto count = static_cast<std::uint16_t>(std::min<std::uint32_t>(rounds, GetLimit(kind)));
         if (kind < RetailKinds)
