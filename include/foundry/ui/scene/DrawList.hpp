@@ -3,11 +3,14 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/ui/scene/Geometry.hpp>
+#include <foundry/ui/scene/Path.hpp>
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace foundry::interface
@@ -43,8 +46,9 @@ namespace foundry::ui::scene
                 TexturedTriangle,
                 /// Cuts what follows to a rectangle, within the clips before it, until its ClipEnd.
                 Clip,
-                ClipEnd,    ///< Return to the enclosing clip.
-                NativeImage ///< Presentation-owned image occupying a transformed rectangle.
+                ClipEnd,     ///< Return to the enclosing clip.
+                NativeImage, ///< Presentation-owned image occupying a transformed rectangle.
+                Path         ///< Figure with smooth edges, its transform to canvas units in Values.
             };
 
             Kind Type = Kind::Rectangle; ///< Operation to issue at this position in the list.
@@ -52,11 +56,11 @@ namespace foundry::ui::scene
             TextFont Font = {};          ///< Font selection retaining a borrowed native face if present.
             Colour Tint = {};            ///< Final RGBA for a shape, line, image or text.
             /// Packed canvas geometry for a box (left, top, width, height), three vertices, a segment with its
-            /// width or a line of text (left, top, size).
+            /// width, a line of text (left, top, size) or a path's transform in Affine's order.
             std::array<float, 6> Values = {};
             /// Three pairs of texture coordinates matching the triangle corners.
             std::array<float, 6> UV = {};
-            std::uint32_t Texture = 0; ///< Title texture address or native image handle, according to Type.
+            std::uint32_t Texture = 0; ///< Title texture address, native image handle or index of a path, according to Type.
             /// Byte offset of a line in the shared character buffer.
             std::uint32_t TextStart = 0;
             std::uint32_t TextLength = 0; ///< Number of UTF-8 bytes in the line.
@@ -67,6 +71,7 @@ namespace foundry::ui::scene
         {
             commands.clear();
             characters.clear();
+            paths.clear();
         }
 
         /// Checks for work awaiting replay.
@@ -145,6 +150,17 @@ namespace foundry::ui::scene
             commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
         }
 
+        /// Records a figure whose edges are smoothed at the display's resolution.
+        ///
+        /// @param path Figure kept until the list is cleared.
+        /// @param transform From the figure's units to canvas units.
+        /// @param colour Final RGBA.
+        void Fill(std::shared_ptr<const scene::Path> path, const Affine& transform, Colour colour)
+        {
+            commands.push_back({ .Type = Command::Kind::Path, .Tint = colour, .Values = { transform.A, transform.B, transform.C, transform.D, transform.X, transform.Y }, .Texture = static_cast<std::uint32_t>(paths.size()) });
+            paths.push_back(std::move(path));
+        }
+
         /// Restricts subsequent commands to the intersection with the current clip.
         ///
         /// @param box Canvas rectangle active until EndClip.
@@ -165,12 +181,18 @@ namespace foundry::ui::scene
         void Append(const DrawList& other)
         {
             const auto offset = static_cast<std::uint32_t>(characters.size());
+            const auto firstPath = static_cast<std::uint32_t>(paths.size());
             characters.append(other.characters);
+            paths.insert(paths.end(), other.paths.begin(), other.paths.end());
             const std::size_t first = commands.size();
             commands.insert(commands.end(), other.commands.begin(), other.commands.end());
             for (std::size_t index = first; index < commands.size(); index++)
             {
                 commands[index].TextStart += offset;
+                if (commands[index].Type == Command::Kind::Path)
+                {
+                    commands[index].Texture += firstPath;
+                }
             }
         }
 
@@ -188,5 +210,7 @@ namespace foundry::ui::scene
     private:
         std::vector<Command> commands; ///< Ordered replay stream reused across frames.
         std::string characters;        ///< UTF-8 bytes shared by text commands through offsets.
+        /// Figures shared with the components that recorded them.
+        std::vector<std::shared_ptr<const Path>> paths;
     };
 }

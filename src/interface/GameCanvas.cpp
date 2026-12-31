@@ -66,6 +66,14 @@ namespace foundry::interface
     {
     }
 
+    GameCanvas::~GameCanvas()
+    {
+        if (foundry::host::Presentation* const presentation = foundry::GetHost().Presentation; white != 0 && presentation)
+        {
+            presentation->DestroyNativeImage(white);
+        }
+    }
+
     std::array<std::uint32_t, 2> GameCanvas::GetViewport() noexcept
     {
         const black::Viewport& view = (*black::Display::ActiveViewport);
@@ -546,6 +554,61 @@ namespace foundry::interface
         presentation->DrawNative(image, std::array{ a, b, c, b, d, c }, clip);
     }
 
+    void GameCanvas::Fill(const ui::scene::Path& path, const ui::scene::Affine& transform, Colour colour)
+    {
+        if (!inPass || path.IsEmpty() || colour[3] <= 0.f)
+        {
+            return;
+        }
+        figureVertices.clear();
+        foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
+        const auto [width, height] = GetViewport();
+        const auto [targetWidth, targetHeight] = presentation ? presentation->GetInterfaceSize() : std::array<std::uint32_t, 2>();
+        if (width == 0 || height == 0)
+        {
+            return;
+        }
+        if (white == 0 && presentation && targetWidth != 0 && targetHeight != 0)
+        {
+            white = presentation->CreateNativeImage(1, 1);
+            if (white != 0)
+            {
+                constexpr std::uint32_t Texel = 0xFFFFFFFF;
+                presentation->UpdateNativeImage(white, std::as_bytes(std::span(&Texel, 1)), sizeof(Texel));
+            }
+        }
+        if (white == 0 || targetWidth == 0 || targetHeight == 0)
+        {
+            path.Tessellate(transform, figureVertices);
+            for (std::size_t i = 0; i + 2 < figureVertices.size(); i += 3)
+            {
+                if (figureVertices[i].Coverage + figureVertices[i + 1].Coverage + figureVertices[i + 2].Coverage == 3.f)
+                {
+                    Triangle(figureVertices[i].Position.X, figureVertices[i].Position.Y, figureVertices[i + 1].Position.X, figureVertices[i + 1].Position.Y, figureVertices[i + 2].Position.X, figureVertices[i + 2].Position.Y, colour);
+                }
+            }
+            return;
+        }
+        if (!nativeBatch.empty())
+        {
+            FlushNative();
+        }
+        if (figureBatch.empty() && *black::Batch2D::VertexCount != 0)
+        {
+            // What the game has batched goes first.
+            black::Batch2D::Flush();
+        }
+        // Tessellated in the interface's pixels, for the edges to fade over one of them.
+        const float targetAcross = static_cast<float>(targetWidth) / static_cast<float>(width);
+        const float targetDown = static_cast<float>(targetHeight) / static_cast<float>(height);
+        path.Tessellate(ui::scene::Affine::Scaling({ unit * narrow * targetAcross, unit * targetDown }) * transform, figureVertices);
+        for (const ui::scene::Path::Vertex& corner : figureVertices)
+        {
+            const std::uint32_t tint = PackedColour({ colour[0], colour[1], colour[2], colour[3] * corner.Coverage });
+            figureBatch.push_back({ corner.Position.X / targetAcross, corner.Position.Y / targetDown, 0.5f, 0.5f, tint });
+        }
+    }
+
     void GameCanvas::NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont)
     {
         foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
@@ -577,6 +640,10 @@ namespace foundry::interface
             }
             nativeFont = &runtimeFont;
             nativeGeneration = runtimeFont.GetGeneration();
+        }
+        if (!figureBatch.empty())
+        {
+            FlushNative();
         }
         glyphs.clear();
         runtimeFont.Layout(text, size, pixels, glyphs);
@@ -622,6 +689,16 @@ namespace foundry::interface
 
     void GameCanvas::FlushNative()
     {
+        if (!figureBatch.empty())
+        {
+            const foundry::host::nv2a::NativeClip clip = GetNativeClip();
+            foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
+            if (presentation && clip.Left < clip.Right && clip.Top < clip.Bottom)
+            {
+                presentation->DrawNative(white, figureBatch, clip);
+            }
+            figureBatch.clear();
+        }
         if (nativeBatch.empty())
         {
             return;

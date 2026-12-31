@@ -26,8 +26,9 @@ namespace foundry::ui::scene
         friend class DrawList;
         /// @param command Geometry, clipping or text command.
         /// @param line Text bytes for a text command.
+        /// @param path Figure of a path command, null for others.
         /// @return False for a title-only resource.
-        bool Emit(const DrawList::Command& command, std::string_view line);
+        bool Emit(const DrawList::Command& command, std::string_view line, const Path* path);
         /// @param position Pixel coordinates.
         /// @param uv Atlas coordinates in texels, defaulting to the white corner.
         void Vertex(Point position, Point uv = { 0.5f, 0.5f });
@@ -45,6 +46,7 @@ namespace foundry::ui::scene
         std::shared_ptr<const foundry::host::render::DirectImage> image; ///< Last immutable upload.
         std::uint64_t revision = 0;                                      ///< Font revision of image.
         foundry::host::render::DirectFrame frame;                        ///< Picture under construction.
+        std::vector<Path::Vertex> corners;                               ///< One figure's triangles, kept to reuse its storage.
         float factor = 1.f;                                              ///< Pixel scale.
         std::uint32_t colour = 0;                                        ///< Current tint in RGBA byte order.
         bool newClip = false;                                            ///< Start a new batch with the next visible primitive.

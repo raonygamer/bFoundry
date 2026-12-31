@@ -383,6 +383,7 @@ add_library(bFoundry SHARED
     src/ui/scene/components/ButtonSelector.cpp
     src/ui/scene/components/Fill.cpp
     src/ui/scene/components/RulerTicks.cpp
+    src/ui/scene/components/Shape.cpp
     src/ui/scene/blueprints/ButtonPromptBlueprint.cpp
     src/ui/scene/blueprints/RulerBlueprint.cpp
     src/ui/scene/components/Image.cpp
@@ -394,6 +395,7 @@ add_library(bFoundry SHARED
     src/ui/scene/Navigation.cpp
     src/ui/scene/NodeTree.cpp
     src/ui/scene/Painter.cpp
+    src/ui/scene/Path.cpp
     src/ui/scene/Scene.cpp
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
@@ -554,6 +556,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-posture tests/PostureTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-weapon-voices tests/WeaponVoicesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)

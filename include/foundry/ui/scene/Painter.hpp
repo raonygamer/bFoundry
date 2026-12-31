@@ -3,8 +3,10 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/ui/scene/Geometry.hpp>
+#include <foundry/ui/scene/Path.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 
 namespace foundry::interface
@@ -153,6 +155,14 @@ namespace foundry::ui::scene
         /// @param uv Corresponding texture coordinates from zero to one across and down.
         /// @param colour RGBA colour before painter adjustments.
         void TexturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour);
+
+        /// Fills a figure with smooth edges, whatever the transform.
+        ///
+        /// @param path Figure shared with the recording, skipped where null or empty.
+        /// @param at Where its origin goes in local coordinates.
+        /// @param scale Size of its units in local ones on each axis.
+        /// @param colour RGBA colour before painter adjustments.
+        void Fill(std::shared_ptr<const Path> path, Point at, Point scale, Colour colour);
 
         /// Displays a host image in a title scene, with the current transform, clip and opacity.
         ///

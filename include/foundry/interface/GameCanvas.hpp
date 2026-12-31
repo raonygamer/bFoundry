@@ -6,6 +6,7 @@
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Geometry.hpp>
+#include <foundry/ui/scene/Path.hpp>
 
 #include <foundry/GPointer.hpp>
 
@@ -44,6 +45,8 @@ namespace foundry::interface
         /// @param placement Places the game's HUD, which leaves the canvas's own passes as they
         ///        are.
         GameCanvas(PromptAtlas& promptAtlas, HUDPlacement& placement);
+        /// Retires the image figures are tinted through.
+        ~GameCanvas();
         /// Keeps the active drawing pass and guest scratch storage bound to one canvas.
         GameCanvas(const GameCanvas&) = delete;
         /// Keeps the active drawing pass and guest scratch storage bound to one canvas.
@@ -187,6 +190,15 @@ namespace foundry::interface
         /// @param colour The tint the texture is drawn with.
         void TexturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour);
 
+        /// Fills a figure through bRunner's renderer, its edges fading over one pixel of the interface.
+        ///
+        /// Without a presentation the title's own triangles draw it, with hard edges.
+        ///
+        /// @param path The figure.
+        /// @param transform From its units to the canvas's.
+        /// @param colour The colour it is filled with.
+        void Fill(const ui::scene::Path& path, const ui::scene::Affine& transform, Colour colour);
+
         /// Draws a presentation image in batch order without allocating a texture in title memory.
         ///
         /// @param image Live Presentation::CreateNativeImage handle.
@@ -288,7 +300,9 @@ namespace foundry::interface
         /// @param shadow Whether a black shadow is drawn a unit down and right of it first.
         /// @param runtimeFont The font.
         void NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont);
-        /// Draws the native batch through bRunner and empties it.
+        /// Draws the native text and figures through bRunner and empties their batches.
+        ///
+        /// At most one of the two holds anything, since each starts by drawing the other.
         void FlushNative();
         /// The clips' part in common, in the viewport's pixels.
         ///
@@ -329,5 +343,9 @@ namespace foundry::interface
         /// The native batch's triangles, their places on the image in texels until drawn.
         std::vector<foundry::host::nv2a::NativeVertex> nativeBatch;
         std::vector<text::NativeGlyph> glyphs; ///< A line's glyphs, kept to reuse its storage.
+        /// A single white texel that figures are tinted through, 0 until the first is drawn.
+        std::uint32_t white = 0;
+        std::vector<foundry::host::nv2a::NativeVertex> figureBatch; ///< Figures not drawn yet, in the viewport's pixels.
+        std::vector<ui::scene::Path::Vertex> figureVertices;        ///< One figure's triangles, kept to reuse its storage.
     };
 }

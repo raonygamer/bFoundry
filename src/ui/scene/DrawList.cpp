@@ -29,6 +29,9 @@ namespace foundry::ui::scene
             case Command::Kind::NativeImage:
                 canvas.NativeImage(command.Texture, v, command.Tint);
                 break;
+            case Command::Kind::Path:
+                canvas.Fill(*paths[command.Texture], { v[0], v[1], v[2], v[3], v[4], v[5] }, command.Tint);
+                break;
             case Command::Kind::Clip:
                 canvas.PushClip(v[0], v[1], v[2], v[3]);
                 break;

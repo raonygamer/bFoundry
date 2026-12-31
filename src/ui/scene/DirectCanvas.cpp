@@ -10,7 +10,8 @@ namespace foundry::ui::scene
     {
         for (const auto& command : commands)
         {
-            if (!canvas.Emit(command, std::string_view(characters).substr(command.TextStart, command.TextLength)))
+            const Path* const path = command.Type == Command::Kind::Path ? paths[command.Texture].get() : nullptr;
+            if (!canvas.Emit(command, std::string_view(characters).substr(command.TextStart, command.TextLength), path))
             {
                 return false;
             }
@@ -95,7 +96,7 @@ namespace foundry::ui::scene
         }
     }
 
-    bool DirectCanvas::Emit(const DrawList::Command& command, std::string_view line)
+    bool DirectCanvas::Emit(const DrawList::Command& command, std::string_view line, const Path* path)
     {
         using Kind = DrawList::Command::Kind;
         const auto& v = command.Values;
@@ -174,6 +175,18 @@ namespace foundry::ui::scene
                 colour = tint;
             }
             Glyphs(origin);
+            break;
+        }
+        case Kind::Path: {
+            corners.clear();
+            path->Tessellate(Affine::Scaling({ factor, factor }) * Affine{ v[0], v[1], v[2], v[3], v[4], v[5] }, corners);
+            const auto solid = colour;
+            const float opacity = std::clamp(command.Tint[3], 0.f, 1.f) * 255.f;
+            for (const Path::Vertex& corner : corners)
+            {
+                colour = (solid & 0x00FFFFFF) | static_cast<std::uint32_t>(std::round(opacity * corner.Coverage)) << 24;
+                Vertex(corner.Position);
+            }
             break;
         }
         default:
