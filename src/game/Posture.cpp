@@ -13,7 +13,7 @@ namespace foundry::game
         using black::WeaponBones;
 
         constexpr unsigned Pelvis = 2;                    ///< Common root of the thigh and spine chains.
-        constexpr unsigned Thorax = 6;                     ///< Last spine joint before the two clavicles.
+        constexpr unsigned Thorax = 6;                    ///< Last spine joint before the two clavicles.
         constexpr unsigned Thigh = WeaponBones::Head + 1; ///< First of two hip, knee, ankle and foot chains.
         static_assert(Thigh + 8 == WeaponBones::SoldierJoints);
 
@@ -135,10 +135,10 @@ namespace foundry::game
         const float height = point(WeaponBones::Head)[1] - point(Pelvis)[1];
         if (!(height > .24f && height < 1.f))
             return std::nullopt;
-        // Actual model-space links, not independent weighted offsets. The lumbar
-        // joints take most of the bend. The neck brings the head back toward level.
+        // Let the lumbar links bend under the shoulders. Rolling the thorax with the
+        // waist would also tip both hands, the rifle and the muzzle effect off target.
         constexpr std::array Bones = { Pelvis, 3u, 4u, 5u, Thorax, WeaponBones::Neck, WeaponBones::Head };
-        constexpr std::array Weight = { .28f, .98f, 1.28f, 1.22f, .84f, .46f, .23f };
+        constexpr std::array Weight = { .12f, .92f, 1.16f, .85f, .24f, .15f, .09f };
         std::array<Motion, Bones.size()> chain;
         const float distance = std::sqrt(squared);
         const float angle = std::asin(std::min(.62f, .71f * distance / height));
@@ -158,7 +158,9 @@ namespace foundry::game
         auto shift = Offset(chain.back().After, Add(chain.back().Before, displacement));
         shift[1] = 0.f;
         std::array<Footing, 2> feet = {};
-        float drop = 0.f;
+        // Load the supporting leg as the hips shift, even when the trailing knee
+        // already has enough slack to reach its planted foot.
+        float drop = -std::min(.055f, distance * .13f);
         for (unsigned n = 0; n < feet.size(); ++n)
         {
             auto& foot = feet[n];

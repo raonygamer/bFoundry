@@ -87,6 +87,9 @@ namespace
                     RUNNER_CHECK(std::abs(adjusted[16].Position[0] - original[16].Position[0] - x) < .00001f);
                     RUNNER_CHECK(std::abs(adjusted[16].Position[2] - original[16].Position[2] - z) < .00001f);
                     RUNNER_CHECK(adjusted[16].Up[1] > adjusted[6].Up[1] && adjusted[6].Up[1] > adjusted[5].Up[1]);
+                    // Keep the sight near level (under nine degrees) and flex the knees.
+                    RUNNER_CHECK(adjusted[6].Up[1] > .987f);
+                    RUNNER_CHECK(adjusted[2].Position[1] < original[2].Position[1] - .001f * float(step));
                     for (unsigned i : { 19u, 20u, 23u, 24u })
                         RUNNER_CHECK(adjusted[i].Position == original[i].Position);
                     constexpr std::array<unsigned, Count> Parent = { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 6, 11, 12, 13, 6, 15, 2, 17, 18, 19, 2, 21, 22, 23 };
