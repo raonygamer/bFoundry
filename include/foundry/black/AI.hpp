@@ -323,18 +323,31 @@ namespace black
 
     static_assert(sizeof(AITarget) == 12);
 
+    struct NavigationBank;
+    struct NavigationLinks;
+    struct NavigationRequest;
+    struct NavigationNode;
+
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager
     {
-        Padding<0xA40> Unknown0;           ///< Unmapped prefix.
+        Padding<0x70> Unknown0;            ///< Two navigation banks (0x1B3D2A).
+        GPointer<NavigationBank> Selected; ///< Bank used by the regular nearest-node queries (0x18EA8E).
+        Padding<0xA40 - 0x74> Unknown74;   ///< Other AI subsystems.
         std::uint32_t ScheduleCount;       ///< Number of participants in the round-robin AI update (0x1B35D9).
         Padding<0xFA4 - 0xA44> UnknownA44; ///< Unmapped bytes before SpawnContext.
         /// Context passed by address to character creation at 0x1B3054.
         std::uint32_t SpawnContext;
-        std::uint32_t Occupied;               ///< Inline target slots in use (0x1880C0).
-        std::array<AITarget, 32> Targets;     ///< Indexed directly by the perception and targeting routines.
-        Padding<0x2B00 - 0x112C> Unknown112C; ///< Unmapped bytes before Brains.
-        std::array<AIBrain, 16> Brains;       ///< Slots shared by squad members and enemies.
+        std::uint32_t Occupied;                 ///< Inline target slots in use (0x1880C0).
+        std::array<AITarget, 32> Targets;       ///< Indexed directly by the perception and targeting routines.
+        Padding<0x1140 - 0x112C> Unknown112C;   ///< Unmapped bytes before Links.
+        GPointer<NavigationLinks> Links;        ///< Conditional edges for the current pair (0xB3EFA).
+        Padding<0x1158 - 0x1144> Unknown1144;   ///< Queue metadata.
+        GPointer<NavigationRequest> Request;    ///< Head of the serialized movement queue (0x187DA6).
+        Padding<4> Unknown115C;                 ///< Alignment.
+        GPointer<const NavigationNode> Nearest; ///< First field of the movement search (0x1AF5A0).
+        Padding<0x2B00 - 0x1164> Unknown1164;   ///< Search scratch and other AI state.
+        std::array<AIBrain, 16> Brains;         ///< Slots shared by squad members and enemies.
 
         Padding<0x22974 - 0x22900> Unknown22900;  ///< Target bookkeeping.
         std::array<GPointer<Character>, 4> Squad; ///< Candidates scanned at 0x1AD440.
@@ -363,6 +376,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(AIManager, Selected) == 0x70 && offsetof(AIManager, Links) == 0x1140 && offsetof(AIManager, Request) == 0x1158 && offsetof(AIManager, Nearest) == 0x1160);
     static_assert(offsetof(AIManager, ScheduleCount) == 0xA40 && offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
     static_assert(offsetof(AIBrain, Reload) == 0x44 && offsetof(AIBrain, Locomotion) == 0x4A && offsetof(AIBrain, Melee) == 0x4B && offsetof(AIBrain, Throw) == 0x4C);
     static_assert(offsetof(AIBrain, LiveFire) == 0x4D);

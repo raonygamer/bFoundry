@@ -1,6 +1,8 @@
+#include <foundry/black/AI.hpp>
 #include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/fixes/detail/UnitAmbience.hpp>
 #include <foundry/fixes/detail/UnitDispatch.hpp>
+#include <foundry/fixes/detail/UnitNavigation.hpp>
 #include <foundry/fixes/detail/UnitStorage.hpp>
 
 #include <bjit/guest/Machine.hpp>
@@ -360,6 +362,96 @@ namespace
         RUNNER_CHECK(!sounds.Capture(machine, player, stage, 2) && player->Used[0] && path.Definition == points + 2);
     }
 
+    /// Only a graph covering both endpoints may serve a queued movement.
+    void Navigation()
+    {
+        using black::NavigationBank;
+        using black::NavigationGraph;
+        using black::NavigationNode;
+        using black::NavigationRequest;
+        using foundry::fixes::detail::UnitNavigation;
+
+        struct Fixture
+        {
+            black::AIManager Manager;
+            black::NavigationLinks Links;
+            NavigationRequest Request;
+            NavigationRequest Replacement;
+            NavigationBank Bank;
+            NavigationGraph Current;
+            std::array<NavigationNode, 2> Nearby;
+            NavigationGraph Earlier;
+            std::array<NavigationNode, 2> Nodes;
+            std::array<std::uint8_t, 2> Regions;
+            std::array<std::uint64_t, 64> Masks;
+        };
+
+        bjit::guest::Machine machine;
+        GAllocation storage;
+        RUNNER_CHECK(storage.Reserve(machine, sizeof(Fixture)));
+        if (!storage)
+            return;
+        const GPointer<Fixture> fixture(storage.GetAddress());
+        auto& data = *std::construct_at(fixture.Get());
+        auto& manager = data.Manager;
+        auto& bank = data.Bank;
+        auto& request = data.Request;
+        manager.Selected = GPointer<NavigationBank>::Of(&bank);
+        manager.Links = GPointer<black::NavigationLinks>::Of(&data.Links);
+        manager.Request = GPointer<NavigationRequest>::Of(&request);
+        bank.Graph = GPointer<NavigationGraph>::Of(&data.Earlier);
+        bank.Grid = GPointer<void>::Of(&data.Earlier);
+        bank.Regions = GPointer<const std::uint8_t>::Of(data.Regions.data());
+        bank.Reachable = GPointer<const std::uint64_t>::Of(data.Masks.data());
+        bank.Selected = 1;
+        bank.Count = data.Current.Count = data.Earlier.Count = 2;
+        data.Current.Nodes = GPointer<const NavigationNode>::Of(data.Nearby.data());
+        data.Earlier.Nodes = GPointer<const NavigationNode>::Of(data.Nodes.data());
+        data.Nodes[0].Position = { 0.f, .8f, 0.f };
+        data.Nodes[1].Position = { 12.f, .8f, 0.f };
+        data.Nearby[0].Position = { 6.f, .8f, 0.f };
+        data.Nearby[1].Position = data.Nodes[1].Position;
+        LevelArena arena = {};
+        arena.Enabled = 1;
+        arena.Base = bank.Graph.As<std::byte>();
+        arena.Top = arena.End = (fixture + 1).As<std::byte>();
+        UnitNavigation paths;
+        data.Links.Counts[0] = 1;
+        RUNNER_CHECK(!paths.Capture(machine, manager, arena, 1));
+        data.Links.Counts[0] = 0;
+        RUNNER_CHECK(paths.Capture(machine, manager, arena, 1));
+        RUNNER_CHECK(!paths.Capture(machine, manager, arena, 1));
+        request.State = NavigationRequest::StartSearch;
+        request.Goal[0] = 12.f;
+        RUNNER_CHECK(!paths.Select(manager));
+        bank.Graph = GPointer<NavigationGraph>::Of(&data.Current);
+        const auto earlier = paths.Select(manager);
+        RUNNER_CHECK(earlier && earlier->Graph.Get() == &data.Earlier && manager.Selected->Graph.Get() == &data.Current);
+        request.State = NavigationRequest::GoalSearch;
+        request.From = data.Current.Nodes;
+        RUNNER_CHECK(!paths.Select(manager));
+        request.From = data.Earlier.Nodes;
+        RUNNER_CHECK(paths.Select(manager) == earlier);
+        // The queue head can change between endpoint searches, even within one unit.
+        data.Replacement = request;
+        manager.Request = GPointer<NavigationRequest>::Of(&data.Replacement);
+        RUNNER_CHECK(!paths.Select(manager));
+        manager.Request = GPointer<NavigationRequest>::Of(&request);
+        request.From = data.Earlier.Nodes + data.Earlier.Count;
+        RUNNER_CHECK(!paths.Select(manager));
+        request.State = NavigationRequest::StartSearch;
+        data.Nodes[0].Index = UINT32_MAX;
+        RUNNER_CHECK(!paths.Select(manager));
+        data.Nodes[0].Index = 0;
+        request.Goal[0] = 24.f;
+        RUNNER_CHECK(!paths.Select(manager));
+        request.Goal[0] = 12.f;
+        RUNNER_CHECK(paths.Select(manager) == earlier);
+        paths.Stop();
+        RUNNER_CHECK(!paths.Select(manager));
+    }
+
+    const Suite Paths(BRUNNER_TEST_NAME, "navigation", Navigation);      ///< Endpoint ownership, active-bank priority and teardown.
     const Suite Ambient(BRUNNER_TEST_NAME, "ambience", Ambience);        ///< Tickets and path state across handovers.
     const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);            ///< Checked ranges and paired ownership.
     const Suite ScriptsByAddress(BRUNNER_TEST_NAME, "scripts", Scripts); ///< Exact registrations and mixed list order.

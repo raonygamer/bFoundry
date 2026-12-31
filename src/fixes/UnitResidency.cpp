@@ -3,10 +3,12 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/black/AI.hpp>
 #include <foundry/black/Equipment.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
 #include <foundry/fixes/detail/UnitAmbience.hpp>
 #include <foundry/fixes/detail/UnitDispatch.hpp>
+#include <foundry/fixes/detail/UnitNavigation.hpp>
 #include <foundry/fixes/detail/UnitStorage.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
@@ -34,6 +36,7 @@ namespace foundry::fixes
         using detail::UnitAmbience;
         using detail::UnitDispatch;
         using detail::UnitGeneration;
+        using detail::UnitNavigation;
         using detail::UnitStorage;
 
         /// The deactivator still runs at every handover. These three regions remove
@@ -394,6 +397,7 @@ namespace foundry::fixes
             GAllocation Descriptors;               ///< Stable, consecutive guest slots for the query loops.
             GAllocation Tables;                    ///< Optional script dispatch table per retained unit.
             std::shared_ptr<UnitAmbience> Audio;   ///< Positional sounds in stages leaving their regular slot.
+            std::shared_ptr<UnitNavigation> Paths; ///< Earlier movement graphs and their conditional edges.
             std::unique_ptr<Transfer[]> Transfers; ///< Backing storage for handovers, in order.
             std::uint32_t Capacity = 0;            ///< Descriptor count from the mission definition.
             std::uint32_t Count = 0;               ///< Transfers visible to world queries.
@@ -473,6 +477,13 @@ namespace foundry::fixes
                 Banks[slot->Bank].Remember(*slot, GPointer<Replacement>(Transfers[Count].Physics.GetAddress()));
                 UnitStorage::Keep(*slot, Slots()[Count]);
                 Retiring = slot;
+                if (Paths)
+                {
+                    const auto* manager = black::AIManager::Get();
+                    if (manager && manager->Selected && manager->Selected->Bank == slot->Bank &&
+                        !Paths->Capture(*GetRunner().Machine, *manager, LevelMemory::Instance->Arenas[slot->GeometryArena], Capacity))
+                        Logger::Warn("streaming: cannot retain movement graph for unit {}", slot->Resident);
+                }
                 if (Audio)
                     Audio->Begin(*slot, Owner->Slots[Owner->GetSlot()], Capacity);
                 return true;
@@ -538,6 +549,8 @@ namespace foundry::fixes
             {
                 Enabled = false;
                 Pending = nullptr;
+                if (Paths)
+                    Paths->Stop();
                 if (Audio)
                     Audio->Stop();
                 while (Count)
@@ -623,6 +636,7 @@ namespace foundry::fixes
         auto state = std::make_shared<Residency>();
         Current = state.get();
         state->Audio = UnitAmbience::Install(hooks);
+        state->Paths = UnitNavigation::Install(hooks);
         state->ScriptsEnabled = UnitDispatch::Install(hooks);
         if (state->ScriptsEnabled)
         {

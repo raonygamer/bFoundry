@@ -43,7 +43,7 @@ On success the title keeps the adjoining unit's registrations. The departing lis
 
 `UnitResidency::GetRetainedObjects(world)` exposes these tables in the same order as `GetRetained(world)`. It is empty without script support and has a zero entry for each scenery-only transfer otherwise. The original dispatchers at 1E7FF0 and 1B8D50 visit the extra tables on the same steps as the regular pair. Earlier areas can still fire their links. Travel commands are excluded from the additional dispatch lists so that only the forward mission can load a successor or advance a checkpoint.
 
-The actor pool retains the characters of a transferred stage by deferring its group release at 1EB427. Brains update normally. Their target and area searches prefer the current tables, and their order lookup checks both ready banks before looking in the earlier units. Target removal clears the corresponding bit in each live registry. The title still switches its navigation context and cleans up transient effects. Pool pressure, scripted removal and ordinary deaths can all retire an actor before the mission ends.
+The actor pool retains the characters of a transferred stage by deferring its group release at 1EB427. Brains update normally. Their target and area searches prefer the current tables, and their order lookup checks both ready banks before looking in the earlier units. Target removal clears the corresponding bit in each live registry. Pool pressure, scripted removal and ordinary deaths can all retire an actor before the mission ends.
 
 At world teardown 1B4EB0 resets the earlier objects against their own table. The runtime redirects only its two table reads while it resets that exact header. The normal group release then removes surviving actors, and the script is retired after the scenery leaves the world. A missing hook, unusable list, absent editor or failed allocation leaves the original script cleanup in charge. If actor retention is unavailable, a unit containing spawns follows the original lifetime as well. Scenery can still be retained independently.
 
@@ -54,6 +54,12 @@ At world teardown 1B4EB0 resets the earlier objects against their own table. The
 The AI manager has 32 inline target records. Additional character IDs represent the distance from that table to the extra record in twelve-byte strides. Treat an ID as an opaque guest index. For guest arithmetic, add the index to a typed guest pointer before converting to a host pointer. Never shift by a character ID or assume it is a dense controller number. The original three scored target candidates, scripted formation sizes and native order callbacks still apply.
 
 Automatic growth requires all verified instruction sites, the original controller directory and a free collision registration. If a mod has replaced that directory, it retains control of its own capacity. Use [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) to reserve space before loading a mission that needs additional simultaneous actors. Network protocols define their own limits.
+
+## Movement paths
+
+At 1B3C40 the title switches its selected graph. The runtime keeps the outgoing graph, its spatial index and its conditional edge lists together when they belong to retained geometry. A movement at the front of the native path queue can use that graph when both endpoints lie near its nodes and the regular graph cannot cover both. The endpoint searches, region check and solver all use the same graph for that request. Other searches keep the title's selected graph.
+
+An authored graph can extend across a unit boundary. The solver still follows its directed edges. A request spanning disconnected graphs, a failed reservation or an unsupported layout uses ordinary navigation. The runtime releases its search data before removing the retained geometry.
 
 ## Placed effects
 
