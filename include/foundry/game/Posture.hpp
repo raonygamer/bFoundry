@@ -15,9 +15,9 @@ namespace foundry::game
         /// A rigid adjustment for a model attached to a section of the body.
         struct FOUNDRY_API Motion
         {
-            Swing Rotation;          ///< Change in the section's orientation.
-            black::Vector3 Before{}; ///< Original joint centre.
-            black::Vector3 After{};  ///< Adjusted joint centre.
+            Swing Rotation;             ///< Change in the section's orientation.
+            black::Vector3 Before = {}; ///< Original joint centre.
+            black::Vector3 After = {};  ///< Adjusted joint centre.
 
             /// @param point Original position in character space.
             /// @return Adjusted position with the original distance from the centre.

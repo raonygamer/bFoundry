@@ -29,6 +29,17 @@ namespace foundry::fixes
         std::uint32_t ExtraProps = 0;      ///< Additional single-fixture props and drops.
         std::uint32_t Retained = 0;        ///< Additional mesh and group registrations, counted in units.
 
+        /// A ragdoll can keep the solver pinned across restarts and mission changes.
+        /// Reserve for the longest shipped mission while the solver is still empty.
+        ///
+        /// @param count Units in the incoming mission, including larger custom missions.
+        /// @return Capacity for the campaign or the incoming mission, whichever is larger.
+        static constexpr PhysicsBudget Campaign(std::uint8_t count) noexcept
+        {
+            constexpr std::uint8_t LongestMission = 7;
+            return Mission(std::max(count, LongestMission));
+        }
+
         /// @param count Total unit count in the mission definition.
         /// @return Room for the authored character and pickup pools of each unit,
         ///         plus the original prop allowance again for every unit kept behind.

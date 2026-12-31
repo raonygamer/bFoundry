@@ -92,7 +92,8 @@ namespace black
     {
         Vector4 Target;                 ///< Heading target.
         GPointer<Character> Leader;     ///< Reference point for the formation's heading.
-        Padding<0x30 - 0x14> Unknown14; ///< Fields before the player target.
+        std::uint32_t Shape;            ///< The two table-based shapes provide four offsets (0x18FDC0).
+        Padding<0x30 - 0x18> Unknown18; ///< Fields before the player target.
         Vector4 PlayerTarget;           ///< Anchor point used when following the player.
     };
 
@@ -103,7 +104,9 @@ namespace black
     struct FormationMember
     {
         GPointer<AIBrain> Brain;        ///< Owning controller.
-        Padding<0x10 - 4> Unknown4;     ///< State read by 0x182480.
+        std::int32_t Priority;          ///< Requested order in the formation.
+        std::int32_t Rank;              ///< Previous assignment, or -1 when unassigned.
+        Padding<4> UnknownC;            ///< Alignment before the anchor.
         GPointer<Character> Anchor;     ///< Character the member follows.
         Padding<0x20 - 0x14> Unknown14; ///< Alignment before the local offset.
         Vector4 Offset;                 ///< Position relative to the formation's axes.
@@ -309,6 +312,17 @@ namespace black
 
     static_assert(offsetof(Hearing, Brain) == 0);
 
+    /// One target slot. The AI resolves IDs by indexing from AIManager::Targets (0x1A7961).
+    struct AITarget
+    {
+        static constexpr std::uint32_t Vacant = 5; ///< Set by the manager reset and character removal.
+        std::int32_t ID;                           ///< Stable index from the manager's first target.
+        std::uint32_t Kind;                        ///< Zero for a character, one for an object.
+        GPointer<Character> Body;                  ///< Valid for character targets only.
+    };
+
+    static_assert(sizeof(AITarget) == 12);
+
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager
     {
@@ -317,8 +331,10 @@ namespace black
         Padding<0xFA4 - 0xA44> UnknownA44; ///< Unmapped bytes before SpawnContext.
         /// Context passed by address to character creation at 0x1B3054.
         std::uint32_t SpawnContext;
-        Padding<0x2B00 - 0xFA8> UnknownFA8; ///< Unmapped bytes before Brains.
-        std::array<AIBrain, 16> Brains;     ///< Slots shared by squad members and enemies.
+        std::uint32_t Occupied;               ///< Inline target slots in use (0x1880C0).
+        std::array<AITarget, 32> Targets;     ///< Indexed directly by the perception and targeting routines.
+        Padding<0x2B00 - 0x112C> Unknown112C; ///< Unmapped bytes before Brains.
+        std::array<AIBrain, 16> Brains;       ///< Slots shared by squad members and enemies.
 
         Padding<0x22974 - 0x22900> Unknown22900;  ///< Target bookkeeping.
         std::array<GPointer<Character>, 4> Squad; ///< Candidates scanned at 0x1AD440.

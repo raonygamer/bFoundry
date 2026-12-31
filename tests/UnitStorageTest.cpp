@@ -1,9 +1,12 @@
 #include <foundry/fixes/UnitResidency.hpp>
+#include <foundry/fixes/detail/UnitAmbience.hpp>
 #include <foundry/fixes/detail/UnitDispatch.hpp>
 #include <foundry/fixes/detail/UnitStorage.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <runner/tests/Suite.hpp>
+
+#include <memory>
 
 namespace
 {
@@ -273,6 +276,91 @@ namespace
         RUNNER_CHECK(!split.Split(current, source, arena));
     }
 
+    /// The moved ticket, path and timer keep their identity across further
+    /// handovers. An incomplete path or lack of room changes no live slots.
+    void Ambience()
+    {
+        using black::AmbientEmitter;
+        using black::AmbientPlacement;
+        using black::AmbientPlayer;
+        using foundry::fixes::detail::UnitAmbience;
+
+        bjit::guest::Machine machine;
+        GAllocation storage;
+        RUNNER_CHECK(storage.Reserve(machine, sizeof(AmbientPlayer) + 3 * sizeof(AmbientPlacement)));
+        if (!storage)
+            return;
+        const GPointer<AmbientPlayer> player(storage.GetAddress());
+        std::construct_at(player.Get());
+        const auto points = (player + 1).As<AmbientPlacement>();
+        for (std::size_t i = 0; i < 3; ++i)
+            std::construct_at((points + i).Get());
+        points[0].Path = points[1].Path = 18;
+        points[1].Point = 1;
+        points[2].Path = -1;
+
+        LevelArena first = {};
+        first.Enabled = 1;
+        first.Base = points.As<std::byte>();
+        first.Top = (points + 1).As<std::byte>();
+        first.End = (points + 2).As<std::byte>();
+        auto stage = UnitStorage::Place(first, first.End, sizeof(AmbientPlacement));
+        stage.Top = stage.End;
+        player->Dictionary = GPointer<const black::SoundDictionary>(0x8000);
+        player->Random = { 10, 20 };
+        player->Used[0] = player->Used[4] = player->Used.back() = 1;
+        auto& path = player->Emitters[0];
+        path.Definition = points;
+        path.State = 5;
+        path.Point = 1;
+        path.Remaining = 1.75f;
+        path.Ticket.Entry = GPointer<void>(0x9000);
+        path.Ticket.Generation = 42;
+        player->Emitters.back().Definition = points + 1;
+        auto& adjacent = player->Emitters[4];
+        adjacent.Definition = points + 2;
+        adjacent.Ticket.Entry = GPointer<void>(0x1000);
+
+        UnitAmbience sounds;
+        RUNNER_CHECK(!sounds.Capture(machine, player, first, 2));
+        first.Top = first.End;
+        RUNNER_CHECK(!sounds.Capture(machine, player, first, 0));
+        RUNNER_CHECK(sounds.GetPlayers().empty() && player->Used[0] && path.Ticket.Generation == 42);
+        RUNNER_CHECK(sounds.Capture(machine, player, first, 2));
+        const auto captured = sounds.GetPlayers();
+        RUNNER_CHECK(captured.size() == 1);
+        if (captured.empty())
+            return;
+        const auto& moved = captured.front();
+        RUNNER_CHECK(moved.Dictionary == player->Dictionary && moved.Random == player->Random);
+        RUNNER_CHECK(moved.Used[0] && moved.Used.back() && !moved.Used[4]);
+        RUNNER_CHECK(moved.Emitters[0].Remaining == 1.75f && moved.Emitters[0].Point == 1 && moved.Emitters[0].State == 5);
+        RUNNER_CHECK(moved.Emitters[0].Ticket.Entry.GetAddress() == 0x9000 && moved.Emitters[0].Ticket.Generation == 42);
+        RUNNER_CHECK(!moved.Emitters[4].Ticket.Entry && !moved.Emitters[4].Definition);
+        RUNNER_CHECK(!player->Used[0] && !player->Used.back() && player->Used[4] && adjacent.Ticket.Entry.GetAddress() == 0x1000);
+        RUNNER_CHECK(path.State == AmbientEmitter::Stopped && !path.Ticket.Entry && !path.Definition);
+        RUNNER_CHECK(sounds.Capture(machine, player, first, 2) && sounds.GetPlayers().size() == 1);
+
+        player->Used.fill(1);
+        for (auto& emitter : player->Emitters)
+            emitter.Definition = points + 2;
+        player->Dictionary = nullptr;
+        RUNNER_CHECK(!sounds.Capture(machine, player, stage, 2));
+        player->Dictionary = moved.Dictionary;
+        RUNNER_CHECK(sounds.Capture(machine, player, stage, 2));
+        const auto all = sounds.GetPlayers();
+        RUNNER_CHECK(all.size() == 2 && all.data() == &moved);
+        if (all.size() == 2)
+        {
+            RUNNER_CHECK(all[1].Used[0] && all[1].Used.back() && all[1].Emitters[4].Ticket.Entry.GetAddress() == 0x1000);
+            RUNNER_CHECK(moved.Emitters[0].Ticket.Generation == 42);
+        }
+        player->Used[0] = 1;
+        path.Definition = points + 2;
+        RUNNER_CHECK(!sounds.Capture(machine, player, stage, 2) && player->Used[0] && path.Definition == points + 2);
+    }
+
+    const Suite Ambient(BRUNNER_TEST_NAME, "ambience", Ambience);        ///< Tickets and path state across handovers.
     const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);            ///< Checked ranges and paired ownership.
     const Suite ScriptsByAddress(BRUNNER_TEST_NAME, "scripts", Scripts); ///< Exact registrations and mixed list order.
     const Suite Effects(BRUNNER_TEST_NAME, "placements", Placements);    ///< Transfer boundaries and ownership of persistent effects.

@@ -47,6 +47,14 @@ The actor pool retains the characters of a transferred stage by deferring its gr
 
 At world teardown 1B4EB0 resets the earlier objects against their own table. The runtime redirects only its two table reads while it resets that exact header. The normal group release then removes surviving actors, and the script is retired after the scenery leaves the world. A missing hook, unusable list, absent editor or failed allocation leaves the original script cleanup in charge. If actor retention is unavailable, a unit containing spawns follows the original lifetime as well. Scenery can still be retained independently.
 
+### Extra soldiers
+
+[ActorCapacity](../include/foundry/fixes/ActorCapacity.hpp) grows by sixteen controllers when the next spawn would consume the last available resources. The character lists, animation workspaces, behaviour records and detail ranking grow together. New controllers, bodies and rigs have stable guest addresses until the title exits. Game resets reconnect the pages to BLACK’s original free lists. Always reacquire a list after a call that may spawn an actor.
+
+The AI manager has 32 inline target records. Additional character IDs represent the distance from that table to the extra record in twelve-byte strides. Treat an ID as an opaque guest index. For guest arithmetic, add the index to a typed guest pointer before converting to a host pointer. Never shift by a character ID or assume it is a dense controller number. The original three scored target candidates, scripted formation sizes and native order callbacks still apply.
+
+Automatic growth requires all verified instruction sites, the original controller directory and a free collision registration. If a mod has replaced that directory, it retains control of its own capacity. Use [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) to reserve space before loading a mission that needs additional simultaneous actors. Network protocols define their own limits.
+
 ## Placed effects
 
 At 1EB650 the title registers a unit's placed effects in the first free entry of the scene's two-element table. Its order can differ from the order of the streaming slots. During handover the runtime matches the exact array passed to 163C70 and verifies that every placement belongs to the outgoing geometry. It moves only the table entry, leaving the animation and layer pointers in place. Empty, unrelated or invalid entries take the original cleanup path.
@@ -55,10 +63,18 @@ The update at 177F33 and the distance search at 163DC0 continue into the additio
 
 On the title thread, `GetRetainedEffects(world)` borrows one [UnitEffects](../include/foundry/black/SceneEffects.hpp) entry per earlier unit in handover order. Skip entries with a null `Instances` pointer. An empty span means that there are no earlier placements to visit. Renderers can capture light values alongside the regular pair during the same frame.
 
+## Ambient sounds
+
+Stage record 47 places a sound at a point or along a path. The script loader resolves the payload address at B6310. Its shared link fixup at B6406 would also add that address to the first coordinate of the sound. The runtime skips this second addition for kind 47 so that the listener hears the source at the authored position.
+
+At a handover the runtime moves the outgoing stage's [emitters](../include/foundry/black/Sound.hpp) into a separate player, preserving slot indices, path progress, timers and voice tickets. The cleanup at 1EB3A0 skips only the adjoining stage's known placements. The update at 154BAA visits each earlier player with the same time step and sound dictionary as the level player. The native listener checks, sound queue and mixer still apply. Mission exit stops the extra players before releasing the stages.
+
+Each player has 64 slots, including path points. The two regular units share the original player. An additional registration when it is full leaves the existing sounds alone. A missing playback site, an incomplete path or unavailable storage keeps the outgoing unit on the original cleanup path.
+
 ## Limits
 
 Descriptor count comes from the mission definition and the available physics registrations. The game still uses 32-bit addresses. The GPU-visible portion of the extra guest memory spans 84000000 through 87FFFFFF and shares its address space with audio. Each handover reserves the sizes declared by the original level allocator, keeping the next two streams disjoint and aligned. If the next reservation fails, previously retained units stay available and subsequent handovers use the ordinary two banks.
 
-The physics solver has intrusive pointers into contiguous tables and 16-bit broad-phase links. It grows at an empty mission boundary. [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) accounts for four meshes and one compound body per extra unit, plus character, pickup and prop allowances from the mission's unit count. Call `Request(characters, props)` before the next mission to raise the minimums. Query the resulting capacities after loading and use the admission checks for a physical character or dropped item.
+The physics solver has intrusive pointers into contiguous tables and 16-bit broad-phase links. It grows at an empty mission boundary. An active ragdoll can keep registrations across a restart. The first allocation therefore covers the longest shipped mission (seven units), with larger missions and explicit requests able to grow it further at an empty boundary. [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) accounts for four meshes and one compound body per extra unit, plus character, pickup and prop allowances from the mission's unit count. Call `Request(characters, props)` before the next mission to raise the minimums. Query the resulting capacities after loading and use the admission checks for a physical character or dropped item.
 
 Each placement still has eight layer slots. All units share the title's particle pools. The allocation checks at 164F50 and 16FC95 still apply when a new effect needs a layer.

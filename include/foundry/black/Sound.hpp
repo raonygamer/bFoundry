@@ -5,6 +5,7 @@
 #include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Physics.hpp>
+#include <foundry/black/SoundQueue.hpp>
 
 #include <foundry/host/dsound/DSoundLayout.hpp>
 
@@ -520,6 +521,73 @@ namespace black
     };
 
     static_assert(offsetof(SoundDictionary, Samples) == 0x18 && offsetof(SoundDictionary, Count) == 0x1030);
+
+    /// A point or one stop on the path of a world sound in the stage script.
+    /// @note Record 47 reaches 0x1E1D96. The player borrows the original record
+    ///       at 0x13D710 and looks up its sound by key at 0x14F068.
+    struct AmbientPlacement
+    {
+        static constexpr std::uint32_t Kind = 47; ///< Stage dispatch index at 0x1E24B0.
+
+        Vector4 Position;               ///< Source or path point (0x14F00A, 0x1472F7).
+        std::uint64_t Key;              ///< Name in the player's wave dictionary.
+        Padding<0x2C - 0x18> Unknown18; ///< Volume, distance and timing parameters.
+        std::int32_t Path;              ///< Negative for a fixed source (0x14F040).
+        float Speed;                    ///< Passed to the next leg at 0x147050.
+        std::int32_t Point;             ///< Position in the path. Only the first starts a sound (0x14F047).
+        float Radius;                   ///< Listener distance test at 0x14F24E.
+        std::uint8_t Loop;              ///< Loop request for a stationary source (0x14F14C).
+        Padding<3> Unknown3D;           ///< End of the stage record.
+    };
+
+    static_assert(sizeof(AmbientPlacement) == 0x40 && offsetof(AmbientPlacement, Key) == 0x10);
+    static_assert(offsetof(AmbientPlacement, Path) == 0x2C && offsetof(AmbientPlacement, Point) == 0x34 && offsetof(AmbientPlacement, Loop) == 0x3C);
+
+    /// One position in the ambient player. Moving sounds update their original
+    /// queue ticket in place at 0x14F2BD as they follow their path.
+    struct AmbientEmitter
+    {
+        static constexpr std::uint32_t Stopped = 8; ///< Set before stopping the ticket (0x13D74C).
+
+        std::uint32_t State;                         ///< Phase of 0x14EFA0, initialized to zero at 0x13D71E.
+        SoundTicket Ticket;                          ///< Voice and generation assigned at 0x14F19C.
+        float Remaining;                             ///< Time until the next transition (0x14F086, 0x14F211).
+        GPointer<const AmbientPlacement> Definition; ///< Borrowed until the stage stops.
+        GPointer<const SoundSample> Sample;          ///< Resolved by key at 0x14F06D.
+        Vector4 Position;                            ///< Current position (0x14F234).
+        Vector4 Velocity;                            ///< Path velocity (0x1473F2).
+        Vector4 Destination;                         ///< Destination of the current leg (0x1473F6).
+        std::int32_t Point;                          ///< Index used to find the next leg at 0x146FB3.
+        Padding<0x60 - 0x54> Unknown54;              ///< End of the emitter.
+    };
+
+    static_assert(sizeof(AmbientEmitter) == 0x60 && offsetof(AmbientEmitter, Ticket) == 4 && offsetof(AmbientEmitter, Definition) == 0x18);
+    static_assert(offsetof(AmbientEmitter, Position) == 0x20 && offsetof(AmbientEmitter, Point) == 0x50);
+
+    /// The part of the world's ambient player used by 0x14EFA0.
+    /// @note Its 64 slots are scanned for path points (0x147030) and played
+    ///       individually (0x154BAA). The sound queue and mixer are shared.
+    struct AmbientPlayer
+    {
+        static constexpr std::size_t Capacity = 64; ///< End of the registration scan at 0x13D6F1.
+
+        Padding<0x80> Unknown0;                        ///< Other level ambience.
+        std::array<AmbientEmitter, Capacity> Emitters; ///< Running sounds and path points.
+        std::array<std::uint8_t, Capacity> Used;       ///< Nonzero for a registered placement.
+        Padding<0x1934 - 0x18C0> Unknown18C0;          ///< Unmapped bytes before Dictionary.
+        GPointer<const SoundDictionary> Dictionary;    ///< The level's ambient sounds (0x14F05D).
+        std::array<std::uint32_t, 2> Random;           ///< Per-player state initialized at 0x154D6F and advanced at 0x14F097.
+
+        /// Registers one placement in the first unused slot.
+        /// @note 0x1E1DA8 passes the player in ECX and the record on the stack. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<AmbientPlayer>>, GPointer<const AmbientPlacement>)>::Resolved Register;
+        /// Clears the placements and stops each ticket through its virtual method.
+        /// @note 0x13D731 reads the player from the stack. Ret 4.
+        FOUNDRY_API static GFunction<void(GPointer<AmbientPlayer>)>::Resolved Reset;
+    };
+
+    static_assert(offsetof(AmbientPlayer, Emitters) == 0x80 && offsetof(AmbientPlayer, Used) == 0x1880);
+    static_assert(offsetof(AmbientPlayer, Dictionary) == 0x1934 && offsetof(AmbientPlayer, Random) == 0x1938 && sizeof(AmbientPlayer) == 0x1940);
 
     /// How a weapon sounds in others' hands, one of the choices its weapon has in a level.
     ///

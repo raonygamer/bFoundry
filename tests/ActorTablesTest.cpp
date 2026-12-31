@@ -1,4 +1,5 @@
 #include <foundry/fixes/detail/ActorTables.hpp>
+#include <foundry/fixes/detail/ActorTargets.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <runner/tests/Suite.hpp>
@@ -99,5 +100,53 @@ namespace
         RUNNER_CHECK(pool.Living == list && pool.Capacity == 208);
     }
 
-    const Suite Growth(BRUNNER_TEST_NAME, "sparse-growth", Expand); ///< All tables grow in step.
+    /// Native loads use a twelve-byte stride. Exercise all three four-byte alignments,
+    /// both address orders, a full table and reuse after the title marks a slot free.
+    void Targets()
+    {
+        using foundry::fixes::ActorPage;
+        using foundry::fixes::ActorTargets;
+        bjit::guest::Machine machine;
+        GAllocation memory;
+        constexpr auto Stride = (sizeof(ActorPage) + 31u) & ~std::size_t{ 15 };
+        RUNNER_CHECK(memory.Reserve(machine, 6 * Stride + sizeof(AIManager)));
+        if (!memory)
+            return;
+        const GPointer<std::byte> base(memory.GetAddress());
+        auto& manager = *std::construct_at((base + 3 * Stride).As<AIManager>().Get());
+        manager.Occupied = UINT32_MAX;
+        const auto origin = GPointer<AITarget>::Of(manager.Targets.data());
+        const auto aligned = (sizeof(AIManager) + 15u) & ~std::size_t{ 15 };
+        for (std::size_t n = 0; n < 6; ++n)
+        {
+            auto location = base + n * Stride + (n < 3 ? 0 : aligned);
+            auto& page = *std::construct_at(location.As<ActorPage>().Get());
+            const auto start = GPointer<std::byte>::Of(page.TargetSpace.data()).GetAddress();
+            const auto body = GPointer<Soldier>::Of(&page.Bodies[0]).As<Character>();
+            ActorTargets::Reset(manager, page);
+            RUNNER_CHECK(ActorTargets::Claim(manager, page, nullptr) == -1);
+            auto first = ActorTargets::Claim(manager, page, body);
+            RUNNER_CHECK(first >= 32);
+            if (first < 32)
+                return;
+            RUNNER_CHECK((origin + first).GetAddress() >= start);
+            RUNNER_CHECK((origin + first + ActorPage::Size).GetAddress() <= start + page.TargetSpace.size());
+            for (std::uint32_t index = 1; index < ActorPage::Size; ++index)
+            {
+                const auto current = GPointer<Soldier>::Of(&page.Bodies[index]).As<Character>();
+                const auto id = ActorTargets::Claim(manager, page, current);
+                RUNNER_CHECK(id == first + static_cast<std::int32_t>(index));
+                RUNNER_CHECK(id >= 0 && (origin + id)->ID == id && (origin + id)->Body == current && (origin + id)->Kind == 0);
+            }
+            RUNNER_CHECK(ActorTargets::Claim(manager, page, body) == -1);
+            (origin + first + 5)->Kind = AITarget::Vacant;
+            RUNNER_CHECK(ActorTargets::Claim(manager, page, body) == first + 5);
+            ActorTargets::Reset(manager, page);
+            RUNNER_CHECK(!(origin + first)->Body && (origin + first)->Kind == AITarget::Vacant);
+            RUNNER_CHECK(manager.Occupied == UINT32_MAX && !manager.Targets[0].Body && !manager.Targets[31].Body);
+        }
+    }
+
+    const Suite Identities(BRUNNER_TEST_NAME, "target-identity", Targets); ///< No aliasing of occupied records.
+    const Suite Growth(BRUNNER_TEST_NAME, "sparse-growth", Expand);        ///< All tables grow in step.
 }

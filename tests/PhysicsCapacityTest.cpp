@@ -26,6 +26,10 @@ namespace
             const auto mission = PhysicsBudget::Mission(static_cast<std::uint8_t>(count));
             RUNNER_CHECK(mission.Total() <= PhysicsBudget::Maximum);
             RUNNER_CHECK(mission.Covers(previous));
+            const auto campaign = PhysicsBudget::Campaign(static_cast<std::uint8_t>(count));
+            RUNNER_CHECK(campaign.Covers(mission));
+            RUNNER_CHECK(campaign.Covers(PhysicsBudget::Mission(7)));
+            RUNNER_CHECK(campaign.Total() == PhysicsBudget::Mission(std::max(count, 7u)).Total());
             RUNNER_CHECK(mission.Retained == std::max(count, PhysicsBudget::Banks) - PhysicsBudget::Banks);
             RUNNER_CHECK(mission.ExtraCharacters + PhysicsBudget::Characters >= count * black::CharacterPool::Limit + 1);
             previous = mission;

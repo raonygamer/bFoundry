@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.41 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.42 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -182,6 +182,11 @@ add_library(bFoundry SHARED
     src/platform/network/SecureIO.cpp
     src/platform/network/ServerBrowser.cpp
     src/platform/network/TransportHost.cpp
+    src/fixes/ActorCapacity.cpp
+    src/fixes/ActorFactory.cpp
+    src/fixes/ActorOrders.cpp
+    src/fixes/ActorScans.cpp
+    src/fixes/ActorTargets.cpp
     src/fixes/ActorTables.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
@@ -214,6 +219,7 @@ add_library(bFoundry SHARED
     src/fixes/UnitResidency.cpp
     src/fixes/UnitQueries.cpp
     src/fixes/UnitDispatch.cpp
+    src/fixes/UnitAmbience.cpp
     src/fixes/WeaponPages.cpp
     src/fixes/WeaponPool.cpp
     src/fixes/WeaponVoices.cpp

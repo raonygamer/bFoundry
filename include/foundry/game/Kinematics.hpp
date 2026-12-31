@@ -25,10 +25,10 @@ namespace foundry::game
     /// Two fixed lengths and a preferred direction for the elbow or knee.
     struct FOUNDRY_API Limb
     {
-        black::Vector3 Hinge{}; ///< Solved elbow or knee.
-        black::Vector3 End{};   ///< Reachable wrist or ankle.
-        Swing Upper;            ///< Rotation at the shoulder or hip.
-        Swing Lower;            ///< Rotation applied to the lower bone in character space.
+        black::Vector3 Hinge = {}; ///< Solved elbow or knee.
+        black::Vector3 End = {};   ///< Reachable wrist or ankle.
+        Swing Upper;               ///< Rotation at the shoulder or hip.
+        Swing Lower;               ///< Rotation applied to the lower bone in character space.
 
         /// @param root Shoulder or hip position.
         /// @param hinge Original elbow or knee position.

@@ -506,6 +506,7 @@ namespace black
     constinit decltype(SoldierRig::Initialize) SoldierRig::Initialize = { "SoldierRig::initialize", Stdcall, { 0x0017EAE0, "55 8B EC 83 E4 F0 83 EC 18 0F 57 C0 83 C8 FF 53 33 DB 57 89" } };
     constinit decltype(AnimationStorage::Current) AnimationStorage::Current = { "AnimationStorage::current", 0x002D12C8 };
     constinit decltype(BehaviourGroup::Construct) BehaviourGroup::Construct = { "BehaviourGroup::construct", Stdcall, { 0x001979E0, "83 EC 14 A1 ? ? ? ? 53 56 57 33 DB 89 44 24 18 89 5C 24 14 55 EB 08" } };
+    constinit decltype(BehaviourGroup::Release) BehaviourGroup::Release = { "BehaviourGroup::release", Stdcall, { 0x00189970, "55 8B 6C 24 08 8B 85 C4 00 00 00 48 56 57 8B BD 44 03 00 00 74 0F" } };
     constinit decltype(BehaviourGroup::Initialize) BehaviourGroup::Initialize = { "BehaviourGroup::initialize", Cdecl, { 0x001AE8D0, "83 EC 08 53 55 33 DB 57 89 9E 40 0A 00 00 89 9E 44 0A 00 00 33 FF" } };
 
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
@@ -674,6 +675,14 @@ namespace black
     constinit decltype(FireMode::Fire) FireMode::Fire = {
         "FireMode::fire", Stdcall, { 0x001DBD50, "55 8B EC 83 E4 F0 81 EC E4 02 00 00 53 8B 5D 08 56 8B 73 04 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" }
     };
+    /// @note The four-way scan of occupancy bytes ends at 0x13D6F1.
+    constinit decltype(AmbientPlayer::Register) AmbientPlayer::Register = {
+        "AmbientPlayer::register", Stdcall, { 0x0013D6C0, "33 C0 8A 94 01 80 18 00 00 84 D2 74 36 8A 94 08 81 18 00 00 84 D2 74 20" }
+    };
+    /// @note Same 0x60-byte step and virtual stop at +8 as the unit cleanup at 0x1EB3A0.
+    constinit decltype(AmbientPlayer::Reset) AmbientPlayer::Reset = {
+        "AmbientPlayer::reset", Stdcall, { 0x0013D730, "55 8B 6C 24 08 56 57 33 FF 8D B5 84 00 00 00 90 C6 84 2F 80 18 00 00" }
+    };
     /// @note Copies both ends with movaps before working out the closest approach (0x151479).
     constinit decltype(PassBySound::BulletBy) PassBySound::BulletBy = {
         "PassBySound::bulletBy", Stdcall, { 0x00151470, "55 8B EC 83 E4 F0 83 EC 60 0F 28 00 0F 28 09 0F 29 44 24 40 0F 29 4C 24 30 0F 5C C8" }
@@ -760,6 +769,8 @@ namespace black
             &ExplosionSound::Bass,
             &Hearing::Register,
             &FireMode::Fire,
+            &AmbientPlayer::Register,
+            &AmbientPlayer::Reset,
             &PassBySound::BulletBy,
             &PassBySound::FrontGain,
             &PassBySound::LFEGain,
@@ -953,6 +964,7 @@ namespace black
             &SoldierRig::Initialize,
             &AnimationStorage::Current,
             &BehaviourGroup::Construct,
+            &BehaviourGroup::Release,
             &BehaviourGroup::Initialize,
             &CharacterPool::Create,
             &CharacterPool::MakeRoom,

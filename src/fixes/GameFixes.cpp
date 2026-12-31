@@ -1,5 +1,6 @@
 #include <foundry/fixes/GameFixes.hpp>
 
+#include <foundry/fixes/ActorCapacity.hpp>
 #include <foundry/fixes/BankReads.hpp>
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
@@ -38,6 +39,7 @@ namespace foundry::fixes
         WeaponPool::Install(hooks);
         WeaponVoices::Install(hooks);
         PhysicsCapacity::Install(hooks);
+        ActorCapacity::Install(hooks);
         UnitResidency::Install(hooks);
         Passages::Install(hooks);
         LedgeClimb::Install(hooks);

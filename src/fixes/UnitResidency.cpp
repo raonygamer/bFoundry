@@ -5,6 +5,7 @@
 #include <foundry/Runner.hpp>
 #include <foundry/black/Equipment.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
+#include <foundry/fixes/detail/UnitAmbience.hpp>
 #include <foundry/fixes/detail/UnitDispatch.hpp>
 #include <foundry/fixes/detail/UnitStorage.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -30,6 +31,7 @@ namespace foundry::fixes
         using black::UnitEffects;
         using black::UnitSlot;
         using black::World;
+        using detail::UnitAmbience;
         using detail::UnitDispatch;
         using detail::UnitGeneration;
         using detail::UnitStorage;
@@ -391,6 +393,7 @@ namespace foundry::fixes
             UnitGeneration Generation;             ///< Geometry load identities for title-side frame capture.
             GAllocation Descriptors;               ///< Stable, consecutive guest slots for the query loops.
             GAllocation Tables;                    ///< Optional script dispatch table per retained unit.
+            std::shared_ptr<UnitAmbience> Audio;   ///< Positional sounds in stages leaving their regular slot.
             std::unique_ptr<Transfer[]> Transfers; ///< Backing storage for handovers, in order.
             std::uint32_t Capacity = 0;            ///< Descriptor count from the mission definition.
             std::uint32_t Count = 0;               ///< Transfers visible to world queries.
@@ -470,6 +473,8 @@ namespace foundry::fixes
                 Banks[slot->Bank].Remember(*slot, GPointer<Replacement>(Transfers[Count].Physics.GetAddress()));
                 UnitStorage::Keep(*slot, Slots()[Count]);
                 Retiring = slot;
+                if (Audio)
+                    Audio->Begin(*slot, Owner->Slots[Owner->GetSlot()], Capacity);
                 return true;
             }
 
@@ -498,6 +503,8 @@ namespace foundry::fixes
             /// Completes a prepared handover after the regular slot has stopped.
             void Retain()
             {
+                if (Audio)
+                    Audio->End();
                 const auto slot = std::exchange(Retiring, nullptr);
                 auto& retained = Slots()[Count];
                 if (!retained.Stage)
@@ -531,6 +538,8 @@ namespace foundry::fixes
             {
                 Enabled = false;
                 Pending = nullptr;
+                if (Audio)
+                    Audio->Stop();
                 while (Count)
                 {
                     --Count;
@@ -613,6 +622,7 @@ namespace foundry::fixes
         }
         auto state = std::make_shared<Residency>();
         Current = state.get();
+        state->Audio = UnitAmbience::Install(hooks);
         state->ScriptsEnabled = UnitDispatch::Install(hooks);
         if (state->ScriptsEnabled)
         {

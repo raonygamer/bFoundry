@@ -68,6 +68,22 @@ namespace black
         FOUNDRY_API static GPointer<GPointer<AnimationStorage>>::Resolved Current;
     };
 
+    /// Behaviour bound at 0x189A33 and released at 0x1899BF.
+    struct AgentBehaviour
+    {
+        Padding<0x20> Unknown0;    ///< Native behaviour state.
+        GPointer<Character> Owner; ///< Reciprocal owner, or null after detachment.
+    };
+
+    /// Character prefix inspected by the behaviour allocator at 0x18997E.
+    struct AgentBinding
+    {
+        Padding<0x344> Unknown0;       ///< Fields preceding the borrowed behaviour.
+        GPointer<AgentBehaviour> Slot; ///< Set by the weapon-independent AI allocator.
+    };
+
+    static_assert(offsetof(AgentBehaviour, Owner) == 0x20 && offsetof(AgentBinding, Slot) == 0x344);
+
     /// Group of per-agent behaviours managed by BLACK's navigation runtime.
     struct BehaviourGroup
     {
@@ -80,6 +96,10 @@ namespace black
 
         /// Creates the group's native behaviour objects (group on stack at 0x1AE835, ret 4).
         FOUNDRY_API static GFunction<bool(GPointer<BehaviourGroup>)>::Resolved Construct;
+        /// Detaches the character's behaviour and returns its slot.
+        /// @note USA 0x1ABD13 passes the group in ECX and the character on the stack, ret 4.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<BehaviourGroup>>, GPointer<Character>)>::Resolved Release;
+
         /// Initializes AI manager resources, including the two actions per brain (ESI at 0x20C398).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<AIManager>>)>::Resolved Initialize;
     };

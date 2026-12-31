@@ -179,18 +179,25 @@ namespace foundry::fixes
             /// @param system Manager being reset at mission entry.
             void Begin(PhysicsSystem& system)
             {
+                const auto* world = black::World::Get();
+                const std::uint8_t count = world && world->Definition ? world->Definition->UnitCount : 1;
+                auto desired = PhysicsBudget::Campaign(count);
+                const bool fits = desired.Include(Requested);
                 if (!system.Active || !Empty(*system.Active) || Characters.GetEnd() || Props.GetEnd())
                 {
-                    Logger::Warn("physics: live registrations, keeping current solver");
+                    // A surviving assembly still owns its body numbers and owner entries.
+                    if (!fits || !Owns(system) || !Capacity.Covers(desired))
+                    {
+                        Logger::Warn("physics: live registrations prevent solver growth");
+                    }
                     return;
                 }
-                const auto* world = black::World::Get();
-                const auto mission = PhysicsBudget::Mission(world && world->Definition ? world->Definition->UnitCount : 1);
-                auto desired = mission;
-                if (!desired.Include(Requested) || !Prepare(system, desired))
+                if (!fits || !Prepare(system, desired))
                 {
                     Logger::Warn("physics: requested capacity unavailable, trying mission requirements");
-                    if (!Prepare(system, mission) && !Prepare(system, { 0, 0, mission.Retained }))
+                    const auto mission = PhysicsBudget::Mission(count);
+                    auto minimum = mission;
+                    if ((!minimum.Include(Requested) || !Prepare(system, minimum)) && !Prepare(system, mission) && !Prepare(system, { 0, 0, mission.Retained }))
                     {
                         Logger::Warn("physics: keeping existing solver and capacities");
                     }

@@ -39,6 +39,9 @@ namespace black
     /// The player of what passes the listener. See Sound.hpp for the known layout.
     struct PassBySound;
 
+    /// Positional stage sounds. See Sound.hpp for the known layout.
+    struct AmbientPlayer;
+
     /// The sound memory the waves play from. See Sound.hpp for the known layout.
     struct SoundArena;
 
@@ -53,12 +56,13 @@ namespace black
         /// The others, 1 (0x20F50D) and 2 (0x20CAE6), take the whole level partition as one block (0x13EF60).
         static constexpr std::uint32_t Mission = 0;
 
-        Padding<0x18> Unknown0;         ///< Other sound players.
-        GPointer<FoleyPlayer> Foley;    ///< Animation sounds shared by the characters (0x14D67D).
-        GPointer<PassBySound> PassBy;   ///< The player of what passes the listener.
-        Padding<0x38 - 0x20> Unknown20; ///< Unmapped bytes before Player.
-        GPointer<SoundPlayer> Player;   ///< Target for the front end's sound requests.
-        Padding<0x40 - 0x3C> Unknown3C; ///< Unmapped bytes before Setup.
+        Padding<0x18> Unknown0;           ///< Other sound players.
+        GPointer<FoleyPlayer> Foley;      ///< Animation sounds shared by the characters (0x14D67D).
+        GPointer<PassBySound> PassBy;     ///< The player of what passes the listener.
+        GPointer<AmbientPlayer> Ambience; ///< Stage sounds registered at 0x1E1DA8 and cleared at 0x1EB392.
+        Padding<0x38 - 0x24> Unknown24;   ///< Unmapped bytes before Player.
+        GPointer<SoundPlayer> Player;     ///< Target for the front end's sound requests.
+        Padding<0x40 - 0x3C> Unknown3C;   ///< Unmapped bytes before Setup.
         /// The sounds set up for the mode last configured, one of the setups at +0x44 by mode; null once the
         /// level's release has rewound the level partition (0x1441CC).
         GPointer<void> Setup;
@@ -72,7 +76,7 @@ namespace black
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, std::uint32_t>, GPointer<SoundOutput>)>::Resolved Configure;
     };
 
-    static_assert(offsetof(SoundOutput, Foley) == 0x18);
+    static_assert(offsetof(SoundOutput, Foley) == 0x18 && offsetof(SoundOutput, Ambience) == 0x20);
     static_assert(offsetof(SoundOutput, PassBy) == 0x1C && offsetof(SoundOutput, Player) == 0x38 && offsetof(SoundOutput, Setup) == 0x40);
 
     /// Root of the game's sound output chain.
