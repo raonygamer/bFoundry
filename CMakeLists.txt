@@ -117,6 +117,9 @@ add_library(bFoundry SHARED
     src/assets/ArchivePlan.cpp
     src/assets/ArchiveRelease.cpp
     src/assets/Characters.cpp
+    src/arsenal/AmmoCatalog.cpp
+    src/arsenal/AmmoRegistry.cpp
+    src/arsenal/AmmoReserves.cpp
     src/assets/CharacterSet.cpp
     src/assets/Loader.cpp
     src/assets/ModelArchive.cpp
@@ -557,6 +560,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-weapon-voices tests/WeaponVoicesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-ammo tests/AmmoRegistryTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)

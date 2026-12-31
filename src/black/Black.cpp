@@ -222,6 +222,10 @@ namespace black
     constinit decltype(Inventory::Limits) Inventory::Limits = { "Inventory::limits", 0x00288D04 };
     /// @note USA ECX carries the inventory, EAX the reserve, ret 4 at 0x1B56E0.
     constinit decltype(Inventory::AddAmmo) Inventory::AddAmmo = { "Inventory::addAmmo", Stdcall, { { 0x001B56C0 }, "66 8B 54 24 04 66 01 14 41 66 8B 14 45 ? ? ? ? 56 66 8B 34 41" } };
+    /// @note mov ax, [esi+edx*2]; movzx cx, cl; cmp ax, cx. USA ret at 0x1B57B8.
+    constinit decltype(Inventory::TakeAmmo) Inventory::TakeAmmo = { "Inventory::takeAmmo", Cdecl, { { 0x001B57A0 }, "66 8B 04 56 66 0F B6 C9 66 3B C1 73 03 32 C0 C3 2B C1 66 89 04 56" } };
+    /// @note Ten words from the table at 0x288CF0, then a byte for each weapon at [ecx+0x14]. USA ret at 0x1B5837.
+    constinit decltype(Inventory::ResetAmmo) Inventory::ResetAmmo = { "Inventory::resetAmmo", Cdecl, { { 0x001B57F0 }, "56 BA ? ? ? ? 8B C1 2B D1 BE 0A 00 00 00 57 66 8B 3C 02 66 89 38" } };
     /// @note USA EDI carries the inventory, ret 4 at 0x1C9EF9.
     constinit decltype(Inventory::BeginTake) Inventory::BeginTake = { "Inventory::beginTake", Stdcall, { { 0x001C9DD0 }, "8B 0D ? ? ? ? 8B 81 48 58 00 00 85 C0 53 74 34 0F B6 80 48 01 00 00" } };
 
@@ -945,6 +949,8 @@ namespace black
             &Inventory::CanTake,
             &Inventory::BeginTake,
             &Inventory::AddAmmo,
+            &Inventory::TakeAmmo,
+            &Inventory::ResetAmmo,
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,

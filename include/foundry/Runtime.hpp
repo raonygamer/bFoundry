@@ -26,6 +26,11 @@
 #include <memory>
 #include <optional>
 
+namespace foundry::arsenal
+{
+    class AmmoRegistry;
+}
+
 namespace foundry::assets
 {
     class Loader;
@@ -144,6 +149,14 @@ namespace foundry
         /// @return Mounted game assets, shared by missions, mods and the debugger.
         assets::Loader& GetAssets() noexcept;
 
+        /// Accesses the kinds of ammunition, BLACK's own and those mods add.
+        ///
+        /// @return Registry owning their limits and reserves.
+        arsenal::AmmoRegistry& GetAmmo() noexcept
+        {
+            return *ammo;
+        }
+
         /// @return Runtime-owned tools, available even with no overlay open.
         debug::MissionTools& GetMissionTools() noexcept
         {
@@ -237,6 +250,8 @@ namespace foundry
         /// Symbol registry initialized before any service calls or hooks title code.
         GSymbolTable symbols;
         fixes::GameFixes fixes; ///< Compatibility adjustments for running the console title on the host.
+        /// Kinds of ammunition that outlive the weapons and mods using them.
+        std::unique_ptr<arsenal::AmmoRegistry> ammo;
         /// Translation rules omitted when disabled for comparison in the session.
         std::optional<translation::TranslationRules> translation;
         /// Front-end update dispatcher kept alive until its clients are gone.

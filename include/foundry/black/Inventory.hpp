@@ -91,6 +91,16 @@ namespace black
         FOUNDRY_API static GPointer<const std::uint16_t>::Resolved Limits;
         /// Adds ammo to one reserve and clamps to the retail maximum. USA 0x1EAEA3 passes the amount on the stack.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Inventory>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>, std::uint32_t)>::Resolved AddAmmo;
+        /// Takes a magazine's rounds from one reserve where it holds that many.
+        ///
+        /// @note (inventory in ESI, reserve in EDX, rounds in CL): false and no change otherwise. The reload of a
+        ///       weapon that discards its magazine is the one caller (0x1EFF0A). Plain ret.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<Inventory>>, InRegister<bjit::guest::Register::EDX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, std::uint32_t>)>::Resolved TakeAmmo;
+        /// Sets every reserve to the title's initial count and clears the suppressors owned.
+        ///
+        /// @note (inventory in ECX): copies the ten counts at 0x288CF0. Called for a character the AI runs
+        ///       (0x1DA5A0) and at the player's respawn (0x1DEE37), before either is given its rounds. Plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Inventory>>)>::Resolved ResetAmmo;
         /// Starts taking the nearest weapon. USA 0x1ECAA7 passes one to replace a full slot, 0x1F068F passes zero to check availability without taking it.
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EDI, GPointer<Inventory>>, std::uint32_t)>::Resolved BeginTake;
         /// Takes the weapon PickupID names and draws it.

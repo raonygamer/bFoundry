@@ -1,4 +1,5 @@
 #include <foundry/Runtime.hpp>
+#include <foundry/arsenal/AmmoRegistry.hpp>
 #include <foundry/network/NetworkService.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
 #include <foundry/ui/screens/UpdatePrompt.hpp>
@@ -78,6 +79,7 @@ namespace foundry
     Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest, bool cheats) :
         symbols(*session.Runner.Machine),
         fixes(*session.Runner.Machine, session.Options.ConsoleTiming),
+        ammo(std::make_unique<arsenal::AmmoRegistry>(*session.Runner.Machine)),
         frontEnd(*session.Runner.Machine),
         frameEnd(*session.Runner.Machine),
         texts(*session.Runner.Machine, session.Runner.Disc, own),
