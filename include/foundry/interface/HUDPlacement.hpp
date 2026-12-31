@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -90,6 +91,32 @@ namespace foundry::interface
         bool IsPlayerHUDShown() const noexcept
         {
             return Clock::now().time_since_epoch().count() < shownUntil.load(std::memory_order_relaxed);
+        }
+
+        /// The health and weapon panels of one frame, as something else is to draw them.
+        struct Panels
+        {
+            /// Red, green, blue and opacity of the title's fade, which it draws over them.
+            std::array<float, 4> Fade = {};
+        };
+
+        /// Leaves the health and weapon panels to the runtime, or gives them back to the title.
+        ///
+        /// @param replaced Whether the title's HUD is drawn without them from the next frame.
+        /// @note Their updates go on. On the title's thread, or before it runs.
+        void SetPanelsReplaced(bool replaced) noexcept
+        {
+            panelsReplaced = replaced;
+        }
+
+        /// Tells once for each frame whether the title would have drawn its panels.
+        ///
+        /// @return The panels of the frame being finished, or nothing where the title's HUD did not draw or shows none
+        ///         now, as through a scope, in a cinematic or while hidden.
+        /// @note On the title's thread, after the HUD drew.
+        std::optional<Panels> TakePanels() noexcept
+        {
+            return std::exchange(panels, std::nullopt);
         }
 
         /// Bounds of visible text in the upper half of the player's last HUD pass.
@@ -206,6 +233,9 @@ namespace foundry::interface
         /// While the player's HUD draws: whether it drew anything, and whether the title's fade covered it.
         bool rendered = false;
         bool covered = false;                   ///< Whether an opaque enough fade spanned most of the viewport.
+        bool panelsReplaced = false;            ///< Whether the title's health and weapon panels are left out.
+        std::optional<Panels> panels;           ///< Panels of the last list drawn, until taken.
+        std::array<float, 4> fadeColour = {};   ///< The fade over the list being drawn.
         bool reticle = false;                   ///< Whether the item drawn now is the player's reticle at a changed size.
         bool reticleFound = false;              ///< Whether the reticle's code is as DrawItem expects.
         std::atomic<Clock::rep> shownUntil = 0; ///< Monotonic clock count when the player's last visible draw expires.

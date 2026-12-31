@@ -57,7 +57,9 @@ namespace foundry::ui::scene
         ///
         /// @param outlines Contours that do not cross themselves or each other. One inside another is a hole in it,
         ///        one inside a hole is filled again. Those with fewer than three corners are left out.
-        explicit Path(std::vector<Contour> outlines);
+        /// @param feather Distance from its edges over which the figure fades in, in its units, for glows and soft
+        ///        shadows. At most the distance to the middle of its narrowest part, zero for smooth but sharp edges.
+        explicit Path(std::vector<Contour> outlines, float feather = 0.f);
         /// Fills one outline.
         ///
         /// @param corners Its corners in order.
@@ -72,7 +74,7 @@ namespace foundry::ui::scene
         /// @return The smallest rectangle around its corners, empty for an empty path.
         Rect GetBounds() const noexcept;
 
-        /// Appends its triangles, their edges fading over one unit after the transform.
+        /// Appends its triangles, their edges fading over one unit after the transform or the figure's own feather.
         ///
         /// @param transform From the path's units to pixels, so that the fade is one pixel wide.
         /// @param vertices Receives three vertices for each triangle.
@@ -95,5 +97,6 @@ namespace foundry::ui::scene
         std::vector<Point> points;            ///< Corners of all contours, with the filled side on the same hand along every one.
         std::vector<std::uint32_t> starts;    ///< First corner of each contour.
         std::vector<std::uint32_t> triangles; ///< Three corners for each triangle.
+        float softness = 0.f;                 ///< Extent of the fade inside the edges, in the path's units.
     };
 }

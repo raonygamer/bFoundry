@@ -14,6 +14,7 @@
 #include <foundry/ui/ClipGeometry.hpp>
 #include <foundry/ui/animation/MenuAnimation.hpp>
 #include <foundry/ui/animation/MovieInterpolation.hpp>
+#include <foundry/ui/hud/HUDSurface.hpp>
 
 #include <chrono>
 #include <functional>
@@ -80,6 +81,14 @@ namespace foundry::interface
             return hud;
         }
 
+        /// Provides the panels drawn over the game in place of the title's.
+        ///
+        /// @return The health and weapon panels, and those mods add, owned by this interface.
+        ui::hud::HUDSurface& GetPanels() noexcept
+        {
+            return panels;
+        }
+
         /// Provides a target for runtime overlays.
         ///
         /// @return The canvas owned by this interface.
@@ -133,6 +142,7 @@ namespace foundry::interface
         MenuArtwork menuArtwork;                         ///< Captures prompt positions before the movie draw.
         MenuLegends legends;                             ///< Matches footer captions to active input bindings.
         ControlSurface surface;                          ///< Draws bindings and trigger gauges beside the player's HUD.
+        ui::hud::HUDSurface panels;                      ///< Draws the player's health and weapon panels.
         bool timed = false;                              ///< Whether both playback timing and layout are active.
         /// When a menu page last drew, for the frames between two pages.
         std::chrono::steady_clock::time_point pageShown;

@@ -96,6 +96,23 @@ namespace
         RUNNER_CHECK(rounded < 10000.f && rounded > 9600.f && Rounded(corners, 0.f) == corners);
     }
 
+    /// Corners rounded until they meet leave no edge without a direction, which would fold triangles over.
+    void Meeting()
+    {
+        const Contour step = { { 0.f, 0.f }, { 10.f, 0.f }, { 10.f, 12.f }, { 0.f, 12.f }, { 0.f, 8.4f }, { 3.3f, 8.4f }, { 3.3f, 9.4f }, { 6.7f, 9.4f }, { 6.7f, 7.2f }, { 0.f, 7.2f } };
+        std::vector<Path::Vertex> vertices;
+        Path(std::vector<Contour>{ Rounded(step, 1.3f) }).Tessellate({ 20.f, 0.f, 0.f, 20.f, 0.f, 0.f }, vertices);
+        float turned = 0.f, area = 0.f;
+        for (std::size_t i = 0; i + 2 < vertices.size(); i += 3)
+        {
+            const Point a = vertices[i].Position, b = vertices[i + 1].Position, c = vertices[i + 2].Position;
+            const float doubled = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            turned += doubled;
+            area += std::abs(doubled);
+        }
+        RUNNER_CHECK(area > 0.f && Near(std::abs(turned), area, 1e-4f));
+    }
+
     /// A stroke a pixel wide still covers its own area, and nothing reaches farther than the fade.
     void Thin()
     {
@@ -109,8 +126,28 @@ namespace
         }));
     }
 
-    const Suite Filled(BRUNNER_TEST_NAME, "areas", Areas); ///< Triangulation of single outlines.
-    const Suite Open(BRUNNER_TEST_NAME, "holes", Holes);   ///< Outlines inside outlines.
-    const Suite Drawn(BRUNNER_TEST_NAME, "lines", Lines);  ///< Strokes and rounded corners.
-    const Suite Narrow(BRUNNER_TEST_NAME, "thin", Thin);   ///< Figures near the width of the fade.
+    /// A feather keeps the figure's extent, fades in towards its middle and grows with the figure.
+    void Feathered()
+    {
+        const Contour square = { { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };
+        const Path soft(std::vector<Contour>{ square }, 20.f);
+        // Full inside 60 by 60, and falling from there to nothing half a pixel outside the edge.
+        const auto expected = [](float side, float inset)
+        {
+            const float outer = side + 1.f, inner = side - 2.f * inset;
+            return (outer * outer + outer * inner + inner * inner) / 3.f;
+        };
+        RUNNER_CHECK(Near(Covered(soft), expected(100.f, 20.f)));
+        RUNNER_CHECK(Near(Covered(soft, { 3.f, 0.f, 0.f, 3.f, 0.f, 0.f }), expected(300.f, 60.f)));
+        // Too small to show it, the edge is as smooth as any.
+        const Affine tiny = { 0.01f, 0.f, 0.f, 0.01f, 0.f, 0.f };
+        RUNNER_CHECK(Near(Covered(soft, tiny), Covered(Path(std::vector<Contour>{ square }), tiny)));
+    }
+
+    const Suite Filled(BRUNNER_TEST_NAME, "areas", Areas);       ///< Triangulation of single outlines.
+    const Suite Open(BRUNNER_TEST_NAME, "holes", Holes);         ///< Outlines inside outlines.
+    const Suite Drawn(BRUNNER_TEST_NAME, "lines", Lines);        ///< Strokes and rounded corners.
+    const Suite Met(BRUNNER_TEST_NAME, "meeting", Meeting);      ///< Rounded corners without an edge between them.
+    const Suite Narrow(BRUNNER_TEST_NAME, "thin", Thin);         ///< Figures near the width of the fade.
+    const Suite Soft(BRUNNER_TEST_NAME, "feathered", Feathered); ///< Edges that fade over a distance of their own.
 }

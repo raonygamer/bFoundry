@@ -440,11 +440,19 @@ namespace foundry::interface
             UpperCaption = {};
             rendered = false;
             covered = false;
+            fadeColour = {};
+            // Its setup, as a level starts, puts its own panels back.
+            black::PlayerHUD::FromList(list)->SetPanelsShown(!panelsReplaced);
             DrawInterface(true);
         }
         frame.CallOriginal();
         playerList = previous;
         reticle = false;
+        if (list != 0 && panelsReplaced && black::PlayerHUD::FromList(list)->ShowsPanels() && !IsHidden())
+        {
+            rendered = true;
+            panels = Panels{ .Fade = fadeColour };
+        }
         if (list != 0)
         {
             DrawInterface(previous != 0);
@@ -468,9 +476,10 @@ namespace foundry::interface
             // opaque than not.
             const GPointer<const FadeRectangle> rectangle(bjit::guest::Load<bjit::guest::Address>(stack));
             const black::Viewport& view = (*black::Display::ActiveViewport);
-            if (rectangle && rectangle->Width >= .9f * static_cast<float>(view.Width) && rectangle->Height >= .9f * static_cast<float>(view.Height) && rectangle->Colour[3] > .5f)
+            if (rectangle && rectangle->Width >= .9f * static_cast<float>(view.Width) && rectangle->Height >= .9f * static_cast<float>(view.Height))
             {
-                covered = true;
+                fadeColour = rectangle->Colour;
+                covered = covered || rectangle->Colour[3] > .5f;
             }
         }
         reticle = false;
@@ -496,9 +505,9 @@ namespace foundry::interface
                 anchor = black::PlayerHUD::Anchor(component->Anchor).X;
                 // A frame at the middle anchors is as tall as the middle's: drawn from
                 // its top, its height scales it.
-                if (item.Bounds && item.Bounds->Height == middle)
+                if (item.Bounds && item.Bounds->Scale[1] == middle)
                 {
-                    item.Bounds->Height = 1.f;
+                    item.Bounds->Scale[1] = 1.f;
                 }
             }
         }

@@ -247,6 +247,12 @@ namespace black
     /// Live game object reused when its owner changes equipment.
     struct WeaponInstance
     {
+        /// State while a magazine is changed (0x134A90).
+        static constexpr std::uint32_t Reloading = 4;
+        /// State while rounds go into a tube one after another, after the opening movement in the state before it
+        /// (0x1BB37B).
+        static constexpr std::uint32_t LoadingSingly = 6;
+
         /// The weapon's number, as the trigger profiles list them.
         std::uint8_t ID;
         Padding<0x10 - 0x1> Unknown1;   ///< Unmapped bytes before Aim.

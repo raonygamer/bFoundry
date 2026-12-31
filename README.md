@@ -131,6 +131,8 @@ A mod gives and reads translated texts through the runtime's `I18n` ([include/fo
 
 [Ammunition kinds](docs/ammunition.md) can be added after the game's ten, each with its own reserve and limit, so a new weapon need not share another's rounds.
 
+[The player's HUD](docs/hud.md) has its health and weapon panels as native scenes, which mods can restyle, move, replace and add to as the HUD is built.
+
 [Pickup storage](docs/pickup-pools.md) grows in pages as the mission needs more items. The SDK can resolve a native pointer or enumerate every occupied slot, including loose weapons and moving drops.
 
 Mods and the runtime tell each other what happens through events ([include/foundry/events/EventBus.hpp](include/foundry/events/EventBus.hpp)), `foundry::GetRuntime().GetEvents()`. An event derives from `EventOf<T>`, which names it by `T::Name`: the runtime's start with `foundry.`, a mod's with its ID. `Subscribe<T>(handler, order)` returns a `Subscription` that lasts until it is destroyed or reset; handlers of a lower order run first, on the publisher's thread. Any mod publishes its own with `Publish(event)`. The runtime publishes `PageSceneMade` as it makes a scene in place of a front end movie, and `TitleMenuBuilding` ([include/foundry/ui/screens/TitleMenu.hpp](include/foundry/ui/screens/TitleMenu.hpp)) with the title menu's buttons, which handlers add to, take from and reorder. A reloadable mod resets its subscriptions in its `Stop`.

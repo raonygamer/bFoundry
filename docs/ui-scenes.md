@@ -97,7 +97,7 @@ What a scene says about itself:
 - `IsOpaque()` means the scene covers the whole screen, so the scenes below it are not drawn. They still update. A modal scene above consumes their input.
 - `HidesMenus()` suppresses the game’s Apt menus while it is on the stack, as the runtime does by skipping `AptDisplay` at 0x121EC1. FMVs and the HUD are not part of that call, so they still show.
 - `IsInteractive()` controls whether the scene receives input. A non-interactive scene updates with empty input and preserves its focus. The default is true.
-- `GetLayer()` returns `SceneLayer::Screen` or `SceneLayer::Overlay`. A push goes to the top of its layer. A menu page opened while the [debug overlay](debug-overlay.md) is active stays underneath it.
+- `GetLayer()` returns `SceneLayer::HUD`, `SceneLayer::Screen` or `SceneLayer::Overlay`, from the bottom up. A push goes to the top of its layer. A menu page opened while the [debug overlay](debug-overlay.md) is active stays underneath it.
 - `WantsText()` requests text input. While the top scene that wants text has no modal scene over it, the window gathers typed characters (`DesktopWindow::SetTextEntry`, or `runner::Input::SetTextInput` without the controls), the keys press nothing of the controller's but pause, and `SceneInput::GetText()` gives the characters. A page's scene, which is not modal, can so take typing, as the virtual keyboard does.
 
 ### The stack
@@ -150,7 +150,7 @@ Save and restore the current transform, opacity and tint when changing them. Eac
 
 One `Text` call draws at most 510 UTF-16 code units, the size of the canvas's scratch buffer in title memory. Longer text is cut.
 
-`Fill` draws a `Path`: one or more closed outlines, one inside another being a hole. `Ellipse`, `Rounded` and `Stroke` make outlines of curves, soft corners and lines. The path keeps its triangles, and each drawing adds an edge that fades over one pixel after the transform, so a figure stays sharp at every resolution without a texture. Make a path once and share it.
+`Fill` draws a `Path`: one or more closed outlines, one inside another being a hole. `Ellipse`, `Rounded` and `Stroke` make outlines of curves, soft corners and lines. The path keeps its triangles, and each drawing adds an edge that fades over one pixel after the transform, so a figure stays sharp at every resolution without a texture. A path made with a feather fades in over that distance instead, for glows and soft shadows. Make a path once and share it.
 
 `TexturedTriangle` draws a texture the game has made, by the title-memory address of its Direct3D header, as the movies' bitmaps are. `Image` draws an image of the prompts' artwork (`PromptAtlas`, 1 plus its index), its ink centred in the box.
 

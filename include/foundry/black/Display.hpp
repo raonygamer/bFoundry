@@ -139,14 +139,19 @@ namespace black
             Height;      ///< Vertical extent in pixels.
     };
 
-    /// A HUD frame: the rectangle a HUD item draws in.
+    /// The place, size and colour a HUD component gives its items.
+    ///
+    /// @note The items' draw (0x21260) multiplies an item's position by the scale, adds the position and multiplies its
+    ///       colour by the frame's.
     struct HUDFrame
     {
-        Padding<0x0C> Unknown0; ///< Unmapped bytes before Height.
-        float Height;           ///< Vertical extent of the item's drawing area.
+        std::array<float, 2> Position; ///< Origin of the items in pixels.
+        std::array<float, 2> Scale;    ///< Size of an item's pixel on each axis.
+        /// White while the HUD's mode shows the component and transparent otherwise (0x12F854).
+        std::array<float, 4> Colour;
     };
 
-    static_assert(offsetof(HUDFrame, Height) == 0x0C);
+    static_assert(offsetof(HUDFrame, Scale) == 0x08 && offsetof(HUDFrame, Colour) == 0x10 && sizeof(HUDFrame) == 0x20);
 
     /// The rectangle a HUD item draws, in its frame's pixels.
     struct HUDRectangle
@@ -187,14 +192,18 @@ namespace black
     /// PlayerHUD::Anchors.
     struct HUDComponent
     {
-        GPointer<const void> Methods;  ///< Its virtual table: Reticle::Table for the reticle.
-        GPointer<HUDFrame> Bounds;     ///< Frame positioned by this component.
-        GPointer<HUDComponent> Next;   ///< Following component in the player's list.
-        Padding<0x10 - 0x0C> UnknownC; ///< Unmapped bytes before Anchor.
-        std::uint32_t Anchor;          ///< Index into PlayerHUD::Anchors.
+        GPointer<const void> Methods; ///< Its virtual table: Reticle::Table for the reticle.
+        GPointer<HUDFrame> Bounds;    ///< Frame positioned by this component.
+        GPointer<HUDComponent> Next;  ///< Following component in the player's list.
+        std::uint32_t Modes;          ///< Kinds of mode that show it, one a bit (0x12F83C).
+        std::uint32_t Anchor;         ///< Index into PlayerHUD::Anchors.
+        std::uint16_t Layer;          ///< First of its own layers in the HUD's list, given at 0x12AB10.
+        std::int8_t Player;           ///< Which of the world's players it is for.
+        Padding<1> Unknown17;         ///< Unmapped byte to the end of HUDComponent.
     };
 
-    static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10 && sizeof(HUDComponent) == 0x14);
+    static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Modes) == 0x0C && offsetof(HUDComponent, Anchor) == 0x10);
+    static_assert(offsetof(HUDComponent, Layer) == 0x14 && sizeof(HUDComponent) == 0x18);
 
     /// The player's reticle: the HUD component drawing the dot at the middle of the screen.
     ///
@@ -203,8 +212,7 @@ namespace black
     ///       own scale, and blends from the first to the second by the fraction at +0x2C.
     struct Reticle
     {
-        HUDComponent Component;         ///< What every component of the HUD starts with.
-        Padding<0x18 - 0x14> Unknown14; ///< Unmapped bytes before Rectangles.
+        HUDComponent Component; ///< What every component of the HUD starts with.
         /// The rectangles of the items that draw it, null before the player has a weapon.
         std::array<GPointer<const HUDRectangle>, 2> Rectangles;
         Padding<0x30 - 0x20> Unknown20; ///< Unmapped bytes to the end of Reticle.
@@ -225,21 +233,41 @@ namespace black
 
     static_assert(offsetof(Reticle, Rectangles) == 0x18 && sizeof(Reticle) == 0x30);
 
+    /// Items a HUD's list draws together, in the layers' order (0xDA4E0).
+    struct HUDLayer
+    {
+        static constexpr std::uint32_t Skipped = 1; ///< Bit of Flags that leaves the layer undrawn.
+
+        std::uint32_t Flags;     ///< Skipped or zero. The HUD's setup clears it (0xCFA8B).
+        GPointer<void> Pool;     ///< Where its items come from.
+        GPointer<HUDItem> First; ///< First item drawn.
+        GPointer<HUDFrame> Clip; ///< What its items are clipped to, or null (0x21100).
+    };
+
+    static_assert(offsetof(HUDLayer, First) == 0x08 && sizeof(HUDLayer) == 0x10);
+
     /// A HUD's list of items.
     struct HUDList
     {
-        Padding<0x60> Unknown0; ///< Unmapped bytes to the end of HUDList.
+        Padding<0x2C> Unknown0;         ///< Unmapped bytes before Layers.
+        GPointer<HUDLayer> Layers;      ///< Layers from the bottom up (0xDA4C9).
+        Padding<0x60 - 0x30> Unknown30; ///< Unmapped bytes to the end of HUDList.
 
         /// Draws a HUD's items, the list in ECX.
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved Draw;
     };
 
-    static_assert(sizeof(HUDList) == 0x60);
+    static_assert(offsetof(HUDList, Layers) == 0x2C && sizeof(HUDList) == 0x60);
+
+    struct HealthPanel;
+    struct WeaponPanel;
 
     /// The player's HUD, whose list of items HUDList::Draw draws.
     struct PlayerHUD
     {
-        Padding<0x40> Unknown0;            ///< Unmapped bytes before List.
+        GPointer<HealthPanel> Health;      ///< The bar and medkits at the top left (0x130859).
+        GPointer<WeaponPanel> Weapon;      ///< The magazine and reserves at the top right (0x13088D).
+        Padding<0x40 - 0x08> Unknown8;     ///< Unmapped bytes before List.
         HUDList List;                      ///< Items submitted to HUDList::Draw.
         GPointer<HUDComponent> Components; ///< First component used to match a frame to its anchor.
 
@@ -256,6 +284,18 @@ namespace black
         {
             return bjit::guest::ToPointer<PlayerHUD>(list - static_cast<bjit::guest::Address>(offsetof(PlayerHUD, List)));
         }
+
+        /// Draws the health and weapon panels or leaves them out. Their updates run either way, as they also raise the
+        /// prompts to reload and fill variables of the front end.
+        ///
+        /// @param shown Whether the list draws them from now on.
+        /// @note The HUD's setup (0x13B9F0) shows them again.
+        FOUNDRY_API void SetPanelsShown(bool shown) noexcept;
+
+        /// Tells whether this is a time to show the panels, in play and not through a scope or in a cinematic.
+        ///
+        /// @return Whether the HUD's mode shows them, whatever SetPanelsShown was given.
+        FOUNDRY_API bool ShowsPanels() const noexcept;
 
         /// Finds the reticle among its components.
         ///
@@ -280,6 +320,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(PlayerHUD, Health) == 0x00 && offsetof(PlayerHUD, Weapon) == 0x04);
     static_assert(offsetof(PlayerHUD, List) == 0x40 && offsetof(PlayerHUD, Components) == 0xA0);
 
 }

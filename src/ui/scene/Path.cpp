@@ -14,6 +14,7 @@ namespace foundry::ui::scene
     {
         constexpr float Tolerance = 0.05f;  ///< Farthest a flattened curve strays from the true one, in units.
         constexpr float LongestMitre = 4.f; ///< Limit on a joint's reach, as a multiple of half the width.
+        constexpr float SameCorner = 1e-5f; ///< Distance between corners that are one, as a share of the outline's extent.
 
         /// @param a First vector.
         /// @param b Second vector.
@@ -47,6 +48,26 @@ namespace foundry::ui::scene
             for (std::size_t i = 0, last = contour.size() - 1; i < contour.size(); last = i++)
                 area += Cross(contour[last], contour[i]);
             return area;
+        }
+
+        /// Merges neighbours too close for the edge between them to have a direction, as two rounded corners leave
+        /// where they meet.
+        ///
+        /// @param contour Closed outline to change.
+        void MergeCorners(Contour& contour)
+        {
+            if (contour.empty())
+                return;
+            const auto [left, right] = std::ranges::minmax(contour, {}, &Point::X);
+            const auto [top, bottom] = std::ranges::minmax(contour, {}, &Point::Y);
+            const float least = std::max(right.X - left.X, bottom.Y - top.Y) * SameCorner;
+            const auto same = [least](Point a, Point b)
+            {
+                return std::hypot(a.X - b.X, a.Y - b.Y) <= least;
+            };
+            contour.erase(std::ranges::unique(contour, same).begin(), contour.end());
+            while (contour.size() > 1 && same(contour.front(), contour.back()))
+                contour.pop_back();
         }
 
         /// @param contour Closed outline.
@@ -228,8 +249,10 @@ namespace foundry::ui::scene
     {
     }
 
-    Path::Path(std::vector<Contour> outlines)
+    Path::Path(std::vector<Contour> outlines, float feather) :
+        softness(std::max(feather, 0.f))
     {
+        std::ranges::for_each(outlines, MergeCorners);
         std::erase_if(outlines, [](const Contour& contour)
         {
             return contour.size() < 3 || Area(contour) == 0.f;
@@ -331,7 +354,8 @@ namespace foundry::ui::scene
         if (triangles.empty())
             return;
         // A mirroring transform puts the filled side on the other hand.
-        const float hand = transform.A * transform.D - transform.B * transform.C < 0.f ? -0.5f : 0.5f;
+        const float hand = transform.A * transform.D - transform.B * transform.C < 0.f ? -1.f : 1.f;
+        const float inset = std::max(softness * transform.GetUniformScale(), 0.5f);
         std::vector<Point> inner(points.size()), outer(points.size());
         for (std::size_t contour = 0; contour < starts.size(); ++contour)
         {
@@ -343,8 +367,8 @@ namespace foundry::ui::scene
                 const Point before = Normalized(at - transform.Apply(points[first + (i + count - 1) % count]));
                 const Point after = Normalized(transform.Apply(points[first + (i + 1) % count]) - at);
                 const Point out = Mitre(before, after) * hand;
-                inner[first + i] = at - out;
-                outer[first + i] = at + out;
+                inner[first + i] = at - out * inset;
+                outer[first + i] = at + out * 0.5f;
             }
             for (std::uint32_t i = 0; i < count; ++i)
             {

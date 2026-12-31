@@ -19,6 +19,8 @@ namespace black
 {
     using foundry::Padding;
 
+    /// A position or size on the screen.
+    using Vector2 = std::array<float, 2>;
     /// Spatial components of motion in the solver.
     using Vector3 = std::array<float, 3>;
     /// Three spatial components and the fourth word kept with the world's gravity.

@@ -58,6 +58,7 @@ namespace foundry::interface
         menuArtwork(atlas, geometry),
         legends(menuArtwork),
         surface(canvas, atlas, hud),
+        panels(canvas, hud),
         hooks(machine)
     {
         InstallMenus();
@@ -77,6 +78,10 @@ namespace foundry::interface
         if (!placed || !surface.Install(frameEnd))
         {
             Logger::Warn("interface: control surface disabled");
+        }
+        if (!placed || !panels.Install(frameEnd))
+        {
+            Logger::Warn("interface: native health and weapon panels disabled");
         }
     }
 

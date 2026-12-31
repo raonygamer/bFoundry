@@ -18,10 +18,12 @@ namespace foundry::ui::scene
     class DrawList;
     class SceneManager;
 
-    /// Where a scene stands on the stack: the screens, as the front end's pages, then over
-    /// them all the overlays, as the debug overlay, which a screen pushed later stays under.
+    /// Where a scene stands on the stack: the player's HUD, then the screens, as the front end's
+    /// pages, then over them all the overlays, as the debug overlay, which a screen pushed later
+    /// stays under.
     enum class SceneLayer : std::uint8_t
     {
+        HUD,    ///< The player's HUD, under every screen.
         Screen, ///< A screen, under every overlay.
         Overlay ///< An overlay, over every screen.
     };

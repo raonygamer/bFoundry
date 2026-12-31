@@ -18,11 +18,17 @@ namespace foundry::ui
             const char32_t code = text::NextCodePoint(text);
             return static_cast<std::uint16_t>(code <= 0xFFFF ? code : text::Replacement);
         }
+
+        /// @return The game, or null before creation and in a release whose game is not known.
+        const black::Game* FindGame() noexcept
+        {
+            return black::Game::Current ? black::Game::Get() : nullptr;
+        }
     }
 
     GPointer<const Font> GetMenuFont() noexcept
     {
-        const black::Game* const game = black::Game::Get();
+        const black::Game* const game = FindGame();
         if (!game)
         {
             return nullptr;
@@ -32,7 +38,7 @@ namespace foundry::ui
 
     GPointer<const Font> GetBigFont() noexcept
     {
-        const black::Game* const game = black::Game::Get();
+        const black::Game* const game = FindGame();
         return game ? game->Fonts[0] : nullptr;
     }
 

@@ -212,6 +212,7 @@ add_library(bFoundry SHARED
     src/fixes/Physics.cpp
     src/fixes/PhysicsCapacity.cpp
     src/black/FirstPersonFile.cpp
+    src/black/HUDPanels.cpp
     src/black/WaveBank.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
@@ -383,6 +384,14 @@ add_library(bFoundry SHARED
     src/ui/scene/Animation.cpp
     src/ui/scene/CanvasScaler.cpp
     src/ui/scene/components/ButtonGlyph.cpp
+    src/ui/hud/HealthPanel.cpp
+    src/ui/hud/HUDScene.cpp
+    src/ui/hud/HUDState.cpp
+    src/ui/hud/HUDSurface.cpp
+    src/ui/hud/PanelArtwork.cpp
+    src/ui/hud/PanelParts.cpp
+    src/ui/hud/StrokeGauge.cpp
+    src/ui/hud/WeaponPanel.cpp
     src/ui/scene/components/ButtonSelector.cpp
     src/ui/scene/components/Fill.cpp
     src/ui/scene/components/RulerTicks.cpp
@@ -564,6 +573,7 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-hud-panel tests/HUDPanelTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-aim tests/AimTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-keyboard tests/ProfileKeyboardTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-input-chord tests/InputChordTest.cpp LIBRARIES bFoundry::SDK)
