@@ -44,7 +44,7 @@ namespace foundry::host::render
         bool DepthClamp = false; ///< Whether depth outside the clip range can be clamped to the nearest limit.
         /// Whether a draw can use DrawCall::Fallback while its specialized pipeline builds.
         bool FallbackShaders = false;
-        bool Buffers = false; ///< Support for persistent vertex buffers. Otherwise each draw supplies its vertex data.
+        bool Buffers = false; ///< Support for persistent vertex and index buffers. Otherwise each draw supplies its vertex data.
         /// Whether the display path accepts RGB10A2 frames encoded as HDR10 with PQ and BT.2020 primaries.
         bool HDROutput = false;
         float MaxAnisotropy = 1.0f;     ///< Highest supported texture filtering ratio.

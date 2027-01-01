@@ -557,7 +557,7 @@ namespace foundry::host::render
         const VkBufferCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .size = size,
-            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
         if (const VkResult result = vk.CreateBuffer(device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
@@ -579,7 +579,7 @@ namespace foundry::host::render
     void VulkanRenderer::UpdateBuffer(BufferHandle handle, std::size_t offset, std::span<const std::byte> bytes)
     {
         const auto it = buffers.find(handle.Value);
-        if (it == buffers.end() || bytes.empty() || offset + bytes.size() > it->second.Size || !EnsureFrame())
+        if (it == buffers.end() || bytes.empty() || offset > it->second.Size || bytes.size() > it->second.Size - offset || !EnsureFrame())
         {
             return;
         }
@@ -613,10 +613,13 @@ namespace foundry::host::render
             };
             vulkan->CmdPipelineBarrier2(commands, &dependency);
         };
-        barrier(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        // An overlapping update may follow another upload before either binding is read.
+        constexpr VkPipelineStageFlags2 Geometry = VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
+        constexpr VkAccessFlags2 Reads = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT;
+        barrier(Geometry | VK_PIPELINE_STAGE_2_COPY_BIT, Reads | VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         const VkBufferCopy copy = { .srcOffset = staging.Offset, .dstOffset = offset, .size = bytes.size() };
         vulkan->CmdCopyBuffer(commands, staging.Buffer, buffer.Handle, 1, &copy);
-        barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
+        barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, Geometry, Reads);
         if (commands == frame->Commands)
         {
             ResumeRendering();

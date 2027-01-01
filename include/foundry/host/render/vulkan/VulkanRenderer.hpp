@@ -119,12 +119,12 @@ namespace foundry::host::render
         ///
         /// @param texture Image to retire, ignored if unknown.
         void DestroyTexture(TextureHandle texture) override;
-        /// Allocates storage for persistent vertex data, preferring device-local memory.
+        /// Allocates storage for persistent vertex and index data, preferring device-local memory.
         ///
-        /// @param buffer New vertex buffer identifier.
+        /// @param buffer New geometry buffer identifier.
         /// @param size Capacity in bytes. Zero leaves the handle unregistered.
         void CreateBuffer(BufferHandle buffer, std::size_t size) override;
-        /// Stages new vertex bytes between earlier and later reads of the range. Empty or out-of-bounds updates
+        /// Stages new geometry bytes between earlier and later reads of the range. Empty or out-of-bounds updates
         /// are ignored.
         ///
         /// @param buffer Registered destination buffer.
@@ -157,7 +157,8 @@ namespace foundry::host::render
         ///
         /// @param pass Active pass used to identify attachment reads.
         /// @param call Pipeline, dynamic state and resources borrowed for this call.
-        void Draw(const PassInfo& pass, const DrawCall& call) override;
+        /// @param indexed Sections sharing one descriptor and pipeline setup, or empty for an ordinary draw.
+        void Draw(const PassInfo& pass, const DrawCall& call, const IndexedBatch& indexed = {}) override;
         /// Ends dynamic rendering and releases the saved attachment selection.
         ///
         /// @param pass Pass being closed, already tracked by the backend.
@@ -225,12 +226,12 @@ namespace foundry::host::render
             std::uint64_t SampledFrame = ~std::uint64_t{ 0 };
         };
 
-        /// Persistent vertex buffer with update ordering tracked by frame.
+        /// Persistent geometry buffer with update ordering tracked by frame.
         struct Buffer
         {
-            VkBuffer Handle = VK_NULL_HANDLE;       ///< Native vertex and transfer destination buffer.
-            VkDeviceMemory Memory = VK_NULL_HANDLE; ///< Allocation backing the vertex data.
-            VkDeviceSize Size = 0;                  ///< Byte capacity for validating uploads and vertex offsets.
+            VkBuffer Handle = VK_NULL_HANDLE;       ///< Native vertex, index and transfer destination buffer.
+            VkDeviceMemory Memory = VK_NULL_HANDLE; ///< Allocation backing the geometry.
+            VkDeviceSize Size = 0;                  ///< Byte capacity for validating uploads and geometry ranges.
             /// Last frame that read this buffer, initially all bits set, for ordering later updates.
             std::uint64_t ReadFrame = ~std::uint64_t{ 0 };
         };

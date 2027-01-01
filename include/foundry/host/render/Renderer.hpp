@@ -152,11 +152,11 @@ namespace foundry::host::render
         ///
         /// @param texture Texture handle, ignored if zero.
         void DestroyTexture(TextureHandle texture);
-        /// Requests persistent storage for vertices.
+        /// Requests persistent storage for vertices or indices.
         ///
         /// @param size Requested byte capacity.
         /// @return Buffer handle, or zero if the size is zero or Capabilities::Buffers is false. A draw can
-        ///         supply vertices directly in that case.
+        ///         supply vertex and index spans directly in that case.
         BufferHandle CreateBuffer(std::size_t size);
         /// Replaces a byte range in recording order, including inside a pass.
         ///
@@ -230,8 +230,11 @@ namespace foundry::host::render
         /// Records a draw in the current pass, ignoring empty draws and draws outside a pass.
         ///
         /// @param call Pipeline, state and data for this draw.
-        /// @note Pipeline attachment formats must match the pass. The caller may reuse its input bytes on return.
-        void Draw(const DrawCall& call);
+        /// @param indexed Optional ordered sections in a persistent index buffer. Supply an empty Indices
+        ///        span and use WideIndices to select element width. Count comes from each section.
+        /// @note The caller may reuse spans on return. All sections share one attachment snapshot.
+        ///       Split a batch wherever a section needs to sample the result of an earlier section.
+        void Draw(const DrawCall& call, const IndexedBatch& indexed = {});
 
         /// Ends the pass and frame, optionally keeping the previous image visible.
         ///
@@ -464,7 +467,8 @@ namespace foundry::host::render
         /// Refers to a draw stored separately to keep all other commands compact.
         struct DrawCommand
         {
-            std::size_t Index; ///< Position of the draw in this batch's Draws array.
+            std::size_t Index;    ///< Position of the shared state in the Draws array.
+            IndexedBatch Indexed; ///< Ranges in this batch's byte arena, empty for a single draw.
         };
 
         /// Closes a frame and applies its display choices.
@@ -567,7 +571,8 @@ namespace foundry::host::render
         /// Sends a draw to the backend if a playback pass is open.
         ///
         /// @param call Inputs kept alive through the draw.
-        void Play(const DrawCall& call);
+        /// @param indexed Optional persistent sections sharing these inputs.
+        void Play(const DrawCall& call, const IndexedBatch& indexed);
         /// Draws the source through the current colour matrix, or reduces a deeper source to dithered BGRA8.
         ///
         /// @param implementation Backend currently processing the frame.
@@ -614,7 +619,7 @@ namespace foundry::host::render
         std::uint32_t nextTarget = 1;             ///< Next unused target identifier, including internal presentation targets.
         std::uint32_t nextShader = 1;             ///< Next unused shader identifier, reserving zero for absence.
         std::uint32_t nextTexture = 1;            ///< Next unused texture identifier, reserving zero for absence.
-        std::uint32_t nextBuffer = 1;             ///< Next unused vertex buffer identifier, reserving zero for absence.
+        std::uint32_t nextBuffer = 1;             ///< Next unused geometry buffer identifier, reserving zero for absence.
         std::uint64_t vertexVersion = 0;          ///< Last vertex uniform version retained in the current batch.
         std::uint64_t fragmentVersion = 0;        ///< Last fragment uniform version retained in the current batch.
         std::span<const std::byte> vertexBytes;   ///< Batch storage reusable for a matching vertex uniform version.

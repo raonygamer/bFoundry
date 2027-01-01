@@ -18,6 +18,111 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Records what reaches playback, including the order of uploads and retirement.
+        struct GeometryRecorder final : render::NullRenderer
+        {
+            render::Capabilities Features{ .Buffers = true }; ///< Advertise geometry storage to the recorder.
+            std::vector<render::IndexedDraw> Sections;        ///< Ordered sections received in playback.
+            std::string Events;                               ///< Upload, draw and release order.
+            render::BufferHandle Indices;                     ///< Storage bound by the indexed draw.
+            std::byte Uploaded{};                             ///< First byte of the upload at playback.
+            std::byte Uniform{};                              ///< First byte of the shared vertex block.
+
+            /// @return Capabilities including support for persistent geometry.
+            const render::Capabilities& GetCapabilities() const noexcept override
+            {
+                return Features;
+            }
+
+            /// @param bytes Snapshot made when recording the upload.
+            void UpdateBuffer(render::BufferHandle, std::size_t, std::span<const std::byte> bytes) override
+            {
+                Events += 'U';
+                Uploaded = bytes.front();
+            }
+
+            /// @param call Shared state or an ordinary transient draw.
+            /// @param indexed Ranges sharing the same bindings.
+            void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch& indexed) override
+            {
+                if (!indexed.Buffer)
+                {
+                    Events += 'T';
+                    return;
+                }
+                Events += 'D';
+                Indices = indexed.Buffer;
+                Sections.assign(indexed.Ranges.begin(), indexed.Ranges.end());
+                if (!call.VertexUniforms.Bytes.empty())
+                    Uniform = call.VertexUniforms.Bytes.front();
+            }
+
+            /// Record release after the last use of the buffer.
+            void DestroyBuffer(render::BufferHandle) override
+            {
+                Events += 'R';
+            }
+        };
+
+        /// Validate every section in element units, even when the last range wraps a 32-bit sum.
+        const TestCase IndexBounds("Indexed batches check the complete range against byte capacity", []
+        {
+            render::IndexedDraw ranges[] = { { 3 }, { 3, 1, 3 } };
+            const render::IndexedBatch batch{ { 1 }, ranges };
+            RUNNER_CHECK(batch.Fits(12, false));
+            RUNNER_CHECK(!batch.Fits(11, false));
+            RUNNER_CHECK(batch.Fits(24, true));
+            RUNNER_CHECK(!batch.Fits(23, true));
+            ranges[1].FirstIndex = 0xFFFFFFFFu;
+            RUNNER_CHECK(!batch.Fits(24, true));
+            RUNNER_CHECK(!render::IndexedBatch{}.Fits(24, false));
+        });
+
+        /// Both recording modes must keep one immutable snapshot for the entire ordered run.
+        const TestCase IndexedPlayback("Indexed sections share state and outlive the caller's spans", []
+        {
+            for (const bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<GeometryRecorder>();
+                const auto* playback = backend.get();
+                render::Renderer renderer(std::move(backend), threaded);
+                const auto buffer = renderer.CreateBuffer(12);
+                RUNNER_CHECK(buffer);
+                std::byte bytes[12] = { std::byte{ 7 } };
+                renderer.UpdateBuffer(buffer, 0, bytes);
+                bytes[0] = std::byte{ 8 };
+                render::DrawCall state;
+                state.VertexUniforms.Bytes = bytes;
+                render::IndexedDraw ranges[] = { { 3, 2, 3, -1, 4 }, { 3, 1, 0, 5, 6 } };
+                const render::IndexedBatch batch{ buffer, ranges };
+                renderer.Draw(state, batch);
+                renderer.BeginPass({ 1 }, {}, { 16, 16 }, false);
+                renderer.Draw(state);
+                renderer.Draw(state, batch);
+                ranges[0] = {};
+                bytes[0] = {};
+                state.Count = 3;
+                renderer.Draw(state, { buffer, {} });
+                renderer.Draw(state, { {}, ranges });
+                state.Indices = bytes;
+                renderer.Draw(state, batch);
+                renderer.Draw(state);
+                renderer.EndPass();
+                renderer.DestroyBuffer(buffer);
+                renderer.Present({ 1 }, { 16, 16 }, render::Format::BGRA8);
+                renderer.Finish();
+                RUNNER_CHECK(playback->Events == "UDTR");
+                RUNNER_CHECK(playback->Uploaded == std::byte{ 7 });
+                RUNNER_CHECK(playback->Uniform == std::byte{ 8 });
+                RUNNER_CHECK(playback->Indices == buffer);
+                RUNNER_CHECK(playback->Sections.size() == 2);
+                const auto& first = playback->Sections.at(0);
+                RUNNER_CHECK(first.Count == 3 && first.InstanceCount == 2 && first.FirstIndex == 3);
+                RUNNER_CHECK(first.VertexOffset == -1 && first.FirstInstance == 4);
+                RUNNER_CHECK(playback->Sections.at(1).FirstInstance == 6);
+            }
+        });
+
         /// Desktop colors must survive a clipped game brightness ramp without changing other channels.
         const TestCase NativeDisplayLevels("Native display images recover the nearest reachable channel levels", []
         {

@@ -86,7 +86,7 @@ namespace foundry::host::render
         ///
         /// @param texture The texture; one unknown to the backend is ignored.
         virtual void DestroyTexture(TextureHandle texture) = 0;
-        /// Makes a buffer of vertex data, only where the backend reports
+        /// Makes a buffer of vertex or index data, only where the backend reports
         /// Capabilities::Buffers.
         ///
         /// @param buffer The handle Renderer gives it.
@@ -121,7 +121,8 @@ namespace foundry::host::render
         ///
         /// @param pass The open pass.
         /// @param call The draw, whose data the backend reads before the call returns.
-        virtual void Draw(const PassInfo& pass, const DrawCall& call) = 0;
+        /// @param indexed Optional persistent sections replacing the draw's count and inline indices.
+        virtual void Draw(const PassInfo& pass, const DrawCall& call, const IndexedBatch& indexed = {}) = 0;
         /// Ends the open pass.
         ///
         /// @param pass The pass, as BeginPass was given it.

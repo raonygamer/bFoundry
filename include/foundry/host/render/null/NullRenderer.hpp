@@ -7,7 +7,7 @@
 namespace foundry::host::render
 {
     /// Discards rendering work while preserving the frame and pass structure visible to observers.
-    class FOUNDRY_API NullRenderer final : public Backend
+    class FOUNDRY_API NullRenderer : public Backend
     {
     public:
         /// Advertises a target size limit for the title while leaving optional device features disabled.
@@ -63,12 +63,12 @@ namespace foundry::host::render
         {
         }
 
-        /// Leaves the vertex buffer handle without device storage.
+        /// Leaves the geometry buffer handle without device storage.
         void CreateBuffer(BufferHandle, std::size_t) override
         {
         }
 
-        /// Discards vertex uploads without reading the source bytes.
+        /// Discards geometry uploads without reading the source bytes.
         void UpdateBuffer(BufferHandle, std::size_t, std::span<const std::byte>) override
         {
         }
@@ -94,7 +94,7 @@ namespace foundry::host::render
         }
 
         /// Consumes no vertex data and emits no pixels.
-        void Draw(const PassInfo&, const DrawCall&) override
+        void Draw(const PassInfo&, const DrawCall&, const IndexedBatch& = {}) override
         {
         }
 

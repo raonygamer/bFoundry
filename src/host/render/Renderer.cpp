@@ -300,15 +300,22 @@ namespace foundry::host::render
         }
     }
 
-    void Renderer::Draw(const DrawCall& call)
+    void Renderer::Draw(const DrawCall& call, const IndexedBatch& indexed)
     {
-        if (!pass || call.Count == 0)
+        if (!pass)
+            return;
+        if (indexed.Buffer)
+        {
+            if (indexed.Ranges.empty() || !call.Indices.empty() || !GetCapabilities().Buffers)
+                return;
+        }
+        else if (call.Count == 0 || !indexed.Ranges.empty())
         {
             return;
         }
         if (!threaded)
         {
-            Play(call);
+            Play(call, indexed);
             return;
         }
         // The draw keeps what it reads in the batch: the title may change its memory, and
@@ -324,7 +331,13 @@ namespace foundry::host::render
         const bool fallback = call.Fallback.VertexShader && call.Fallback.FragmentShader;
         recorded.FallbackVertexData = fallback ? Copy(call.FallbackVertexData) : std::span<const std::byte>{};
         recorded.FallbackFragmentData = fallback ? Copy(call.FallbackFragmentData) : std::span<const std::byte>{};
-        Emplace<DrawCommand>(batch->Draws.size() - 1);
+        IndexedBatch sections = indexed;
+        if (sections.Buffer)
+        {
+            const auto bytes = Copy(std::as_bytes(indexed.Ranges));
+            sections.Ranges = { reinterpret_cast<const IndexedDraw*>(bytes.data()), indexed.Ranges.size() };
+        }
+        Emplace<DrawCommand>(batch->Draws.size() - 1, sections);
     }
 
     void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown)
@@ -661,11 +674,11 @@ namespace foundry::host::render
         queued.Presents = 0;
     }
 
-    void Renderer::Play(const DrawCall& call)
+    void Renderer::Play(const DrawCall& call, const IndexedBatch& indexed)
     {
         if (playback.Pass)
         {
-            backend->Draw(*playback.Pass, call);
+            backend->Draw(*playback.Pass, call, indexed);
         }
     }
 
@@ -785,7 +798,7 @@ namespace foundry::host::render
         },
                        [&](const DrawCommand& c)
         {
-            Play(queued.Draws[c.Index]);
+            Play(queued.Draws[c.Index], c.Indexed);
         },
                        [&](const PresentCommand& c)
         {

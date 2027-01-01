@@ -228,13 +228,26 @@ namespace foundry::host::render
         };
     }
 
-    void VulkanRenderer::Draw(const PassInfo& drawPass, const DrawCall& call)
+    void VulkanRenderer::Draw(const PassInfo& drawPass, const DrawCall& call, const IndexedBatch& indexed)
     {
         if (lost || !frame || !rendering || call.State.Viewport.Width == 0 || call.State.Viewport.Height == 0)
         {
             return;
         }
         const VulkanLoader& vk = *vulkan;
+
+        Buffer* indexBuffer = nullptr;
+        if (indexed.Buffer)
+        {
+            const auto it = buffers.find(indexed.Buffer.Value);
+            if (it == buffers.end() || !indexed.Fits(it->second.Size, call.WideIndices) || !call.Indices.empty())
+                return;
+            indexBuffer = &it->second;
+        }
+        else if (!indexed.Ranges.empty())
+        {
+            return;
+        }
 
         // Textures, and targets earlier passes drew, which must leave their attachment
         // layout outside the pass's rendering before they are read.
@@ -495,9 +508,20 @@ namespace foundry::host::render
         vk.CmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.Reference);
         vk.CmdSetBlendConstants(commands, state.BlendConstant.data());
 
-        if (indices.Buffer)
+        const auto indexType = call.WideIndices ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
+        if (indexBuffer)
         {
-            vk.CmdBindIndexBuffer(commands, indices.Buffer, indices.Offset, call.WideIndices ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+            indexBuffer->ReadFrame = GetFrameIndex();
+            vk.CmdBindIndexBuffer(commands, indexBuffer->Handle, 0, indexType);
+            for (const auto& section : indexed.Ranges)
+            {
+                if (section.Count && section.InstanceCount)
+                    vk.CmdDrawIndexed(commands, section.Count, section.InstanceCount, section.FirstIndex, section.VertexOffset, section.FirstInstance);
+            }
+        }
+        else if (indices.Buffer)
+        {
+            vk.CmdBindIndexBuffer(commands, indices.Buffer, indices.Offset, indexType);
             vk.CmdDrawIndexed(commands, call.Count, 1, 0, 0, 0);
         }
         else

@@ -1,6 +1,8 @@
 # Native renderer and asset API
 
-**Proposal for the vanilla branch.** BLACK and mods populate one persistent scene. They publish assets, create instances, update changed data and describe work on views. The renderer owns visibility processing, draw generation, scheduling and resource lifetime. No new SDK exports or ABI changes ship with this document.
+**Proposal for the vanilla branch.** BLACK and mods populate one persistent scene. They publish assets, create instances, update changed data and describe work on views. The renderer owns visibility processing, draw generation, scheduling and resource lifetime. The following sections describe the target API. The asset system is deferred.
+
+**Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range, binds once and issues direct indexed draws in order. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. The title still uses its existing path during development.
 
 ## What a caller writes
 
@@ -234,9 +236,9 @@ The asset library can serve additional types without depending on graphics. The 
 
 ## Performance and acceptance
 
-Linux x86-64, GCC, branch base `af7a040`. The current [DrawCall](../include/foundry/host/render/DrawTypes.hpp) measures 1,256 bytes before payloads. The [threaded recorder](../src/host/render/Renderer.cpp) copies this record and the indices. [Vulkan playback](../src/host/render/vulkan/VulkanDraw.cpp) streams those indices again. Adding a scene API above that same per-draw path would leave the main copying costs intact.
+Linux x86-64, GCC, branch base `af7a040`. At that revision [DrawCall](../include/foundry/host/render/DrawTypes.hpp) measures 1,256 bytes before payloads. The [threaded recorder](../src/host/render/Renderer.cpp) copies this record and the indices. [Vulkan playback](../src/host/render/vulkan/VulkanDraw.cpp) streams those indices again. Adding a scene API above that same per-draw path would leave the main copying costs intact.
 
-The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder needs persistent index ranges, an indexed batch command and an indirect command. Carry those through playback without expanding every item to a queued `DrawCall`.
+The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder now has persistent index ranges and a direct indexed batch command. An indirect command remains to be implemented. Carry those through playback without expanding every item to a queued `DrawCall`.
 
 Historical Linux USA captures from `737e267` give sizing inputs. Counting nonzero title source modes between completed frame markers yields 2,935,766 title draws in 11,949 frames. Of 11,184 frames with title draws, the median was 311, p95 was 607 and the largest was 661. The largest single recorder pass had 526 title draws. For 607 entries, an eight-byte visible list occupies 4,856 bytes. This excludes tables, indirect commands, transforms and payloads, so comparing that number to full draw records would overstate the saving. Use these counts to size initial arenas and exercise overflow above them. They are neither hard limits nor measurements of the new renderer.
 

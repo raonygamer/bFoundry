@@ -73,7 +73,7 @@ namespace foundry::host::render
         friend bool operator==(const TextureHandle&, const TextureHandle&) = default;
     };
 
-    /// Identifier for a backend vertex buffer kept in memory suited to GPU reads.
+    /// Identifier for a backend geometry buffer kept in memory suited to GPU reads.
     struct BufferHandle
     {
         std::uint32_t Value = 0; ///< Buffer identifier, zero if absent.
@@ -90,6 +90,39 @@ namespace foundry::host::render
         ///
         /// @return True if both handles contain the same identifier.
         friend bool operator==(const BufferHandle&, const BufferHandle&) = default;
+    };
+
+    /// One indexed section. FirstIndex counts elements from the start of the buffer.
+    struct IndexedDraw
+    {
+        std::uint32_t Count = 0;         ///< Number of consecutive indices.
+        std::uint32_t InstanceCount = 1; ///< Number of copies to draw.
+        std::uint32_t FirstIndex = 0;    ///< First 16-bit or 32-bit index.
+        std::int32_t VertexOffset = 0;   ///< Signed base added to each vertex index.
+        std::uint32_t FirstInstance = 0; ///< Initial instance index seen by the shader.
+    };
+
+    /// Ordered mesh sections sharing a pipeline, vertex bindings, uniforms and textures.
+    struct IndexedBatch
+    {
+        BufferHandle Buffer;                 ///< Persistent index storage from Renderer::CreateBuffer.
+        std::span<const IndexedDraw> Ranges; ///< Borrowed until Draw returns.
+
+        /// @param bytes Actual buffer capacity in bytes.
+        /// @param wide True for 32-bit indices, false for 16-bit.
+        /// @return Whether every section fits. Reject the whole batch before emitting any draws.
+        constexpr bool Fits(std::uint64_t bytes, bool wide) const noexcept
+        {
+            if (!Buffer || Ranges.empty())
+                return false;
+            const auto capacity = bytes / (wide ? 4u : 2u);
+            for (const auto& draw : Ranges)
+            {
+                if (std::uint64_t(draw.FirstIndex) + draw.Count > capacity)
+                    return false;
+            }
+            return true;
+        }
     };
 
     /// Source of vertices for a single pipeline binding.
