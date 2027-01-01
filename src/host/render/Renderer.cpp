@@ -348,14 +348,14 @@ namespace foundry::host::render
         Present(source, size, format, shown, {});
     }
 
-    void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp)
+    void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp, DisplayCurve curve)
     {
         EndPass();
         if (!frameOpen)
         {
             BeginFrame();
         }
-        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown, .SourceFormat = format, .GammaRamp = ramp } });
+        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown, .SourceFormat = format, .GammaRamp = ramp, .Curve = curve } });
         frameOpen = false;
         closed.reset();
         frame.Index++;
@@ -396,7 +396,7 @@ namespace foundry::host::render
         }
         // A deeper frame rounded straight to eight bits steps through smooth gradients.
         const bool reduced = present.SourceFormat != Format::BGRA8 && !encoded;
-        if (reduced && !matrix)
+        if ((reduced || present.Curve != DisplayCurve{}) && !matrix)
         {
             matrix = Identity;
         }
@@ -432,7 +432,15 @@ namespace foundry::host::render
         call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
-        call.FragmentUniforms = { std::as_bytes(std::span(state.FilterRows)), 0 };
+
+        struct Constants
+        {
+            std::array<float, 12> Rows;
+            DisplayCurve Curve;
+        };
+
+        const Constants constants = { state.FilterRows, present.Curve };
+        call.FragmentUniforms = { std::as_bytes(std::span(&constants, 1)), 0 };
         // The frame is read pixel for pixel.
         TextureBinding& source = call.Textures[FilterSourceBinding - binding::FirstTexture];
         source.Target = present.Source;

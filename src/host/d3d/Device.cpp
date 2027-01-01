@@ -245,12 +245,15 @@ namespace foundry::host::d3d
         device.SampleScaleY = 1.0f;
         device.BackBufferScaleX = 1.0f;
         device.BackBufferScaleY = 1.0f;
-        // Both gamma ramps start as identities, as the miniport makes them (0x273223).
-        for (layout::GammaRamp& ramp : device.GammaRamps)
+        // Only the XDK path uses the two miniport gamma tables (0x273223).
+        if (gpu)
         {
-            for (std::uint32_t entry = 0; entry < layout::GammaRamp::Entries; entry++)
+            for (layout::GammaRamp& ramp : device.GammaRamps)
             {
-                ramp.Red[entry] = ramp.Green[entry] = ramp.Blue[entry] = static_cast<std::uint8_t>(entry);
+                for (std::uint32_t entry = 0; entry < layout::GammaRamp::Entries; entry++)
+                {
+                    ramp.Red[entry] = ramp.Green[entry] = ramp.Blue[entry] = static_cast<std::uint8_t>(entry);
+                }
             }
         }
         if (depth)
@@ -503,11 +506,19 @@ namespace foundry::host::d3d
 
     std::uint32_t Device::Swap(std::uint32_t flags)
     {
-        layout::Device& device = GetState();
         if (!flags)
-        {
             flags = SwapDefault;
+        if (native)
+        {
+            if (flags & SwapFinish)
+            {
+                native->Present();
+                shownAt = verticalBlank.GetCount();
+            }
+            swaps.fetch_add(1, std::memory_order_relaxed);
+            return native->GetSubmittedFrames();
         }
+        layout::Device& device = GetState();
         KickOff();
         if (flags & SwapFinish)
         {
@@ -517,15 +528,11 @@ namespace foundry::host::d3d
             if (device.GammaRampPending[parity])
             {
                 const layout::GammaRamp& ramp = device.GammaRamps[parity];
-                if (gpu)
-                    gpu->SetGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
+                gpu->SetGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
                 device.GammaRampPending[parity] = 0;
             }
             // One back buffer, drawn into again once shown: the renderer has copied it by then.
-            if (gpu)
-                gpu->Present(ColorSurface(device.BackBuffer));
-            else
-                native->Present();
+            gpu->Present(ColorSurface(device.BackBuffer));
             device.SwapCount++;
             device.FlipCount = device.SwapCount;
             shownAt = verticalBlank.GetCount();

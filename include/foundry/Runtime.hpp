@@ -241,6 +241,7 @@ namespace foundry
         ui::scene::SceneManager scenes;
         /// Replacement pages removed before the scene stack is destroyed, available for mods to extend.
         ui::FrontEndPageRegistry pages;
+        std::unique_ptr<hooks::OwnedHookGroup> frameSetup;     ///< Native view setup replacing the guest display path.
         std::unique_ptr<graphics::Composition> composition;    ///< Native scene shared by title and mod producers.
         std::unique_ptr<display::ViewmodelRenderer> viewmodel; ///< First-person display list producer.
         /// Mission commands and hooks used by the F7 overlay.

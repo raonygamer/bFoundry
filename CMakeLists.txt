@@ -81,7 +81,7 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
-foreach(shader IN ITEMS Skin.vert.spv Skin.frag.spv)
+foreach(shader IN ITEMS Skin.vert.spv Skin.frag.spv Display.vert.spv Display.frag.spv)
     configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
 endforeach()
 
@@ -153,6 +153,7 @@ add_library(bFoundry SHARED
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/display/SceneView.cpp
+    src/display/FrameSetup.cpp
     src/display/Skinning.cpp
     src/display/ViewmodelRenderer.cpp
     src/events/EventBus.cpp
@@ -184,6 +185,7 @@ add_library(bFoundry SHARED
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
     src/graphics/Composition.cpp
+    src/graphics/Shader.cpp
     src/graphics/Scene.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp

@@ -6,6 +6,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/graphics/Shader.hpp>
 #include <foundry/host/apu/Mixer.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/dsound/DirectSound.hpp>
@@ -128,6 +129,18 @@ namespace foundry::host
         {
             runner::LogLine("graphics: native renderer, {} playback", threaded ? "threaded" : "synchronous");
             surface = std::make_unique<render::FrameSurface>(*renderer);
+            if (renderer->GetCapabilities().Backend != render::BackendKind::Null)
+            {
+                const auto shaders = startup.Package.Directory / "assets" / "shaders";
+                const auto vertex = graphics::LoadShader(*renderer, render::ShaderStage::Vertex, shaders / "Display.vert.spv");
+                const auto fragment = graphics::LoadShader(*renderer, render::ShaderStage::Fragment, shaders / "Display.frag.spv");
+                if (!vertex || !fragment)
+                {
+                    runner::LogLine("graphics: missing native output shaders");
+                    return EXIT_FAILURE;
+                }
+                renderer->SetColourFilter(vertex, fragment);
+            }
         }
         else
         {

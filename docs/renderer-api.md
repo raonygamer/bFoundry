@@ -4,6 +4,12 @@
 
 **Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range, binds once and issues direct indexed draws in order. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. Mod ABI 72 also supports persistent shader tables. The stock path remains the default while title producers are being ported. With `--native-renderer` the session creates a [native frame surface](../include/foundry/host/render/FrameSurface.hpp) and no NV2A objects. The application recorder owns every draw, including the existing native HUD and overlays. A guest push buffer still receives inlined writes so the title can reserve space safely. Its contents are never decoded in this mode. The XDK publishes fence progress immediately because native recording consumes all guest references before returning. A producer that defers a guest read would violate this contract.
 
+### Native output (mod ABI 75)
+
+[Frame setup](../src/display/FrameSetup.cpp) calls the title's camera selection routine directly and snapshots the display gains, brightness and fade. The [output shader](../assets/shaders/Display.frag) evaluates the curve before the accessibility matrix in the same fullscreen draw. It works in the title's display colour space. For each normalized channel the expression is `clamp(pow(channel, 1.2) * 2.2 * (1 + brightness) * gain / 255 * fade, 0, 1)`. Observers receive the coefficients in `PresentInfo::Curve` before optional HDR encoding. A native frame uses no guest gamma table, ramp upload or swap parity. The streaming code reads native frame progress from the surface.
+
+A 256-step Vulkan grey gradient in both playback modes differed from the USA Veblensk ramp by at most one eight-bit step per channel. The title truncates to a byte when building its lookup. The shader retains fractions until target conversion. The original ramp cache remains specific to the stock renderer.
+
 ### Resident shader data
 
 Check `Capabilities::MaxVertexStorageBytes` before creating a table. Zero means unavailable. Allocate with `Renderer::CreateBuffer(bytes, BufferUsage::VertexStorage)`, upload only changed ranges and set `DrawCall::VertexStorage` to the handle. The entire allocation is visible to the vertex stage at set 1, binding 2. Programs that read that binding must supply the table and stay within its bounds. For example, a row-major affine transform takes three consecutive vectors.
@@ -52,10 +58,10 @@ A local USA Veblensk debugger capture at the first-person list call (0x1EE97C) a
 
 [SceneView](../src/display/SceneView.cpp) snapshots the active display projection at the start of each view. The title stores row-vector matrices. Using their memory order as columns and inverting clip Y reproduces the camera's top-left viewport fractions. For first-person sections sharing a parent, call `view.RelativeTo(parent)` and supply poses relative to that parent. Give this view its own stable ID. A second Veblensk capture compared the projection and weapon transform from before list submission with BLACK's combined matrix immediately before the first indexed draw. With a 1920 × 1080 target the two Vulkan recording modes matched the combined-matrix replay on all pixels, including 76,592 covered pixels. Applying the world and projection transforms separately per vertex changed seven edge pixels on this capture. The native runtime now replaces the unsorted first-person list and shares a single palette between entries with identical pose inputs. The vertex and index buffers track changes in physical memory, falling back to hashes without write tracking. The fragment shader supplies diagnostic lighting. Texture and lighting reconstruction remain open.
 
-The package contains precompiled SPIR-V. Regenerate and check the two modules from the repository root after changing the GLSL or its includes.
+The package contains precompiled SPIR-V. Regenerate and check the modules from the repository root after changing the GLSL or its includes.
 
 ```sh
-for source in assets/shaders/Skin.vert assets/shaders/Skin.frag
+for source in assets/shaders/*.vert assets/shaders/*.frag
 do
     glslangValidator -Iinclude -V "$source" -o "$source.spv" && spirv-val "$source.spv"
 done

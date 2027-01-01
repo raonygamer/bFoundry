@@ -8,6 +8,7 @@
 #include <foundry/HookGroup.hpp>
 
 #include <foundry/host/d3d/D3DLayout.hpp>
+#include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/d3d/VerticalBlank.hpp>
 
 #include <bjit/guest/Memory.hpp>
@@ -22,6 +23,8 @@ namespace foundry::fixes
 {
     std::uint32_t PoolProgress::GetSwaps() noexcept
     {
+        if (const auto* surface = GetHost().Direct3D->GetFrameSurface())
+            return surface->GetSubmittedFrames();
         auto& device = *bjit::guest::ToPointer<foundry::host::d3d::layout::Device>(foundry::host::d3d::layout::Device::Instance);
         return std::atomic_ref(device.SwapCount).load(std::memory_order_acquire);
     }

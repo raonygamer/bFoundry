@@ -1,8 +1,11 @@
 #include "Check.hpp"
 
+#include <foundry/black/Display.hpp>
+#include <foundry/display/FrameSetup.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -13,12 +16,13 @@ namespace foundry::host::tests
         /// Observe commands at playback without any native graphics device.
         struct SurfaceRecorder final : render::NullRenderer
         {
-            unsigned Created = 0;                    ///< Attachments created.
-            unsigned Retired = 0;                    ///< Attachments released.
-            unsigned Clears = 0;                     ///< Complete clears of both attachments.
-            unsigned Uploads = 0;                    ///< Accepted image uploads.
-            std::vector<render::DrawState> Draws;    ///< Native triangle batches.
-            std::vector<render::PresentInfo> Frames; ///< One record per swap.
+            std::vector<render::DisplayCurve> Curves; ///< Transform captured by each output draw.
+            unsigned Created = 0;                     ///< Attachments created.
+            unsigned Retired = 0;                     ///< Attachments released.
+            unsigned Clears = 0;                      ///< Complete clears of both attachments.
+            unsigned Uploads = 0;                     ///< Accepted image uploads.
+            std::vector<render::DrawState> Draws;     ///< Native triangle batches.
+            std::vector<render::PresentInfo> Frames;  ///< One record per swap.
 
             /// Count allocations independently of pass restarts.
             void CreateTarget(render::TargetHandle, const render::TargetDescription&) override
@@ -48,6 +52,12 @@ namespace foundry::host::tests
             /// @param call Shared native draw state.
             void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch&) override
             {
+                if (call.FragmentUniforms.Bytes.size() == 16 * sizeof(float))
+                {
+                    render::DisplayCurve curve;
+                    std::memcpy(&curve, call.FragmentUniforms.Bytes.data() + 12 * sizeof(float), sizeof(curve));
+                    Curves.push_back(curve);
+                }
                 Draws.push_back(call.State);
             }
 
@@ -57,6 +67,45 @@ namespace foundry::host::tests
                 Frames.push_back(frame);
             }
         };
+
+        /// Colour grading and the accessibility matrix share one pass per presented frame.
+        const TestCase DisplayResponse("Display grading snapshots title inputs, runs once and elides identity", []
+        {
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<SurfaceRecorder>();
+                const auto* log = backend.get();
+                render::Renderer renderer(std::move(backend), threaded);
+                renderer.SetColourFilter(renderer.ReserveShader(), renderer.ReserveShader());
+                render::FrameSurface surface(renderer);
+                black::Display display = {};
+                display.GammaGains = { 255.f, 127.5f, 0.f };
+                display.Brightness = 1.f;
+                display.Fade = 0.5f;
+                const auto first = foundry::display::SceneCurve(display);
+                const render::DisplayCurve expected = { { 2.2f, 1.1f, 0.f }, 1.2f };
+                RUNNER_CHECK(first == expected);
+                surface.SetCurve(first);
+                surface.Present();
+                display.Fade = 0;
+                const auto black = foundry::display::SceneCurve(display);
+                surface.SetCurve(black);
+                surface.Present();
+                surface.SetCurve({});
+                surface.Present();
+                renderer.Finish();
+                RUNNER_CHECK(log->Curves.size() == 2);
+                RUNNER_CHECK(log->Curves[0] == first && log->Curves[1] == black);
+                RUNNER_CHECK(log->Frames.size() == 3 && log->Frames[0].Curve == first && log->Frames[1].Curve == black);
+                RUNNER_CHECK(log->Frames[2].Curve == render::DisplayCurve{});
+                RUNNER_CHECK(log->Uploads == 0);
+                renderer.SetColourMatrix(std::array<float, 9>{ 0, 0, 1, 0, 1, 0, 1, 0, 0 });
+                surface.SetCurve(first);
+                surface.Present();
+                renderer.Finish();
+                RUNNER_CHECK(log->Curves.size() == 3 && log->Draws.size() == 3);
+            }
+        });
 
         /// All producers in a single frame must agree on its size and share the same attachments.
         const TestCase NativeSurface("Native frames keep presentation, overlay and depth state across pass restarts", []
@@ -68,6 +117,7 @@ namespace foundry::host::tests
                 render::Renderer renderer(std::move(backend), threaded);
                 {
                     render::FrameSurface surface(renderer);
+                    RUNNER_CHECK(surface.GetSubmittedFrames() == 0);
                     const render::Extent initial = { 640, 480 };
                     RUNNER_CHECK(surface.Begin() == initial);
                     renderer.EndPass();
@@ -95,6 +145,7 @@ namespace foundry::host::tests
                     surface.DrawImage(image, triangle, { 0, 0, 640, 480 }, render::NativeDepth::Test);
                     surface.Present();
                     surface.Present();
+                    RUNNER_CHECK(surface.GetSubmittedFrames() == 4);
                 }
                 renderer.Finish();
                 RUNNER_CHECK(log->Frames.size() == 4 && log->Clears == 3);

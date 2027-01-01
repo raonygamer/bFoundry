@@ -6,6 +6,7 @@
 
 #include <bjit/translate/Rule.hpp>
 
+#include <optional>
 #include <vector>
 
 namespace bjit::guest
@@ -22,7 +23,8 @@ namespace foundry::translation
         /// Installs the mesh, trigonometric, conversion and display optimizations where their code matches.
         ///
         /// @param guestMachine Translator for the running release, kept alive until the rules are removed.
-        explicit TranslationRules(bjit::guest::Machine& guestMachine);
+        /// @param cacheGamma Whether the title still builds its own display ramp.
+        explicit TranslationRules(bjit::guest::Machine& guestMachine, bool cacheGamma = true);
         /// @param id Registration in the current machine.
         /// @return Whether the runtime installed the rule.
         bool Owns(bjit::translate::RuleID id) const;
@@ -36,7 +38,7 @@ namespace foundry::translation
 
     private:
         bjit::guest::Machine& machine;              ///< The translator owning the registrations.
-        GammaRampCache gammaRamp;                   ///< Reuses completed title ramps until the hooks are removed.
+        std::optional<GammaRampCache> gammaRamp;    ///< Reuses completed title ramps until the hooks are removed.
         std::vector<bjit::translate::RuleID> rules; ///< Registrations owned by the runtime.
     };
 }

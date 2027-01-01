@@ -51,11 +51,15 @@ namespace foundry::host
     })
     {
         // The frames' colours are changed as they are shown, on the renderer's own thread.
-        const render::ShaderHandle display = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteDisplayVertexShader());
-        renderer.SetColourFilter(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteColourMatrixFragmentShader()));
-        if (renderer.GetCapabilities().HDROutput)
+        if (gpu || renderer.GetCapabilities().HDROutput)
         {
-            renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
+            const render::ShaderHandle display = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteDisplayVertexShader());
+            if (gpu)
+                renderer.SetColourFilter(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteColourMatrixFragmentShader()));
+            if (renderer.GetCapabilities().HDROutput)
+            {
+                renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
+            }
         }
         if (machine.GetDebugger() || direct3D.GetFrameSurface())
         {

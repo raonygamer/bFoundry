@@ -65,6 +65,18 @@ namespace foundry::host::render
         SceneSample Sample;      ///< Sample used to draw the source.
     };
 
+    /// Display-referred colour transform applied in the output shader before the accessibility matrix.
+    struct DisplayCurve
+    {
+        std::array<float, 3> Gain = { 1, 1, 1 }; ///< Per-channel scale applied after the power function.
+        float Exponent = 1;                      ///< Power applied to the nonnegative input.
+
+        /// @return Whether both transformations have identical parameters.
+        bool operator==(const DisplayCurve&) const = default;
+    };
+
+    static_assert(sizeof(DisplayCurve) == 4 * sizeof(float));
+
     /// Source image and display choices at the end of a frame.
     struct PresentInfo
     {
@@ -85,6 +97,7 @@ namespace foundry::host::render
         /// Applied RGB rows with dither amplitude in the first row's fourth component. Borrowed for this
         /// callback only. Null when the output filter did not run.
         const std::array<float, 12>* ColourRows = nullptr;
+        DisplayCurve Curve; ///< Analytic curve applied before the matrix, identity by default.
     };
 
     /// Receives ordered frame and pass callbacks for work such as scene capture or upscaling.

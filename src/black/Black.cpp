@@ -293,6 +293,8 @@ namespace black
     constinit decltype(PhysicsSystem::RemoveCharacter) PhysicsSystem::RemoveCharacter = { "PhysicsSystem::removeCharacter", Stdcall, { 0x000DBBE0, "55 8B 6C 24 08 57 33 FF 8D 83 20 23 00 00 8B FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
+    constinit decltype(Display::BeginFrame) Display::BeginFrame = { "Display::beginFrame", Cdecl, { 0x001762B0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F1 E8" } };
+    constinit decltype(Display::SelectCamera) Display::SelectCamera = { "Display::selectCamera", Cdecl, { 0x00170580, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? F3 0F 58 C8" } };
     constinit decltype(Display::Current) Display::Current = { "Display::current", 0x002D67F4 };
     constinit GPointer<const GammaRamp>::Resolved Display::ActiveGammaRamp = { "Display::gammaRamp", 0x002D68D8 };
     /// @note 0xEE0 into the device's state at 0x279B50.
@@ -1063,6 +1065,8 @@ namespace black
             &CharacterPool::Current,
             &AIManager::Current,
             &Camera::Current,
+            &Display::BeginFrame,
+            &Display::SelectCamera,
             &Display::Current,
             &Display::ActiveGammaRamp,
             &Display::ActiveViewport,

@@ -104,6 +104,14 @@ namespace black
         /// The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
         float Brightness;
 
+        /// Starts the active view and sets its display response.
+        /// @note USA 0x1762B0 receives the display in ECX and the view index in EAX at 0x1EE842.
+        ///       It moves ECX into ESI, calls SelectCamera and ends with a plain ret at 0x1764A0.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Display>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved BeginFrame;
+        /// Updates the camera, projection and scene lighting shared with the simulation.
+        /// @note USA 0x170580 selects one of three cameras at ESI + 0xD3B0 by EAX. Plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Display>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved SelectCamera;
+
         /// Address of the active display pointer.
         ///
         /// @note Read by the view setup at 0x15A960.

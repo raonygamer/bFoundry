@@ -11,7 +11,7 @@
 #include <foundry/host/support/ContentHash.hpp>
 #include <foundry/host/support/MemoryWatch.hpp>
 
-#include <runner/package/Input.hpp>
+#include <foundry/graphics/Shader.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -23,24 +23,6 @@ namespace foundry::display
     {
         using host::support::MemoryWatch;
         namespace render = host::render;
-
-        /// @param recorder Shader owner.
-        /// @param stage Stage of the packaged program.
-        /// @param file SPIR-V module in the runtime package.
-        /// @return Empty handle for missing, malformed or oversized modules.
-        render::ShaderHandle LoadShader(render::Renderer& recorder, render::ShaderStage stage, const runner::package::Path& file)
-        {
-            if (!file.IsFile())
-                return {};
-            const auto size = file.GetSize();
-            if (size < 20 || size > 1024 * 1024 || size % 4 != 0)
-                return {};
-            std::vector<std::uint32_t> module(size / 4);
-            runner::package::Input stream(file);
-            if (!stream.read(reinterpret_cast<char*>(module.data()), static_cast<std::streamsize>(size)) || module.front() != 0x07230203)
-                return {};
-            return recorder.CreateShader(stage, module);
-        }
 
         /// @param address Guest address of the resource.
         /// @param bytes Number of bytes to consume.
@@ -227,8 +209,8 @@ namespace foundry::display
         auto& draw = state->Draw;
         auto& pipeline = draw.Pipeline;
         SetSkinLayout(pipeline);
-        pipeline.VertexShader = LoadShader(state->Recorder, render::ShaderStage::Vertex, shaders / "Skin.vert.spv");
-        pipeline.FragmentShader = LoadShader(state->Recorder, render::ShaderStage::Fragment, shaders / "Skin.frag.spv");
+        pipeline.VertexShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Vertex, shaders / "Skin.vert.spv");
+        pipeline.FragmentShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Fragment, shaders / "Skin.frag.spv");
         if (!pipeline.VertexShader || !pipeline.FragmentShader)
             Logger::Warn("graphics: missing first-person shaders");
         pipeline.ColorFormat = render::Format::BGRA8;

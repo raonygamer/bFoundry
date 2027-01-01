@@ -24,10 +24,11 @@ namespace foundry::translation
         constexpr game::CodeSite FloatToIntegerEntry = { 0x000A34D4, FloatToInteger::Code };
     }
 
-    TranslationRules::TranslationRules(bjit::guest::Machine& guestMachine) :
-        machine(guestMachine),
-        gammaRamp(guestMachine)
+    TranslationRules::TranslationRules(bjit::guest::Machine& guestMachine, bool cacheGamma) :
+        machine(guestMachine)
     {
+        if (cacheGamma)
+            gammaRamp.emplace(guestMachine);
         rules.push_back(guestMachine.AddTranslationRule(std::make_shared<SineCosine>()));
         rules.push_back(guestMachine.AddTranslationRule(std::make_shared<CollisionVertex>(CollisionVertexStart)));
         if (game::Present(game::CodeSearch(guestMachine), "ftol2 rule", std::array{ FloatToIntegerEntry }))

@@ -64,8 +64,9 @@ namespace foundry::host::render
     {
         if (!active && (!repeat || !color))
             Begin();
-        renderer.Present(color, size, Format::BGRA8, !std::exchange(repeat, false));
+        renderer.Present(color, size, Format::BGRA8, !std::exchange(repeat, false), {}, curve);
         active = false;
+        submitted.fetch_add(1, std::memory_order_release);
     }
 
     void FrameSurface::SetImageShaders(ShaderHandle vertex, ShaderHandle fragment) noexcept

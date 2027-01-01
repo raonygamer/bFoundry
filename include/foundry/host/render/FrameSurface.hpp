@@ -45,6 +45,20 @@ namespace foundry::host::render
             repeat = true;
         }
 
+        /// @return Number of native frames whose title inputs have been consumed, including repeats.
+        /// @note Safe on the streaming thread. Device retirement is independent of guest memory.
+        std::uint32_t GetSubmittedFrames() const noexcept
+        {
+            return submitted.load(std::memory_order_acquire);
+        }
+
+        /// Set output grading for this and subsequent presents until changed.
+        /// @param value Curve captured by value with each completed frame.
+        void SetCurve(DisplayCurve value) noexcept
+        {
+            curve = value;
+        }
+
         /// Complete the recorded frame, clearing an empty frame when no producers drew.
         void Present();
 
@@ -72,6 +86,8 @@ namespace foundry::host::render
     private:
         Renderer& renderer;                               ///< Recording destination.
         std::atomic<std::uint32_t> height = 0;            ///< Requested height sampled once per frame.
+        std::atomic<std::uint32_t> submitted = 0;         ///< Frame boundaries published to title pool owners.
+        DisplayCurve curve;                               ///< Current display settings on the recording thread.
         TargetHandle color;                               ///< Current scene colour target.
         TargetHandle depth;                               ///< Depth and stencil at the same extent.
         Extent size;                                      ///< Allocated size of both attachments.

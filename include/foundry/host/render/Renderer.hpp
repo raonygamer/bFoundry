@@ -254,7 +254,8 @@ namespace foundry::host::render
         /// @param format Storage of source.
         /// @param shown Whether to display this image.
         /// @param ramp Applied RGB ramp, or an empty handle for identity.
-        void Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp);
+        /// @param curve Analytic output transform for a native frame, recorded with its source.
+        void Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp, DisplayCurve curve = {});
 
         /// Sets the console display proportions for the next and following presentations.
         ///
@@ -291,6 +292,7 @@ namespace foundry::host::render
         /// @note Set before the title runs and keep the shaders alive during playback. The fragment stage reads
         ///       the image at FilterSourceBinding and three vec4 rows of RGB coefficients. The first row's fourth
         ///       component is the amplitude of the noise to add before the target rounds, zero for none.
+        ///       Native filters additionally read the display curve as a fourth vec4.
         void SetColourFilter(ShaderHandle vertex, ShaderHandle fragment);
         /// Image binding read by both presentation filters.
         static constexpr std::uint32_t FilterSourceBinding = binding::FirstTexture;
