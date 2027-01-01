@@ -12,6 +12,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/SurfaceConversionTest.cpp
         tests/host/RendererTest.cpp
         tests/host/SceneTest.cpp
+        tests/host/SkinningTest.cpp
         tests/host/SPIRVBuilderTest.cpp
         tests/host/SPIRVValidation.cpp
         tests/host/NV2ADrawTest.cpp

@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/DrawMesh.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -22,15 +23,23 @@ namespace black
     struct Viewport;
 
     /// One entry in a display list. The list initializer at 0x15A625 advances by five words.
+    /// @note USA 0x15A820 stores the mesh, transform, material and trailing arguments, passed
+    ///       unchanged to 0x172EB0 by both 0x176FAF and 0x176FE9.
     struct DrawEntry
     {
-        Padding<20> Unknown0; ///< Material and geometry record.
+        GPointer<const DrawMesh> Mesh;           ///< Geometry and indexed strips.
+        GPointer<const DrawTransform> Transform; ///< Object transform.
+        GPointer<const DrawMaterial> Material;   ///< Selects the setup routine.
+        GPointer<const void> Parameters;         ///< Per-strip parameters when present.
+        GPointer<const void> Auxiliary;          ///< Final argument of the material entry routine.
     };
 
     /// One sort key and index. The parallel array advances by eight bytes at 0x15A631.
     struct DrawOrder
     {
-        Padding<8> Unknown0; ///< Sort data.
+        Padding<4> Unknown0; ///< Sort key.
+        std::int16_t Index;  ///< Signed entry index at USA 0x176F90.
+        Padding<2> Unknown6; ///< Unmapped tail.
     };
 
     /// A list of what the display draws in a frame.
@@ -51,7 +60,8 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved Draw;
     };
 
-    static_assert(sizeof(DrawEntry) == 20 && sizeof(DrawOrder) == 8);
+    static_assert(sizeof(DrawEntry) == 20 && offsetof(DrawEntry, Transform) == 4 && offsetof(DrawEntry, Material) == 8 && offsetof(DrawEntry, Parameters) == 12 && offsetof(DrawEntry, Auxiliary) == 16);
+    static_assert(sizeof(DrawOrder) == 8 && offsetof(DrawOrder, Index) == 4);
     static_assert(sizeof(DrawList) == 0x18 && offsetof(DrawList, Order) == 4 && offsetof(DrawList, Count) == 8 && offsetof(DrawList, Capacity) == 12);
 
     /// The display: the TV's shape, and the views and the 2D stage set up for it.

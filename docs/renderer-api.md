@@ -34,6 +34,14 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 
 This path has offscreen coverage for the shader layout and pose history. Wiring it to the title and mod loader, scheduling passes and producing velocity images remain outstanding. The examples below describe the intended higher-level interface.
 
+### First-person skin input
+
+The first BLACK-specific pieces are [the display records](../include/foundry/black/DrawMesh.hpp), [the palette conversion](../src/display/Skinning.cpp) and [the vertex input](../include/foundry/display/Skinning.glsl). The shared scene has no dependency on those pieces. On the verified kind-seven path, pass the skeleton, joint remap and inverse binds to `BuildSkinPalette`. The entry transform is separate. Use `SceneTransform` for it. The result and palette form the same `graphics::Pose` that a mod supplies.
+
+The input shader takes the existing 36-byte stream. Joint references count matrix rows. A palette index therefore equals the encoded offset divided by three. Each weight is an unsigned normalized byte. The title shader accumulates four influences directly. Re-normalizing the sum changes vertices where quantization left the total below 255.
+
+A local USA Veblensk debugger capture at the first-person list call (0x1EE97C) and the first strip submission (0x173279) supplied two strips with 5,905 and 2,927 indices and a 44-joint palette. All 528 affine components matched the title's palette. An offline side projection of the captured geometry at 256 × 256 covered the same 12,172 pixels in the independent CPU reference and in both Vulkan playback modes on an RX 7600. This checks stream layout, skinning and triangle assembly. The test used a diagnostic projection and solid colour. Camera matching, shading and in-game dispatch are still open. The capture remains local.
+
 ## What a caller writes
 
 A weapon is one model instance. Its mesh sections, materials, skeleton and local attachments come from the asset. Create it on equip, submit a pose when it changes and destroy it on unequip. Persistent scenery needs no per-frame transform update.
