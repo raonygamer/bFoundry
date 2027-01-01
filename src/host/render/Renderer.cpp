@@ -173,14 +173,15 @@ namespace foundry::host::render
         }
     }
 
-    BufferHandle Renderer::CreateBuffer(std::size_t size)
+    BufferHandle Renderer::CreateBuffer(std::size_t size, BufferUsage usage)
     {
-        if (size == 0 || !GetCapabilities().Buffers)
+        const auto& limits = GetCapabilities();
+        if (size == 0 || (usage == BufferUsage::Geometry ? !limits.Buffers : size > limits.MaxVertexStorageBytes))
         {
             return {};
         }
         const BufferHandle buffer = { nextBuffer++ };
-        Record(CreateBufferCommand{ buffer, size });
+        Record(CreateBufferCommand{ buffer, size, usage });
         return buffer;
     }
 
@@ -303,6 +304,8 @@ namespace foundry::host::render
     void Renderer::Draw(const DrawCall& call, const IndexedBatch& indexed)
     {
         if (!pass)
+            return;
+        if (call.VertexStorage && !GetCapabilities().MaxVertexStorageBytes)
             return;
         if (indexed.Buffer)
         {
@@ -735,7 +738,7 @@ namespace foundry::host::render
         },
                        [&](const CreateBufferCommand& c)
         {
-            implementation.CreateBuffer(c.Buffer, c.Size);
+            implementation.CreateBuffer(c.Buffer, c.Size, c.Usage);
         },
                        [&](const UpdateBufferCommand& c)
         {

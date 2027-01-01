@@ -152,12 +152,12 @@ namespace foundry::host::render
         ///
         /// @param texture Texture handle, ignored if zero.
         void DestroyTexture(TextureHandle texture);
-        /// Requests persistent storage for vertices or indices.
+        /// Requests persistent storage for geometry or a vertex shader table.
         ///
         /// @param size Requested byte capacity.
-        /// @return Buffer handle, or zero if the size is zero or Capabilities::Buffers is false. A draw can
-        ///         supply vertex and index spans directly in that case.
-        BufferHandle CreateBuffer(std::size_t size);
+        /// @param usage How draws will read the buffer.
+        /// @return Buffer handle, or zero for an empty or unsupported request.
+        BufferHandle CreateBuffer(std::size_t size, BufferUsage usage = BufferUsage::Geometry);
         /// Replaces a byte range in recording order, including inside a pass.
         ///
         /// Earlier draws see the original bytes and later draws see the replacement. Empty uploads are ignored.
@@ -415,17 +415,18 @@ namespace foundry::host::render
             TextureHandle Texture; ///< Texture identifier to remove.
         };
 
-        /// Reserves persistent storage for vertex streams.
+        /// Reserves persistent storage for a draw input.
         struct CreateBufferCommand
         {
-            BufferHandle Buffer; ///< New vertex buffer identifier.
+            BufferHandle Buffer; ///< New persistent buffer identifier.
             std::size_t Size;    ///< Allocation size in bytes.
+            BufferUsage Usage;   ///< Read operations allowed on this allocation.
         };
 
-        /// Writes a byte range between earlier and later uses of a vertex buffer.
+        /// Writes a byte range between earlier and later uses of a persistent buffer.
         struct UpdateBufferCommand
         {
-            BufferHandle Buffer;              ///< Destination vertex buffer.
+            BufferHandle Buffer;              ///< Destination persistent buffer.
             std::size_t Offset;               ///< First byte to replace relative to the buffer start.
             std::span<const std::byte> Bytes; ///< Replacement data kept alive through playback.
         };

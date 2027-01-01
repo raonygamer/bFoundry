@@ -519,6 +519,7 @@ namespace foundry::host::render
         VkPhysicalDeviceProperties properties;
         vk.GetPhysicalDeviceProperties(physicalDevice, &properties);
         apiVersion = std::min(apiVersion, properties.apiVersion);
+        capabilities.MaxVertexStorageBytes = properties.limits.maxStorageBufferRange;
         capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
 

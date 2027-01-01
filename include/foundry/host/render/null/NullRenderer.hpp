@@ -64,7 +64,7 @@ namespace foundry::host::render
         }
 
         /// Leaves the geometry buffer handle without device storage.
-        void CreateBuffer(BufferHandle, std::size_t) override
+        void CreateBuffer(BufferHandle, std::size_t, BufferUsage = BufferUsage::Geometry) override
         {
         }
 

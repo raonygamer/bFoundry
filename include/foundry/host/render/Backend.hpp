@@ -86,12 +86,12 @@ namespace foundry::host::render
         ///
         /// @param texture The texture; one unknown to the backend is ignored.
         virtual void DestroyTexture(TextureHandle texture) = 0;
-        /// Makes a buffer of vertex or index data, only where the backend reports
-        /// Capabilities::Buffers.
+        /// Makes a persistent buffer for a supported draw input.
         ///
         /// @param buffer The handle Renderer gives it.
         /// @param size Its size in bytes, not zero.
-        virtual void CreateBuffer(BufferHandle buffer, std::size_t size) = 0;
+        /// @param usage How commands will read this buffer.
+        virtual void CreateBuffer(BufferHandle buffer, std::size_t size, BufferUsage usage = BufferUsage::Geometry) = 0;
         /// Replaces bytes of a buffer from @p offset: draws recorded before the update read the
         /// bytes it replaced, and draws after it the new ones. Updates may happen inside a pass.
         ///

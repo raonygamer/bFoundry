@@ -135,6 +135,8 @@ namespace foundry::host::render
     {
         std::size_t hash = Combine(0, HandleBits(key.VertexUniforms));
         hash = Combine(hash, HandleBits(key.FragmentUniforms));
+        if (key.VertexStorage)
+            hash = Combine(hash, HandleBits(key.VertexStorage));
         return Combine(hash, key.VertexRange << 32 | key.FragmentRange);
     }
 
@@ -170,7 +172,7 @@ namespace foundry::host::render
             .bindingCount = static_cast<std::uint32_t>(textureBindings.size()),
             .pBindings = textureBindings.data(),
         };
-        const std::array<VkDescriptorSetLayoutBinding, 2> uniforms = { {
+        const std::array<VkDescriptorSetLayoutBinding, 3> uniforms = { {
             {
                 .binding = binding::VertexUniforms,
                 .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
@@ -182,6 +184,12 @@ namespace foundry::host::render
                 .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
                 .descriptorCount = 1,
                 .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+            },
+            {
+                .binding = binding::VertexStorage,
+                .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                .descriptorCount = 1,
+                .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
             },
         } };
         const VkDescriptorSetLayoutCreateInfo uniformLayout{
@@ -546,18 +554,19 @@ namespace foundry::host::render
         texture = {};
     }
 
-    void VulkanRenderer::CreateBuffer(BufferHandle handle, std::size_t size)
+    void VulkanRenderer::CreateBuffer(BufferHandle handle, std::size_t size, BufferUsage usage)
     {
         const VulkanLoader& vk = *vulkan;
-        if (size == 0 || !EnsureFrame())
+        if (size == 0 || (usage == BufferUsage::VertexStorage && size > capabilities.MaxVertexStorageBytes) || !EnsureFrame())
         {
             return;
         }
-        Buffer buffer = { .Size = size };
+        Buffer buffer = { .Size = size, .Usage = usage };
+        const VkBufferUsageFlags reads = usage == BufferUsage::Geometry ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT : VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
         const VkBufferCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .size = size,
-            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            .usage = reads | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
         if (const VkResult result = vk.CreateBuffer(device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
@@ -614,12 +623,13 @@ namespace foundry::host::render
             vulkan->CmdPipelineBarrier2(commands, &dependency);
         };
         // An overlapping update may follow another upload before either binding is read.
-        constexpr VkPipelineStageFlags2 Geometry = VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
-        constexpr VkAccessFlags2 Reads = VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT;
-        barrier(Geometry | VK_PIPELINE_STAGE_2_COPY_BIT, Reads | VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const bool geometry = buffer.Usage == BufferUsage::Geometry;
+        const VkPipelineStageFlags2 stages = geometry ? VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT : VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+        const VkAccessFlags2 reads = geometry ? VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDEX_READ_BIT : VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+        barrier(stages | VK_PIPELINE_STAGE_2_COPY_BIT, reads | VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         const VkBufferCopy copy = { .srcOffset = staging.Offset, .dstOffset = offset, .size = bytes.size() };
         vulkan->CmdCopyBuffer(commands, staging.Buffer, buffer.Handle, 1, &copy);
-        barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, Geometry, Reads);
+        barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, stages, reads);
         if (commands == frame->Commands)
         {
             ResumeRendering();

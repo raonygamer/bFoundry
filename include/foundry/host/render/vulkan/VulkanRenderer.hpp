@@ -119,12 +119,13 @@ namespace foundry::host::render
         ///
         /// @param texture Image to retire, ignored if unknown.
         void DestroyTexture(TextureHandle texture) override;
-        /// Allocates storage for persistent vertex and index data, preferring device-local memory.
+        /// Allocates storage for geometry or a shader table, preferring device-local memory.
         ///
-        /// @param buffer New geometry buffer identifier.
+        /// @param buffer New persistent buffer identifier.
         /// @param size Capacity in bytes. Zero leaves the handle unregistered.
-        void CreateBuffer(BufferHandle buffer, std::size_t size) override;
-        /// Stages new geometry bytes between earlier and later reads of the range. Empty or out-of-bounds updates
+        /// @param usage How to bind and synchronize the buffer.
+        void CreateBuffer(BufferHandle buffer, std::size_t size, BufferUsage usage = BufferUsage::Geometry) override;
+        /// Stages new buffer contents between earlier and later reads of the range. Empty or out-of-bounds updates
         /// are ignored.
         ///
         /// @param buffer Registered destination buffer.
@@ -226,12 +227,13 @@ namespace foundry::host::render
             std::uint64_t SampledFrame = ~std::uint64_t{ 0 };
         };
 
-        /// Persistent geometry buffer with update ordering tracked by frame.
+        /// Persistent buffer with update ordering tracked by frame.
         struct Buffer
         {
-            VkBuffer Handle = VK_NULL_HANDLE;       ///< Native vertex, index and transfer destination buffer.
-            VkDeviceMemory Memory = VK_NULL_HANDLE; ///< Allocation backing the geometry.
-            VkDeviceSize Size = 0;                  ///< Byte capacity for validating uploads and geometry ranges.
+            VkBuffer Handle = VK_NULL_HANDLE;          ///< Native buffer receiving staged transfers.
+            VkDeviceMemory Memory = VK_NULL_HANDLE;    ///< Allocation backing the buffer.
+            VkDeviceSize Size = 0;                     ///< Byte capacity for validating uploads and geometry ranges.
+            BufferUsage Usage = BufferUsage::Geometry; ///< Selects the read stage and binding type.
             /// Last frame that read this buffer, initially all bits set, for ordering later updates.
             std::uint64_t ReadFrame = ~std::uint64_t{ 0 };
         };
@@ -302,9 +304,11 @@ namespace foundry::host::render
             VkDeviceSize VertexRange = 0;               ///< Byte range visible to the vertex shader.
             VkDeviceSize FragmentRange = 0;             ///< Byte range visible to the fragment shader.
 
+            VkBuffer VertexStorage = VK_NULL_HANDLE; ///< Entire read-only table or null for shaders without one.
+
             /// Compares uniform descriptors independently of dynamic offsets.
             ///
-            /// @return True if both buffers and both byte ranges match.
+            /// @return True if the buffers and byte ranges match.
             friend bool operator==(const UniformKey&, const UniformKey&) = default;
         };
 
@@ -668,7 +672,7 @@ namespace foundry::host::render
         std::array<std::uint32_t, 2> boundUniformOffsets = {};
         /// Fragment texture set layout, optionally configured for push descriptors.
         VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
-        VkDescriptorSetLayout uniformSetLayout = VK_NULL_HANDLE; ///< Layout of the two dynamic uniform buffer bindings.
+        VkDescriptorSetLayout uniformSetLayout = VK_NULL_HANDLE; ///< Dynamic uniform bindings and optional read-only table.
         /// Shared pipeline layout with textures first and uniforms second.
         VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> pipelines; ///< Compiler and caches using this device and pipeline layout.

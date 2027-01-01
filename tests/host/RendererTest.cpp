@@ -25,6 +25,8 @@ namespace foundry::host::tests
             std::vector<render::IndexedDraw> Sections;        ///< Ordered sections received in playback.
             std::string Events;                               ///< Upload, draw and release order.
             render::BufferHandle Indices;                     ///< Storage bound by the indexed draw.
+            render::BufferHandle Created;                     ///< Last table allocated during playback.
+            render::BufferHandle Bound;                       ///< Last table passed to a draw.
             std::byte Uploaded{};                             ///< First byte of the upload at playback.
             std::byte Uniform{};                              ///< First byte of the shared vertex block.
 
@@ -32,6 +34,16 @@ namespace foundry::host::tests
             const render::Capabilities& GetCapabilities() const noexcept override
             {
                 return Features;
+            }
+
+            /// Remember storage allocations independently of vertex and index buffers.
+            ///
+            /// @param buffer Storage handle at playback.
+            /// @param usage Allowed access.
+            void CreateBuffer(render::BufferHandle buffer, std::size_t, render::BufferUsage usage) override
+            {
+                if (usage == render::BufferUsage::VertexStorage)
+                    Created = buffer;
             }
 
             /// @param bytes Snapshot made when recording the upload.
@@ -45,6 +57,7 @@ namespace foundry::host::tests
             /// @param indexed Ranges sharing the same bindings.
             void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch& indexed) override
             {
+                Bound = call.VertexStorage;
                 if (!indexed.Buffer)
                 {
                     Events += 'T';
@@ -63,6 +76,43 @@ namespace foundry::host::tests
                 Events += 'R';
             }
         };
+
+        /// Storage access is independent of geometry support and bounded by the device range.
+        const TestCase VertexStorage("Vertex shader tables honor the device limit and recording order", []
+        {
+            constexpr auto Usage = render::BufferUsage::VertexStorage;
+            for (const bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<GeometryRecorder>();
+                backend->Features.MaxVertexStorageBytes = 64;
+                backend->Features.Buffers = false;
+                const auto* playback = backend.get();
+                render::Renderer renderer(std::move(backend), threaded);
+                RUNNER_CHECK(!renderer.CreateBuffer(64));
+                RUNNER_CHECK(!renderer.CreateBuffer(0, Usage));
+                RUNNER_CHECK(!renderer.CreateBuffer(65, Usage));
+                const auto table = renderer.CreateBuffer(64, Usage);
+                RUNNER_CHECK(table);
+                std::byte data[64] = { std::byte{ 11 } };
+                renderer.UpdateBuffer(table, 0, data);
+                data[0] = {};
+                renderer.BeginPass({ 1 }, {}, { 16, 16 }, false);
+                render::DrawCall state;
+                state.VertexStorage = table;
+                state.Count = 3;
+                renderer.Draw(state);
+                state.VertexStorage = {};
+                renderer.EndPass();
+                renderer.DestroyBuffer(table);
+                renderer.Present({ 1 }, { 16, 16 }, render::Format::BGRA8);
+                renderer.Finish();
+                RUNNER_CHECK(playback->Events == "UTR");
+                RUNNER_CHECK(playback->Created == table && playback->Bound == table);
+                RUNNER_CHECK(playback->Uploaded == std::byte{ 11 });
+            }
+            render::Renderer renderer(std::make_unique<GeometryRecorder>(), false);
+            RUNNER_CHECK(!renderer.CreateBuffer(1, Usage));
+        });
 
         /// Validate every section in element units, even when the last range wraps a 32-bit sum.
         const TestCase IndexBounds("Indexed batches check the complete range against byte capacity", []

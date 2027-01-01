@@ -81,8 +81,9 @@ namespace foundry::host::render
         {
             if (slot.DescriptorPoolIndex == slot.DescriptorPools.size())
             {
-                const std::array<VkDescriptorPoolSize, 2> sizes = { {
+                const std::array<VkDescriptorPoolSize, 3> sizes = { {
                     { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 2 * 1024 },
+                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1024 },
                     { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, binding::TextureSlots * 1024 },
                 } };
                 const VkDescriptorPoolCreateInfo info{
@@ -169,11 +170,12 @@ namespace foundry::host::render
             {
                 return VK_NULL_HANDLE;
             }
-            const std::array<VkDescriptorBufferInfo, 2> bufferInfos = { {
+            const std::array<VkDescriptorBufferInfo, 3> bufferInfos = { {
                 { key.VertexUniforms, 0, key.VertexRange },
                 { key.FragmentUniforms, 0, key.FragmentRange },
+                { key.VertexStorage, 0, VK_WHOLE_SIZE },
             } };
-            const std::array<VkWriteDescriptorSet, 2> writes = { {
+            const std::array<VkWriteDescriptorSet, 3> writes = { {
                 {
                     .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                     .dstSet = set,
@@ -190,8 +192,17 @@ namespace foundry::host::render
                     .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
                     .pBufferInfo = &bufferInfos[1],
                 },
+                {
+                    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                    .dstSet = set,
+                    .dstBinding = binding::VertexStorage,
+                    .descriptorCount = 1,
+                    .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                    .pBufferInfo = &bufferInfos[2],
+                },
             } };
-            vulkan->UpdateDescriptorSets(device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
+            // Leave the storage binding unwritten for pipelines that never access it.
+            vulkan->UpdateDescriptorSets(device, key.VertexStorage ? 3u : 2u, writes.data(), 0, nullptr);
             slot.UniformSets.emplace(key, set);
         }
         lastUniformKey = key;
@@ -240,13 +251,23 @@ namespace foundry::host::render
         if (indexed.Buffer)
         {
             const auto it = buffers.find(indexed.Buffer.Value);
-            if (it == buffers.end() || !indexed.Fits(it->second.Size, call.WideIndices) || !call.Indices.empty())
+            if (it == buffers.end() || it->second.Usage != BufferUsage::Geometry || !indexed.Fits(it->second.Size, call.WideIndices) || !call.Indices.empty())
                 return;
             indexBuffer = &it->second;
         }
         else if (!indexed.Ranges.empty())
         {
             return;
+        }
+
+        VkBuffer vertexStorage = VK_NULL_HANDLE;
+        if (call.VertexStorage)
+        {
+            const auto it = buffers.find(call.VertexStorage.Value);
+            if (it == buffers.end() || it->second.Usage != BufferUsage::VertexStorage)
+                return;
+            it->second.ReadFrame = GetFrameIndex();
+            vertexStorage = it->second.Handle;
         }
 
         // Textures, and targets earlier passes drew, which must leave their attachment
@@ -361,7 +382,10 @@ namespace foundry::host::render
         {
             if (const VertexBufferRange& range = call.VertexBuffers[i]; range.Buffer)
             {
-                if (const auto it = buffers.find(range.Buffer.Value); it != buffers.end() && range.Offset < it->second.Size)
+                const auto it = buffers.find(range.Buffer.Value);
+                if (it != buffers.end() && it->second.Usage != BufferUsage::Geometry)
+                    return;
+                if (it != buffers.end() && range.Offset < it->second.Size)
                 {
                     it->second.ReadFrame = GetFrameIndex();
                     vertexBuffers[i] = it->second.Handle;
@@ -414,7 +438,8 @@ namespace foundry::host::render
             }
             // Each byte once: the data, then zeros for the rest of the block's size. The
             // memory is written straight to the device, so writing it twice costs twice.
-            std::memcpy(allocation.Pointer, data.Bytes.data(), data.Bytes.size());
+            if (!data.Bytes.empty())
+                std::memcpy(allocation.Pointer, data.Bytes.data(), data.Bytes.size());
             if (!extra.empty())
             {
                 std::memcpy(allocation.Pointer + data.Bytes.size(), extra.data(), extra.size());
@@ -437,6 +462,7 @@ namespace foundry::host::render
             .FragmentUniforms = fragmentUniforms.Buffer,
             .VertexRange = vertexUniforms.Size,
             .FragmentRange = fragmentUniforms.Size,
+            .VertexStorage = vertexStorage,
         };
         const std::array<std::uint32_t, 2> uniformOffsets = { static_cast<std::uint32_t>(vertexUniforms.Offset), static_cast<std::uint32_t>(fragmentUniforms.Offset) };
         const VkDescriptorSet uniforms = UniformSet(uniformKey);

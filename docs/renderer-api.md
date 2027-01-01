@@ -2,7 +2,26 @@
 
 **Proposal for the vanilla branch.** BLACK and mods populate one persistent scene. They publish assets, create instances, update changed data and describe work on views. The renderer owns visibility processing, draw generation, scheduling and resource lifetime. The following sections describe the target API. The asset system is deferred.
 
-**Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range, binds once and issues direct indexed draws in order. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. The title still uses its existing path during development.
+**Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range, binds once and issues direct indexed draws in order. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. Mod ABI 72 also supports persistent shader tables. The title still uses its existing path during development.
+
+### Resident shader data
+
+Check `Capabilities::MaxVertexStorageBytes` before creating a table. Zero means unavailable. Allocate with `Renderer::CreateBuffer(bytes, BufferUsage::VertexStorage)`, upload only changed ranges and set `DrawCall::VertexStorage` to the handle. The entire allocation is visible to the vertex stage at set 1, binding 2. Programs that read that binding must supply the table and stay within its bounds. For example, a row-major affine transform takes three consecutive vectors.
+
+```glsl
+layout(set = 1, binding = 2, std430) readonly buffer Transforms
+{
+    vec4 rows[];
+};
+
+vec3 transformPosition(uint first, vec3 position)
+{
+    vec4 point = vec4(position, 1.0);
+    return vec3(dot(rows[first], point), dot(rows[first + 1], point), dot(rows[first + 2], point));
+}
+```
+
+The table participates in descriptor caching. Replacing bytes between draws orders the transfer after earlier shader reads and before subsequent ones. Binding another table leaves existing descriptors intact for submitted commands.
 
 ## What a caller writes
 

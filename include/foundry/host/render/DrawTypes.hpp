@@ -23,6 +23,7 @@ namespace foundry::host::render
         constexpr std::uint32_t UniformSet = 1;           ///< Descriptor set holding both stages' uniform blocks.
         constexpr std::uint32_t VertexUniforms = 0;       ///< Vertex block binding in UniformSet.
         constexpr std::uint32_t FragmentUniforms = 1;     ///< Fragment block binding in UniformSet.
+        constexpr std::uint32_t VertexStorage = 2;        ///< Optional read-only storage binding in UniformSet.
         constexpr std::uint32_t FirstTexture = 2;         ///< Binding of the first sampler in the consecutive texture slots.
         constexpr std::uint32_t TextureSlots = 4;         ///< Number of texture slots exposed to each fragment shader.
         constexpr std::uint32_t MaxVertexAttributes = 16; ///< Capacity of both the attribute and vertex binding arrays.
@@ -73,7 +74,14 @@ namespace foundry::host::render
         friend bool operator==(const TextureHandle&, const TextureHandle&) = default;
     };
 
-    /// Identifier for a backend geometry buffer kept in memory suited to GPU reads.
+    /// Access pattern of a persistent buffer, fixed at creation.
+    enum class BufferUsage : std::uint8_t
+    {
+        Geometry,     ///< Vertex or index input.
+        VertexStorage ///< Read-only table accessed by the vertex shader.
+    };
+
+    /// Identifier for a backend buffer kept in memory suited to GPU reads.
     struct BufferHandle
     {
         std::uint32_t Value = 0; ///< Buffer identifier, zero if absent.
@@ -81,7 +89,7 @@ namespace foundry::host::render
         /// Tests whether the binding requests a buffer.
         ///
         /// @return True for a nonzero identifier, independent of buffer allocation success.
-        explicit operator bool() const noexcept
+        constexpr explicit operator bool() const noexcept
         {
             return Value != 0;
         }
@@ -451,8 +459,10 @@ namespace foundry::host::render
         std::span<const std::byte> Indices; ///< Packed indices, empty for sequential vertices.
         bool WideIndices = false;           ///< True for 32-bit indices and false for 16-bit indices.
         std::uint32_t Count = 0;            ///< Number of indices, or vertices when Indices is empty.
-        UniformData VertexUniforms;         ///< Constants for vertex processing.
-        UniformData FragmentUniforms;       ///< Constants for fragment shading.
+        /// Entire read-only buffer at binding::VertexStorage. Required when the vertex shader reads that binding.
+        BufferHandle VertexStorage;
+        UniformData VertexUniforms;   ///< Constants for vertex processing.
+        UniformData FragmentUniforms; ///< Constants for fragment shading.
         /// Resources and samplers indexed from binding::FirstTexture.
         std::array<TextureBinding, binding::TextureSlots> Textures = {};
         /// Interim pipeline used while Pipeline builds if Capabilities::FallbackShaders is available.
