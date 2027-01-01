@@ -4,6 +4,7 @@
 
 #include <foundry/GSymbolTable.hpp>
 #include <foundry/HookGroup.hpp>
+#include <foundry/Identifier.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/ModIdentity.hpp>
 #include <foundry/Title.hpp>
@@ -13,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace foundry::graphics
@@ -46,7 +48,7 @@ namespace foundry::graphics
 namespace foundry
 {
     /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 76;
+    inline constexpr std::uint32_t ModABIVersion = 77;
 
     /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
@@ -67,7 +69,8 @@ namespace foundry
         const ModIdentity Self; ///< Identity supplied by the loader, borrowed for registrations until Stop.
         /// Optional rendering callbacks assigned by the mod during Start. Borrowed until Stop begins.
         graphics::Producer* Graphics = nullptr;
-        std::int32_t DrawOrder = 0; ///< Order relative to the title, which uses zero. Equal values use startup order.
+        std::span<const Identifier> DrawViews; ///< Stable view IDs supplied at startup. Empty selects the viewmodel.
+        std::int32_t DrawOrder = 0;            ///< Order relative to the title, which uses zero. Equal values use startup order.
     };
 
     /// Lifecycle callbacks returned by a mod's FoundryQueryMod entry point.

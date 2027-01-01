@@ -9,6 +9,9 @@
 
 namespace foundry::graphics
 {
+    /// Opaque world geometry in the active scene camera.
+    inline constexpr Identifier World = Identifier("foundry:world");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 
@@ -30,12 +33,12 @@ namespace foundry::graphics
         virtual void Record(Provider& owner, const View& view) = 0;
     };
 
-    /// A shared ordered scene with one isolated provider per active producer.
+    /// Ordered scenes with an independent provider for each producer and view pair.
     class FOUNDRY_API Composition
     {
     public:
         /// @param recorder Recorder used by all producers.
-        /// @param matrices Matrix capacity of the shared scene.
+        /// @param matrices Matrix capacity of each independently submitted view.
         Composition(host::render::Renderer& recorder, std::uint32_t matrices);
         /// Drop remaining registrations without calling the owners.
         ~Composition();
@@ -43,8 +46,9 @@ namespace foundry::graphics
         /// Publish a producer after successful startup. Equal priorities retain registration order.
         /// @param producer Borrowed until Detach returns.
         /// @param order Lower values draw first. The title uses zero.
-        /// @return False when this producer is already registered.
-        bool Attach(Producer& producer, std::int32_t order = 0);
+        /// @param views Distinct view IDs to receive. An empty span selects the first-person view.
+        /// @return False for duplicate registrations, invalid IDs or more than Scene::MaxViews views.
+        bool Attach(Producer& producer, std::int32_t order = 0, std::span<const Identifier> views = {});
         /// Withdraw a producer and drain running callbacks before releasing its instance storage.
         /// @param producer Registration to remove before stopping the module.
         void Detach(Producer& producer);
@@ -55,10 +59,10 @@ namespace foundry::graphics
         Result<void> Render(const View& view, bool history);
 
     private:
-        /// Stable storage for a producer and its owned scene handles.
-        struct Entry;
-        Scene scene;                                 ///< Poses shared across every registration.
-        std::mutex mutex;                            ///< Serializes registration and withdrawal with an entire recording.
-        std::vector<std::unique_ptr<Entry>> entries; ///< Ordered once at registration.
+        struct Layer;
+        host::render::Renderer& renderer;           ///< Shared device, borrowed for all scenes.
+        std::uint32_t capacity;                     ///< Matrices per scene.
+        std::mutex mutex;                           ///< Serializes registration and withdrawal with an entire recording.
+        std::vector<std::unique_ptr<Layer>> layers; ///< Independent view histories in submission order.
     };
 }

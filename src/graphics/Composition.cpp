@@ -7,56 +7,102 @@
 namespace foundry::graphics
 {
     /// Registration state lives in the runtime and holds no module-owned deleters.
-    struct Composition::Entry
+    struct Composition::Layer
     {
-        Producer& Source;    ///< Callback owner until Detach returns.
-        Provider Owner;      ///< Stable scope for this registration only.
-        std::int32_t Order;  ///< Position relative to other producers.
-        bool Enabled = true; ///< Suppress callbacks after a producer failure.
+        /// A single registration on this view.
+        struct Entry
+        {
+            Producer& Source;    ///< Callback owner until Detach returns.
+            Provider Owner;      ///< Stable scope for this registration only.
+            std::int32_t Order;  ///< Position relative to other producers.
+            bool Enabled = true; ///< Suppress callbacks after a producer failure.
 
-        /// @param source Borrowed callbacks.
-        /// @param shared Host scene.
-        /// @param order Stable ordering key.
-        Entry(Producer& source, Scene& shared, std::int32_t order) :
-            Source(source),
-            Owner(shared),
-            Order(order)
+            /// @param source Borrowed callbacks.
+            /// @param shared Host scene.
+            /// @param order Stable ordering key.
+            Entry(Producer& source, Scene& shared, std::int32_t order) :
+                Source(source),
+                Owner(shared),
+                Order(order)
+            {
+            }
+        };
+
+        Identifier ID;                               ///< Stable camera identity.
+        Scene Objects;                               ///< Poses and history for this camera only.
+        std::vector<std::unique_ptr<Entry>> Entries; ///< Ordered once at registration.
+
+        /// @param id Camera identity.
+        /// @param recorder Device recording the scene.
+        /// @param matrices Capacity of this view.
+        Layer(Identifier id, host::render::Renderer& recorder, std::uint32_t matrices) :
+            ID(id),
+            Objects(recorder, matrices)
         {
         }
     };
 
     Composition::Composition(host::render::Renderer& recorder, std::uint32_t matrices) :
-        scene(recorder, matrices)
+        renderer(recorder),
+        capacity(matrices)
     {
     }
 
     Composition::~Composition() = default;
 
-    bool Composition::Attach(Producer& producer, std::int32_t order)
+    bool Composition::Attach(Producer& producer, std::int32_t order, std::span<const Identifier> views)
     {
         const std::lock_guard lock(mutex);
-        if (std::ranges::any_of(entries, [&](const auto& entry)
-        {
-            return &entry->Source == &producer;
-        }))
+        if (views.empty())
+            views = std::span(&Viewmodel, 1);
+        if (views.size() > Scene::MaxViews)
             return false;
-        const auto position = std::ranges::upper_bound(entries, order, {}, &Entry::Order);
-        entries.insert(position, std::make_unique<Entry>(producer, scene, order));
+        for (const auto& layer : layers)
+            for (const auto& entry : layer->Entries)
+                if (&entry->Source == &producer)
+                    return false;
+        std::size_t count = layers.size();
+        for (std::size_t i = 0; i < views.size(); ++i)
+        {
+            if (!views[i].Value || std::ranges::contains(views.first(i), views[i]))
+                return false;
+            if (!std::ranges::contains(layers, views[i], &Layer::ID) && ++count > Scene::MaxViews)
+                return false;
+        }
+        for (const auto id : views)
+        {
+            const auto found = std::ranges::find(layers, id, &Layer::ID);
+            auto& layer = found == layers.end() ? *layers.emplace_back(std::make_unique<Layer>(id, renderer, capacity)) : **found;
+            const auto position = std::ranges::upper_bound(layer.Entries, order, {}, &Layer::Entry::Order);
+            layer.Entries.insert(position, std::make_unique<Layer::Entry>(producer, layer.Objects, order));
+        }
         return true;
     }
 
     void Composition::Detach(Producer& producer)
     {
         const std::lock_guard lock(mutex);
-        std::erase_if(entries, [&](const auto& entry)
+        std::erase_if(layers, [&](auto& layer)
         {
-            return &entry->Source == &producer;
+            std::erase_if(layer->Entries, [&](const auto& entry)
+            {
+                return &entry->Source == &producer;
+            });
+            return layer->Entries.empty();
         });
     }
 
     Result<void> Composition::Render(const View& view, bool history)
     {
         const std::lock_guard lock(mutex);
+        const auto found = std::ranges::find(layers, view.ID, [](const auto& layer)
+        {
+            return layer->ID.Value;
+        });
+        if (found == layers.end())
+            return std::unexpected(Error::InvalidView);
+        auto& scene = (*found)->Objects;
+        auto& entries = (*found)->Entries;
         const auto visit = [&](auto callback)
         {
             for (auto& entry : entries)

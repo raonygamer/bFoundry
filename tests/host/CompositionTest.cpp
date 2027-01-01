@@ -29,7 +29,7 @@ namespace foundry::host::tests
             void Prepare(graphics::Provider& owner, const graphics::View& view) override
             {
                 Events.push_back(ID);
-                Valid &= view.ID == graphics::Viewmodel.Value;
+                Valid &= view.ID == graphics::Viewmodel.Value || view.ID == graphics::World.Value;
                 if (Foreign.Generation)
                     Valid &= !owner.Update(Foreign, {});
                 if (Object.Generation)
@@ -49,6 +49,29 @@ namespace foundry::host::tests
                 Valid &= owner.Draw(0, {}, { 1 }, std::span(&section, 1)).has_value();
             }
         };
+
+        /// Instance handles and camera history belong to one view, even for a shared producer.
+        const TestCase Views("Composition keeps world and viewmodel ownership independent", []
+        {
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            std::vector<int> events;
+            Participant producer(events, 1);
+            graphics::Composition scene(renderer, 1);
+            constexpr std::array IDs = { graphics::World, graphics::Viewmodel };
+            constexpr std::array Repeated = { graphics::World, graphics::World };
+            RUNNER_CHECK(!scene.Attach(producer, 0, Repeated));
+            RUNNER_CHECK(scene.Attach(producer, 0, IDs));
+            renderer.BeginPass({ 1 }, {}, { 32, 32 }, false);
+            RUNNER_CHECK(scene.Render({ graphics::World.Value, { 32, 32 } }, true));
+            producer.Foreign = producer.Object;
+            producer.Object = {};
+            RUNNER_CHECK(scene.Render({ graphics::Viewmodel.Value, { 32, 32 } }, true));
+            RUNNER_CHECK(producer.Valid && producer.Object.Generation != producer.Foreign.Generation);
+            RUNNER_CHECK((events == std::vector{ 1, -1, 1, -1 }));
+            scene.Detach(producer);
+            RUNNER_CHECK(!scene.Render({ graphics::World.Value, { 32, 32 } }, true));
+            renderer.EndPass();
+        });
 
         const TestCase ProducerOrder("All producers edit before recording and release their scope on detach", []
         {

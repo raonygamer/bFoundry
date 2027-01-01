@@ -617,7 +617,7 @@ namespace foundry::mods
         std::error_code error;
         std::filesystem::create_directories(data, error);
         const ModIdentity identity = { name, starting->Package.Info.UUID, starting->Package.Info.Namespace };
-        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
+        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity, nullptr, {} });
         bool running = false;
         try
         {
@@ -641,7 +641,7 @@ namespace foundry::mods
         }
         if (graphicsScene && starting->Context->Graphics)
         {
-            if (graphicsScene->Attach(*starting->Context->Graphics, starting->Context->DrawOrder))
+            if (graphicsScene->Attach(*starting->Context->Graphics, starting->Context->DrawOrder, starting->Context->DrawViews))
                 starting->Producer = starting->Context->Graphics;
             else
                 Logger::Warn("mods: {} graphics producer already registered", name);
