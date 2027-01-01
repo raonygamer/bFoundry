@@ -54,9 +54,11 @@ namespace foundry::host::d3d
 
     bjit::guest::Address PushBuffer::MakeSpace(bjit::guest::Address push, std::uint32_t bytes)
     {
-        Execute(push);
         if (gpu)
+        {
+            Execute(push);
             gpu->Restart();
+        }
         if (bytes > size - Slack && !Allocate(bytes + Slack))
         {
             runner::LogLine("d3d: push buffer allocation failed, {} bytes", bytes + Slack);

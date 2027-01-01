@@ -304,7 +304,8 @@ namespace foundry::host::d3d
 
     void Device::KickOff()
     {
-        push.Execute(GetState().Push);
+        if (gpu)
+            push.Execute(GetState().Push);
         CompleteWork();
     }
 
@@ -312,9 +313,11 @@ namespace foundry::host::d3d
     {
         if (!created)
             return;
-        push.Execute(GetState().Push);
         if (gpu)
+        {
+            push.Execute(GetState().Push);
             gpu->MarkPass(observer, data);
+        }
         else
             native->GetRenderer().MarkPass(observer, data);
     }
@@ -325,9 +328,11 @@ namespace foundry::host::d3d
         {
             return;
         }
-        push.Execute(GetState().Push);
         if (gpu)
+        {
+            push.Execute(GetState().Push);
             gpu->SetInterface(drawing);
+        }
     }
 
     void Device::RepeatFrame()
@@ -336,9 +341,11 @@ namespace foundry::host::d3d
         {
             return;
         }
-        push.Execute(GetState().Push);
         if (gpu)
+        {
+            push.Execute(GetState().Push);
             gpu->RepeatFrame();
+        }
         else
             native->RepeatFrame();
     }
@@ -384,9 +391,11 @@ namespace foundry::host::d3d
         {
             return;
         }
-        push.Execute(GetState().Push);
         if (gpu)
+        {
+            push.Execute(GetState().Push);
             gpu->DrawNative(image, vertices, clip, depthMode);
+        }
         else
             native->DrawImage(image, vertices, clip, depthMode);
     }
@@ -400,30 +409,33 @@ namespace foundry::host::d3d
 
     void Device::DrawVertices(std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
     {
-        push.Execute(GetState().Push);
         if (gpu)
+        {
+            push.Execute(GetState().Push);
             gpu->DrawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
+        }
     }
 
     void Device::DrawIndexedVertices(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address indices)
     {
-        push.Execute(GetState().Push);
-        if (gpu && indices && count)
+        if (gpu)
         {
-            gpu->DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
+            push.Execute(GetState().Push);
+            if (indices && count)
+                gpu->DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
         }
         FinishDraw(frame);
     }
 
     void Device::DrawVerticesUP(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address vertices, std::uint32_t stride)
     {
-        layout::Device& device = GetState();
-        push.Execute(device.Push);
         if (!gpu)
         {
             FinishDraw(frame);
             return;
         }
+        layout::Device& device = GetState();
+        push.Execute(device.Push);
         const std::uint32_t spans = std::min(device.UPSpanCount, layout::UPSpan::Limit);
         std::uint32_t words = 0;
         for (std::uint32_t span = 0; span < spans; span++)
@@ -630,8 +642,18 @@ namespace foundry::host::d3d
         ReleaseInternalReference(frame, device.DepthStencil);
         device.DepthStencil = depth;
         if (depth)
-        {
             AddInternalReference(depth);
+        if (native)
+        {
+            // The title owns the surface references and can query their size. The native scene
+            // selects its own attachments and viewport when it begins a pass.
+            const auto shape = ShapeOf(bjit::guest::Load<layout::Surface>(target));
+            device.TargetWidth = shape.Width;
+            device.TargetHeight = shape.Height;
+            return;
+        }
+        if (depth)
+        {
             const bjit::guest::Address depthScale = layout::Device::Instance + offsetof(layout::Device, DepthScale);
             if (!CallWithRegisters(frame, symbols::D3DStoreDepthScale, { { Register::ECX, depth }, { Register::EAX, depthScale } }))
             {
@@ -660,8 +682,7 @@ namespace foundry::host::d3d
         {
             return;
         }
-        if (gpu)
-            gpu->SetSurfaces(ColorSurface(target), ZetaSurface(depth));
+        gpu->SetSurfaces(ColorSurface(target), ZetaSurface(depth));
     }
 
     void Device::AddInternalReference(bjit::guest::Address resource)
