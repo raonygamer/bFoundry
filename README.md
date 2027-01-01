@@ -50,6 +50,10 @@ bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/release
 
 **Update Now** verifies the exact native asset against GitHub's SHA-256 digest before installing it. The desktop updater stages the runner and the bundled runtime beside the executable, keeps rollback copies during replacement and restarts with the original arguments. Android requires system approval. If the update cannot be verified or applied, open the release page to install it manually. The mod.io browser remains responsible for individual mod downloads.
 
+## Native renderer proposal
+
+The [renderer and asset API design](docs/renderer-api.md) describes how BLACK and mods could share a persistent scene, typed assets and injectable passes. The examples target a future SDK.
+
 ## Mods
 
 Mod ABI 70 on this branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention, mission script editing and mod networking. Mods using those features require source changes. Set `api_version` to 70, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
