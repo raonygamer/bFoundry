@@ -15,6 +15,9 @@ namespace foundry::graphics
     /// Animated character meshes in the scene camera, after the primary world list.
     inline constexpr Identifier Characters = Identifier("foundry:characters");
 
+    /// Depth-ordered surfaces after the character list.
+    inline constexpr Identifier Translucent = Identifier("foundry:translucent");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 

@@ -31,14 +31,14 @@ namespace black
         GPointer<const DrawTransform> Transform; ///< Object transform.
         GPointer<const DrawMaterial> Material;   ///< Selects the setup routine.
         GPointer<const void> Parameters;         ///< Per-strip parameters when present.
-        GPointer<const void> Auxiliary;          ///< Final argument of the material entry routine.
+        GPointer<const DrawLighting> Auxiliary;  ///< Final argument of the material entry routine.
     };
 
     /// One sort key and index. The parallel array advances by eight bytes at 0x15A631.
     struct DrawOrder
     {
         std::uint16_t Key;   ///< Secondary key read at USA 0x156D94.
-        Padding<2> Unknown2; ///< Unused by the main list comparator.
+        std::int16_t Depth;  ///< Descending tie breaker for translucent geometry at USA 0x156DC0.
         std::int16_t Index;  ///< Signed entry index at USA 0x176F90.
         std::uint8_t Kind;   ///< Primary key at USA 0x156D88.
         Padding<1> Unknown7; ///< Unmapped tail.
@@ -113,6 +113,9 @@ namespace black
         /// Updates the camera, projection and scene lighting shared with the simulation.
         /// @note USA 0x170580 selects one of three cameras at ESI + 0xD3B0 by EAX. Plain ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Display>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved SelectCamera;
+
+        /// Camera-dependent lighting multipliers written by USA 0x170594 and read at 0x16EDF0.
+        FOUNDRY_API static GPointer<const std::array<float, 4>>::Resolved LightingGain;
 
         /// Address of the active display pointer.
         ///

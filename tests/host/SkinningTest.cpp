@@ -3,11 +3,54 @@
 #include <foundry/black/Display.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
+#include <foundry/display/Surface.hpp>
+
+#include <cmath>
 
 namespace foundry::host::tests
 {
     namespace
     {
+        /// Measured Veblensk character inputs and the equivalent polynomial in its local basis.
+        const TestCase Irradiance("Native surface light preserves the title's rotated irradiance", []
+        {
+            const black::DrawLighting sample = { { 72, 37, 8, 33, 37, 15, -30, 8, 6 }, { 241, 254, 253 }, 1 };
+            const std::array gain = { 1.27f, 1.3f, 1.5f, 1.f };
+            const auto light = display::SurfaceLight({ .Kind = 5 }, &sample, gain);
+            const auto evaluate = [&](float x, float y, float z)
+            {
+                const std::array n = { -0.612709f * x + 0.790309f * z, y, -0.790309f * x - 0.612709f * z };
+                float result = light.Linear[3];
+                for (std::size_t i = 0; i < n.size(); ++i)
+                    result += n[i] * (light.Linear[i] + light.Square[i] * n[i] + light.Cross[i] * n[(i + 1) % n.size()]);
+                return result;
+            };
+            RUNNER_CHECK(std::abs(evaluate(1, 0, 0) - (0.477765f + 0.003529f - 0.212196f)) < 0.00001f);
+            RUNNER_CHECK(std::abs(evaluate(0, 1, 0) - (0.477765f + 0.058682f + 0.295806f)) < 0.00001f);
+            RUNNER_CHECK(std::abs(evaluate(0, 0, 1) - (0.477765f + 0.169317f)) < 0.00001f);
+            RUNNER_CHECK(std::abs(evaluate(0.6f, 0.8f, 0) - (0.477765f + 0.36f * 0.003529f + 0.64f * 0.058682f - 0.48f * 0.231448f - 0.6f * 0.212196f + 0.8f * 0.295806f)) < 0.00001f);
+            RUNNER_CHECK(std::abs(light.Tint[0] - 0.600203f) < 0.00001f && light.Tint[3] < 0.f);
+            const auto neutral = display::SurfaceLight({ .Kind = 2, .Flags = 0x22 }, nullptr, gain);
+            RUNNER_CHECK(std::abs(neutral.Tint[0] - 0.500055f) < 0.00001f && neutral.Tint[3] == 128.f / 255.f);
+        });
+
+        /// All material state must be replaced when a draw template changes owners.
+        const TestCase SurfaceModes("Translucent surface state cannot leak into the next strip", []
+        {
+            render::DrawCall draw;
+            const auto& blend = draw.Pipeline.Blend;
+            display::SetSurfaceState(draw, 0x19);
+            RUNNER_CHECK(!draw.State.DepthWrite && draw.State.Cull == render::CullMode::None);
+            RUNNER_CHECK(blend.Enable && blend.ColorOperation == render::BlendOperation::ReverseSubtract);
+            display::SetSurfaceState(draw, 4);
+            RUNNER_CHECK(blend.Enable && blend.ColorOperation == render::BlendOperation::Add && blend.DestinationColor == render::BlendFactor::One);
+            display::SetSurfaceState(draw, 0x22);
+            RUNNER_CHECK(draw.State.DepthWrite && draw.State.Cull == render::CullMode::Back);
+            RUNNER_CHECK(blend.Enable && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha);
+            display::SetSurfaceState(draw, 0);
+            RUNNER_CHECK(blend == render::BlendState{});
+        });
+
         /// The title's homogeneous screen mapping inverts clip Y, including the translation term.
         const TestCase ViewProjection("Scene views snapshot the active camera and keep zero-to-one depth", []
         {

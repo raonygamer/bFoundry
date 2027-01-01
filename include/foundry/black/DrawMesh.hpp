@@ -58,16 +58,49 @@ namespace black
     /// @note USA 0x172EB0 selects the dispatch object by the first byte before the call at 0x173223.
     struct DrawMaterial
     {
-        std::uint8_t Kind; ///< Index in the display's material dispatch table.
+        std::uint8_t Kind;   ///< Index in the display's material dispatch table.
+        std::uint8_t Flags;  ///< Depth, blend, culling and cutout controls at USA 0x172EB6.
+        std::int8_t Palette; ///< Palette slot for rigid lit materials at USA 0x1716BB.
+        Padding<1> Unknown3; ///< Unmapped byte.
     };
 
     struct DrawTexture;
+
+    /// One texture on vertex-coloured or normal-bearing geometry.
+    /// @note USA 0x171332, 0x171595 and 0x1716B1 select the texture following the header.
+    struct SurfaceMaterial
+    {
+        DrawMaterial Header;              ///< Kind zero, two or four.
+        GPointer<const DrawTexture> Base; ///< Diffuse texture.
+    };
+
+    static_assert(sizeof(SurfaceMaterial) == 8 && offsetof(SurfaceMaterial, Base) == 4);
+
+    /// Rigid surface declarations at USA 0x289C70 and 0x289CC8.
+    struct SurfaceVertex
+    {
+        std::array<float, 3> Position; ///< Object position.
+        std::uint32_t Attribute;       ///< BGRA colour or signed 11/11/10 normal.
+        std::array<float, 2> UV;       ///< Diffuse texture coordinates.
+    };
+
+    static_assert(sizeof(SurfaceVertex) == 24 && offsetof(SurfaceVertex, Attribute) == 12 && offsetof(SurfaceVertex, UV) == 16);
+
+    /// Low-frequency incident lighting passed to the material routines.
+    /// @note USA 0x164260 sign-extends nine bytes. 0x16EDE3 tests the gain flag and reads RGB at +9.
+    struct DrawLighting
+    {
+        std::array<std::int8_t, 9> Coefficients; ///< Real spherical harmonics through degree two, scaled by 128.
+        std::array<std::uint8_t, 3> Color;       ///< Light colour.
+        std::uint8_t Modulate;                   ///< Apply the camera's RGB gains to rigid surfaces.
+    };
+
+    static_assert(sizeof(DrawLighting) == 13 && offsetof(DrawLighting, Color) == 9 && offsetof(DrawLighting, Modulate) == 12);
 
     /// Lightmapped world material. USA 0x171533 and 0x17153D select the base and light map.
     struct WorldMaterial
     {
         DrawMaterial Header;               ///< Kind one.
-        Padding<3> Unknown1;               ///< Material flags.
         GPointer<const DrawTexture> Light; ///< Secondary indexed lighting texture.
         GPointer<const DrawTexture> Base;  ///< Repeating surface detail.
     };
@@ -93,7 +126,6 @@ namespace black
     struct SkinMaterial
     {
         DrawMaterial Header;                       ///< Five for characters and seven for the equipped item.
-        Padding<3> Unknown1;                       ///< Material flags.
         GPointer<const DrawTexture> Base;          ///< USA 0x17186F binds this texture to the first sampler.
         GPointer<const DrawTransform> Skeleton;    ///< Animated matrices indexed by Remap.
         GPointer<const std::uint32_t> Remap;       ///< Skeleton index for each palette slot.

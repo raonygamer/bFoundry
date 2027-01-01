@@ -12,6 +12,8 @@ At revision `9840c32`, in a USA Veblensk debugger run the guest cursor stayed fi
 
 After converting the character pass, the cursor stayed fixed through 0x1EE999 in three samples with a mod drawing in all three views. The following list at 0x1EE9A5 wrote 728 bytes. The two complete frame intervals measured 25,184 and 24,976 bytes. Other scene and effect calls still account for most guest writes.
 
+After converting the translucent pass, the cursor stayed fixed through 0x1EE9AA for three consecutive frames. A separate producer submitted a triangle in each of the four views. The interval from there to 0x1EEAB6 still wrote 8,080 bytes in each frame. Full-frame totals vary with the scene.
+
 ### Threaded playback (mod ABI 76)
 
 The native path records on the title thread. The playback worker owns Vulkan submissions. Before starting a picture the surface calls `Renderer::TryBeginFrame` once. Two presentation slots include the picture currently executing. Four queued partial batches also close admission to a new frame. Saturation permits up to one 30 Hz simulation tick of backpressure. A zero budget polls immediately. Once admitted, presentation transfers the batch and returns. Stock callers still use implicit frames.
@@ -64,15 +66,19 @@ Both callbacks execute synchronously on the recording thread under the device lo
 
 The higher-level examples below cover proposed pass scheduling, velocity images and future assets.
 
-### Opaque world
+### Opaque and translucent world
 
 The main list at USA 0x1EE94B goes through `graphics::World`. It shares the title producer, physical write tracking, material images and strip buffers with the viewmodel. The producer caches the order by material kind and unsigned key, following the main comparator at 0x156D80. Ordering changes leave geometry resident. Each distinct transform gets an instance and each visible strip draws with the scene camera. Submission replaces the whole guest list. Unimplemented material kinds are absent.
 
 [World.vert](../assets/shaders/World.vert) consumes the 28-byte position and two UV pairs used by material kind one. [World.frag](../assets/shaders/World.frag) applies the light map's subtractive colour and intensity to the surface detail. USA 0x1714F0 binds these programs and the two images. At the Veblensk test position, all 206 strips of this kind had zero texture scroll. Animated coordinates and the final fog blend are still pending.
 
+The list at USA 0x1EE9A5 uses `graphics::Translucent`. Its comparator at 0x156DA0 breaks ties on descending signed depth. The two world views have independent transform handles. Both take the original packed 24-byte stream for [vertex colour](../assets/shaders/Color.vert) or [lit surfaces](../assets/shaders/Surface.vert). The material flags select depth writes, face rejection and alpha, additive or reverse subtractive blending. The colour and diffuse lighting shaders apply the cutout threshold to texture alpha. Each indexed image and palette pair remains independently resident, so a second draw can select a different palette in the same frame.
+
+[Surface lighting](../src/display/Surface.cpp) expands the nine signed coefficients from the title's lighting sample into a world-space quadratic. [Surface.frag](../assets/shaders/Surface.frag) evaluates it using the interpolated normal for materials two, four and five. This intentionally changes interpolation relative to vertex lighting. The diffuse pass for kind four still lacks the reflection texture.
+
 ### Character and first-person skin input
 
-The character list at USA 0x1EE994 uses `graphics::Characters`. The character and first-person lists share the [skin vertex program](../assets/shaders/Skin.vert), base texture sampling and geometry residency. They retain distinct camera, ordering and animation state. Character transforms remain in world space. Pose handles follow the remap, bind matrices and parent when draw order changes. The active skeleton pointer participates in sharing within a frame. It can alternate between animation buffers without changing the instance. The character captured at Veblensk uses a signed joint offset of -1, so the input window includes the transform immediately before the skeleton base. The current implementation covers the base pass of kind five on characters and kind seven on the equipped item. Per-character directional lighting, fog and weapon reflections are pending.
+The character list at USA 0x1EE994 uses `graphics::Characters`. The character and first-person lists share the [skinning functions](../include/foundry/display/Skinning.glsl), base texture sampling and geometry residency. They retain distinct camera, ordering and animation state. Character transforms remain in world space. Pose handles follow the remap, bind matrices and parent when draw order changes. The active skeleton pointer participates in sharing within a frame. It can alternate between animation buffers without changing the instance. The character captured at Veblensk uses a signed joint offset of -1, so the input window includes the transform immediately before the skeleton base. The current implementation covers the base pass of kind five on characters and kind seven on the equipped item. [Character.vert](../assets/shaders/Character.vert) skins the normals as directions. Fog, special lighting overrides and weapon reflections are pending.
 
 The first BLACK-specific pieces are [the display records](../include/foundry/black/DrawMesh.hpp), [the palette conversion](../src/display/Skinning.cpp) and [the vertex input](../include/foundry/display/Skinning.glsl). The shared scene has no dependency on those pieces. On the verified kind-seven path, pass the skeleton, joint remap and inverse binds to `BuildSkinPalette`. The entry transform is separate. Use `SceneTransform` for it. The result and palette form the same `graphics::Pose` that a mod supplies.
 

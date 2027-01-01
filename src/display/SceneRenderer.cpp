@@ -5,6 +5,7 @@
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
+#include <foundry/display/Surface.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/host/Context.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
@@ -131,6 +132,7 @@ namespace foundry::display
         /// Persistent data specific to one display list and its provider.
         struct Layer
         {
+            std::unordered_map<bjit::guest::Address, Rigid> Transforms;          ///< Transform handles local to this provider.
             Identifier ID;                                                       ///< Camera subscription.
             std::uint64_t LastFrame = std::numeric_limits<std::uint64_t>::max(); ///< Last accepted submission.
             std::vector<black::DrawOrder> Order;                                 ///< Cached order for sorted lists.
@@ -145,7 +147,7 @@ namespace foundry::display
             }
 
             /// Reuse the sorted indices while all keys still refer to the same entries.
-            /// @param list Main or character list using the comparator at USA 0x156D80.
+            /// @param list Sorted title list using USA 0x156D80 or 0x156DA0.
             void Sort(const black::DrawList& list)
             {
                 if (!list.Order || !list.Count)
@@ -159,14 +161,17 @@ namespace foundry::display
                     if (sorted.Index < 0 || static_cast<std::size_t>(sorted.Index) >= keys.size())
                         return false;
                     const auto& key = keys[static_cast<std::size_t>(sorted.Index)];
-                    return key.Index == sorted.Index && key.Key == sorted.Key && key.Kind == sorted.Kind;
+                    return key.Index == sorted.Index && key.Key == sorted.Key && key.Kind == sorted.Kind && (ID != graphics::Translucent || key.Depth == sorted.Depth);
                 }))
                     return;
                 Order.assign(keys.begin(), keys.end());
-                // USA 0x156D80 orders supported material kinds first and then the unsigned sort key.
-                std::ranges::sort(Order, {}, [](const auto& item)
+                std::ranges::sort(Order, [depth = ID == graphics::Translucent](const auto& a, const auto& b)
                 {
-                    return (std::uint32_t(item.Kind) << 16) | item.Key;
+                    if (a.Kind != b.Kind)
+                        return a.Kind < b.Kind;
+                    if (a.Key != b.Key)
+                        return a.Key < b.Key;
+                    return depth && a.Depth > b.Depth;
                 });
             }
         };
@@ -174,8 +179,9 @@ namespace foundry::display
         /// A prepared draw with no borrowed references to the scene provider.
         struct Submission
         {
+            render::DrawCall& Draw;            ///< Stable draw template for this layout.
+            const black::DrawEntry& Entry;     ///< Borrowed through synchronous recording.
             render::TextureBinding Base;       ///< Base image for this mesh.
-            const black::DrawMesh* Mesh;       ///< Borrowed until the end of the list hook.
             graphics::Instance Object;         ///< Rigid or animated object to draw.
             render::TextureBinding Light = {}; ///< Optional light map.
         };
@@ -188,13 +194,16 @@ namespace foundry::display
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
-        render::DrawCall Draw;                                                          ///< Pipeline and bindings reused for each strip.
+        render::DrawCall WeaponDraw;                                                    ///< First-person skin.
+        render::DrawCall Character;                                                     ///< Animated lit mesh.
+        render::DrawCall Color;                                                         ///< Rigid vertex-coloured mesh.
+        render::DrawCall Surface;                                                       ///< Rigid lit mesh.
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
         std::unordered_map<bjit::guest::Address, Geometry> Strips;                      ///< Geometry keyed by the strip record across resorting.
-        std::unordered_map<bjit::guest::Address, Rigid> Transforms;                     ///< Shared world transforms.
         Layer Primary = Layer(graphics::World);                                         ///< Main opaque list.
         Layer People = Layer(graphics::Characters);                                     ///< Skinned third-person list.
+        Layer Transparent = Layer(graphics::Translucent);                               ///< Depth-ordered surfaces.
         Layer Weapon = Layer(graphics::Viewmodel);                                      ///< First-person list.
         std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max();              ///< Last resource collection.
         std::vector<Submission> Pending;                                                ///< Visible meshes and instance handles.
@@ -219,7 +228,9 @@ namespace foundry::display
         {
             for (const auto& [address, strip] : Strips)
                 Release(strip);
-            for (const auto* draw : { &Draw, &World })
+            // Character and Surface share the same fragment program.
+            Recorder.DestroyShader(Character.Pipeline.VertexShader);
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -239,32 +250,66 @@ namespace foundry::display
         {
             if (id == graphics::World.Value)
                 return Primary;
+            if (id == graphics::Translucent.Value)
+                return Transparent;
             return id == graphics::Characters.Value ? People : Weapon;
         }
 
-        /// @param owner World view provider.
-        void PrepareWorld(graphics::Provider& owner)
+        /// @param kind Rigid material type.
+        /// @return Matching draw template or null for an unsupported program.
+        render::DrawCall* RigidProgram(std::uint8_t kind) noexcept
         {
-            if (!World.Pipeline.VertexShader || !World.Pipeline.FragmentShader)
-                return;
+            switch (kind)
+            {
+            case 0:
+                return &Color;
+            case 1:
+                return &World;
+            case 2:
+            case 4:
+                return &Surface;
+            default:
+                return nullptr;
+            }
+        }
+
+        /// @param owner Provider of this view's instances.
+        /// @param layer Opaque or depth-ordered world geometry.
+        void PrepareWorld(graphics::Provider& owner, Layer& layer)
+        {
             const auto frame = Recorder.GetFrameIndex();
             for (std::size_t i = 0; i < Entries.size(); ++i)
             {
-                const auto index = Primary.Order.empty() ? i : static_cast<std::size_t>(Primary.Order[i].Index);
+                const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
                 if (index >= Entries.size())
                     continue;
                 const auto& entry = Entries[index];
-                if (!entry.Mesh || !entry.Transform || !entry.Material || entry.Material->Kind != 1)
+                if (!entry.Mesh || !entry.Transform || !entry.Material)
                     continue;
                 const auto& mesh = *entry.Mesh;
-                if (mesh.Stride != sizeof(black::WorldVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
+                const auto kind = entry.Material->Kind;
+                auto* draw = RigidProgram(kind);
+                if (!draw || !draw->Pipeline.VertexShader || !draw->Pipeline.FragmentShader || mesh.Stride != draw->Pipeline.Bindings[0].Stride ||
+                    mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
                     continue;
-                const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
-                const auto base = Images.Bind(material.Base);
-                const auto light = Images.Bind(material.Light);
-                if (!base.Texture || !light.Texture)
+                render::TextureBinding base;
+                render::TextureBinding light;
+                if (kind == 1)
+                {
+                    const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
+                    base = Images.Bind(material.Base);
+                    light = Images.Bind(material.Light);
+                    if (!light.Texture)
+                        continue;
+                }
+                else
+                {
+                    const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
+                    base = kind == 0 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
+                }
+                if (!base.Texture)
                     continue;
-                auto& rigid = Transforms[entry.Transform.GetAddress()];
+                auto& rigid = layer.Transforms[entry.Transform.GetAddress()];
                 if (!rigid.Object.Generation || rigid.Frame != frame)
                 {
                     const graphics::Pose pose = { SceneTransform(*entry.Transform), {} };
@@ -279,9 +324,9 @@ namespace foundry::display
                         continue;
                     rigid.Frame = frame;
                 }
-                Pending.push_back({ base, &mesh, rigid.Object, light });
+                Pending.push_back({ *draw, entry, base, rigid.Object, light });
             }
-            std::erase_if(Transforms, [&](const auto& item)
+            std::erase_if(layer.Transforms, [&](const auto& item)
             {
                 if (item.second.Object.Generation && item.second.Frame == frame)
                     return false;
@@ -343,28 +388,40 @@ namespace foundry::display
     SceneRenderer::SceneRenderer(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders) :
         state(std::make_unique<State>(session, composition))
     {
-        auto& draw = state->Draw;
-        auto& pipeline = draw.Pipeline;
-        SetSkinLayout(pipeline);
-        pipeline.VertexShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Vertex, shaders / "Skin.vert.spv");
-        pipeline.FragmentShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Fragment, shaders / "Skin.frag.spv");
-        if (!pipeline.VertexShader || !pipeline.FragmentShader)
-            Logger::Warn("graphics: missing skin shaders");
-        pipeline.ColorFormat = render::Format::BGRA8;
-        pipeline.DepthFormat = render::Format::Depth24Stencil8;
-        pipeline.PrimitiveTopology = render::Topology::TriangleStrip;
-        draw.State.DepthTest = true;
-        draw.State.DepthWrite = true;
-        auto& world = state->World;
-        world.State = draw.State;
-        auto& layout = world.Pipeline;
-        layout.ColorFormat = pipeline.ColorFormat;
-        layout.DepthFormat = pipeline.DepthFormat;
-        layout.PrimitiveTopology = pipeline.PrimitiveTopology;
-        layout.VertexShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Vertex, shaders / "World.vert.spv");
-        layout.FragmentShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Fragment, shaders / "World.frag.spv");
-        if (!layout.VertexShader || !layout.FragmentShader)
-            Logger::Warn("graphics: missing world shaders");
+        auto& data = *state;
+        const auto vertex = [&](const char* file)
+        {
+            const auto module = graphics::LoadShader(data.Recorder, render::ShaderStage::Vertex, shaders / file);
+            if (!module)
+                Logger::Warn("graphics: unavailable shader {}", file);
+            return module;
+        };
+        const auto fragment = [&](const char* file)
+        {
+            const auto module = graphics::LoadShader(data.Recorder, render::ShaderStage::Fragment, shaders / file);
+            if (!module)
+                Logger::Warn("graphics: unavailable shader {}", file);
+            return module;
+        };
+        const auto setup = [](render::DrawCall& draw, render::ShaderHandle vs, render::ShaderHandle fs)
+        {
+            auto& pipeline = draw.Pipeline;
+            pipeline.VertexShader = vs;
+            pipeline.FragmentShader = fs;
+            pipeline.ColorFormat = render::Format::BGRA8;
+            pipeline.DepthFormat = render::Format::Depth24Stencil8;
+            pipeline.PrimitiveTopology = render::Topology::TriangleStrip;
+            draw.State.DepthTest = true;
+            draw.State.DepthWrite = true;
+        };
+        setup(data.WeaponDraw, vertex("Skin.vert.spv"), fragment("Skin.frag.spv"));
+        setup(data.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
+        setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
+        setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
+        setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
+        SetSkinLayout(data.WeaponDraw.Pipeline);
+        SetSkinLayout(data.Character.Pipeline);
+        auto& layout = data.World.Pipeline;
         using black::WorldVertex;
         using render::VertexComponent;
         layout.BindingCount = 1;
@@ -373,6 +430,17 @@ namespace foundry::display
         layout.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(WorldVertex, Position) };
         layout.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, UV) };
         layout.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, LightUV) };
+        using black::SurfaceVertex;
+        for (auto* pipeline : { &data.Color.Pipeline, &data.Surface.Pipeline })
+        {
+            const bool tint = pipeline == &data.Color.Pipeline;
+            pipeline->BindingCount = 1;
+            pipeline->Bindings[0].Stride = sizeof(SurfaceVertex);
+            pipeline->AttributeCount = 3;
+            pipeline->Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(SurfaceVertex, Position) };
+            pipeline->Attributes[1] = { 1, 0, tint ? render::VertexFormat{ VertexComponent::UNorm8BGRA, 4 } : render::VertexFormat{ VertexComponent::UInt32, 1 }, offsetof(SurfaceVertex, Attribute) };
+            pipeline->Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(SurfaceVertex, UV) };
+        }
         if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto& original, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
@@ -383,6 +451,8 @@ namespace foundry::display
                     layer = &state->Primary;
                 else if (list.Get() == &display->SceneLists[1])
                     layer = &state->People;
+                else if (list.Get() == &display->SceneLists[2])
+                    layer = &state->Transparent;
                 else if (list.Get() == &display->Viewmodel)
                     layer = &state->Weapon;
             }
@@ -397,7 +467,7 @@ namespace foundry::display
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
-        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Translucent, graphics::Viewmodel };
         if (!composition.Attach(*this, 0, Views))
             Logger::Error("graphics: scene registration failed");
     }
@@ -410,14 +480,15 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::World.Value)
+        auto& layer = data.ForView(view.ID);
+        if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
         {
-            data.PrepareWorld(owner);
+            data.PrepareWorld(owner, layer);
             return;
         }
-        if (!data.Draw.Pipeline.VertexShader || !data.Draw.Pipeline.FragmentShader)
+        auto& draw = layer.ID == graphics::Characters ? data.Character : data.WeaponDraw;
+        if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
             return;
-        auto& layer = data.ForView(view.ID);
         const auto kind = layer.ID == graphics::Characters ? 5 : 7;
         std::size_t used = 0;
         for (std::size_t i = 0; i < data.Entries.size(); ++i)
@@ -447,7 +518,7 @@ namespace foundry::display
             };
             if (const auto it = std::ranges::find_if(active, samePose); it != active.end())
             {
-                data.Pending.push_back({ base, &mesh, it->Object });
+                data.Pending.push_back({ draw, entry, base, it->Object });
                 continue;
             }
             if (!Physical(skeleton, sizeof(black::DrawTransform)) || !Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
@@ -492,7 +563,7 @@ namespace foundry::display
                 continue;
             actor.Skeleton = skeleton;
             ++used;
-            data.Pending.push_back({ base, &mesh, actor.Object });
+            data.Pending.push_back({ draw, entry, base, actor.Object });
         }
         while (layer.Actors.size() > used)
         {
@@ -504,15 +575,27 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        const bool world = view.ID == graphics::World.Value;
-        auto& draw = world ? data.World : data.Draw;
-        draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
+        constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
+        const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
         std::size_t submitted = 0;
         for (const auto& item : data.Pending)
         {
+            auto& draw = item.Draw;
+            const auto& material = *item.Entry.Material;
+            draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
+            SetSurfaceState(draw, material.Flags);
+            SurfaceLighting lighting;
+            const float cutoff = SurfaceCutoff(material.Flags);
+            if (material.Kind == 0)
+                draw.FragmentUniforms = { std::as_bytes(std::span(&cutoff, 1)) };
+            else if (material.Kind == 2 || material.Kind == 4 || material.Kind == 5)
+            {
+                lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
+                draw.FragmentUniforms = { std::as_bytes(std::span(&lighting, 1)) };
+            }
             draw.Textures[0] = item.Base;
             draw.Textures[1] = item.Light;
-            const auto& mesh = *item.Mesh;
+            const auto& mesh = *item.Entry.Mesh;
             for (const auto& strip : std::span(mesh.Strips.Get(), static_cast<std::size_t>(mesh.Count)))
             {
                 const auto offset = static_cast<std::uint32_t>((&strip - mesh.Strips.Get()) * sizeof(strip));
@@ -525,12 +608,13 @@ namespace foundry::display
                 if (owner.Draw(0, draw, geometry.Indices.Buffer, std::span(&section, 1)))
                     ++submitted;
             }
+            draw.FragmentUniforms = {};
         }
         auto& layer = data.ForView(view.ID);
         if (submitted && !layer.Reported)
         {
-            if (world)
-                Logger::Info("graphics: opaque world submitted {} strips ({} meshes, {} transforms)", submitted, data.Pending.size(), data.Transforms.size());
+            if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
+                Logger::Info("graphics: {} submitted {} strips ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, data.Pending.size(), layer.Transforms.size());
             else
                 Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());
             layer.Reported = true;

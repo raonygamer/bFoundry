@@ -103,7 +103,19 @@ namespace foundry::host::tests
             image->Active = -1;
             RUNNER_CHECK(!images.Bind(image).Texture);
             image->Active = 0;
-            RUNNER_CHECK(images.Bind(image).Texture && record.Uploads == 3);
+            const auto active = images.Bind(image);
+            RUNNER_CHECK(active.Texture && record.Uploads == 3);
+            const GPointer<black::DrawPalette> alternate(Base + 160);
+            alternate->Common = 0x30001;
+            alternate->Data = 2048;
+            bjit::guest::Store(Base + 2048, 0xffaabbccu);
+            image->Palettes[1] = alternate;
+            image->Count = 2;
+            const auto second = images.Bind(image, 3);
+            RUNNER_CHECK(second.Texture && second.Texture != active.Texture && record.Pixel == 0xffaabbccu);
+            RUNNER_CHECK(images.Bind(image, 1).Texture == second.Texture && record.Uploads == 4);
+            RUNNER_CHECK(!images.Bind(image, -1).Texture);
+            RUNNER_CHECK(images.Bind(image).Texture == active.Texture && image->Active == 0 && record.Uploads == 4);
             recorder.DestroyTarget(target);
         });
     }

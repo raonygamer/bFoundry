@@ -36,13 +36,29 @@ namespace foundry::display
 
     host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image)
     {
+        return Resolve(image, image ? image->Active : 0);
+    }
+
+    host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image, std::int8_t palette)
+    {
+        // USA 0x1716C3 wraps positive indices before binding.
+        return Resolve(image, image && image->Count && palette >= image->Count ? palette % image->Count : palette);
+    }
+
+    host::render::TextureBinding MaterialImages::Resolve(GPointer<const black::DrawTexture> image, int slot)
+    {
         using host::support::HashContents;
         if (!image)
             return {};
         const auto& header = image->Header;
         if ((header.Common & 0x70000) != host::d3d::layout::Texture::TypeTexture || header.Size || (header.Format & 0xF4) != 0x20)
             return {};
-        auto& entry = images[image.GetAddress()];
+        if (!image->Count)
+            slot = 0;
+        else if (slot < 0 || slot >= image->Count || static_cast<std::size_t>(slot) >= image->Palettes.size())
+            return {};
+        const auto key = image.GetAddress() | (static_cast<std::uint64_t>(slot) << 32);
+        auto& entry = images[key];
         if (entry.Format != header.Format || entry.Data != header.Data)
         {
             const auto shape = host::texture::Shape::FromFormat(header.Format);
@@ -65,9 +81,9 @@ namespace foundry::display
             bool changed = !entry.Image;
             if (entry.Shape.Info.Encoding == host::texture::TexelEncoding::I8)
             {
-                if (image->Active < 0 || image->Active >= image->Count || static_cast<std::size_t>(image->Active) >= image->Palettes.size())
+                if (!image->Count)
                     return {};
-                const auto colors = image->Palettes[static_cast<std::size_t>(image->Active)];
+                const auto colors = image->Palettes[static_cast<std::size_t>(slot)];
                 if (!colors || (colors->Common & 0x70000) != 0x30000 || (colors->Data & 3))
                     return {};
                 const auto count = 256u >> (colors->Common >> 30);

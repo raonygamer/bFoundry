@@ -25,10 +25,20 @@ namespace foundry::display
         /// @param image Title texture valid for this list.
         /// @return Resident binding or an empty texture for an unrecognized allocation.
         host::render::TextureBinding Bind(GPointer<const black::DrawTexture> image);
+        /// Resolve a material's palette without changing the texture shared by other draws.
+        /// @param image Title texture valid for this list.
+        /// @param palette Material selection, wrapped at the available palette count.
+        /// @return Resident binding or an empty texture for an invalid selection.
+        host::render::TextureBinding Bind(GPointer<const black::DrawTexture> image, std::int8_t palette);
         /// Retire images outside the recent working set after finishing the list.
         void EndFrame();
 
     private:
+        /// @param image Title texture.
+        /// @param slot Selected palette, ignored for direct colour.
+        /// @return Device binding for this image and palette pair.
+        host::render::TextureBinding Resolve(GPointer<const black::DrawTexture> image, int slot);
+
         /// One physical allocation, including independent palette changes.
         struct Entry
         {
@@ -43,9 +53,9 @@ namespace foundry::display
             std::uint64_t Frame = 0;                        ///< Last frame that used this allocation.
         };
 
-        host::render::Renderer& renderer;                       ///< Owner of the recording stream.
-        host::support::MemoryWatch& watch;                      ///< Shared across title resource types.
-        std::unordered_map<bjit::guest::Address, Entry> images; ///< Resident material records.
-        std::vector<std::uint32_t> scratch;                     ///< Reused only for formats the backend cannot sample directly.
+        host::render::Renderer& renderer;                ///< Owner of the recording stream.
+        host::support::MemoryWatch& watch;               ///< Shared across title resource types.
+        std::unordered_map<std::uint64_t, Entry> images; ///< Resident material records.
+        std::vector<std::uint32_t> scratch;              ///< Reused only for formats the backend cannot sample directly.
     };
 }
