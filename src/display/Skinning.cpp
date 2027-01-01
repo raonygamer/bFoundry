@@ -18,16 +18,25 @@ namespace foundry::display
 
     bool BuildSkinPalette(std::span<const black::DrawTransform> skeleton, std::span<const std::uint32_t> remap, std::span<const black::DrawTransform> inverseBind, std::span<graphics::Affine> palette) noexcept
     {
+        return BuildSkinPalette(skeleton, 0, remap, inverseBind, palette);
+    }
+
+    bool BuildSkinPalette(std::span<const black::DrawTransform> skeleton, std::int32_t first, std::span<const std::uint32_t> remap, std::span<const black::DrawTransform> inverseBind, std::span<graphics::Affine> palette) noexcept
+    {
+        const auto offset = [first](std::uint32_t joint)
+        {
+            return static_cast<std::size_t>(std::int64_t(static_cast<std::int32_t>(joint)) - first);
+        };
         if (remap.size() != palette.size() || inverseBind.size() != palette.size())
             return false;
         if (std::ranges::any_of(remap, [&](auto joint)
         {
-            return joint >= skeleton.size();
+            return offset(joint) >= skeleton.size();
         }))
             return false;
         for (std::size_t i = 0; i < palette.size(); ++i)
         {
-            const auto& animated = skeleton[remap[i]].Rows;
+            const auto& animated = skeleton[offset(remap[i])].Rows;
             const auto& bind = inverseBind[i].Rows;
             auto& result = palette[i].Rows;
             for (std::size_t axis = 0; axis < 3; ++axis)

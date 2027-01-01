@@ -8,7 +8,9 @@
 
 The host records native overlays, markers, repeats and target changes without submitting a guest method stream. Native target binds keep the title's resource references and size queries. They skip the XDK depth, surface, viewport and DXT state programs. The guest still produces packets in unported lists, effects and inline XDK helpers. Deleting the allocation before converting those callers would leave writes to invalid addresses.
 
-In a USA Veblensk debugger run the guest cursor stayed fixed across 0x1EE94B → 0x1EE950 → 0x1EE981, which brackets both converted lists. At that camera, the following two lists still wrote 3,016 bytes. Sampling main-list entry to main-list entry gave 27,668 and 27,528 bytes in successive frames, down by 3,112 bytes each after removing the target setup calls. These are cursor deltas without a wrap, independent of Vulkan command sizes or frame time.
+At revision `9840c32`, in a USA Veblensk debugger run the guest cursor stayed fixed across 0x1EE94B → 0x1EE950 → 0x1EE981, which brackets both converted lists. At that camera, the following two lists still wrote 3,016 bytes. Sampling main-list entry to main-list entry gave 27,668 and 27,528 bytes in successive frames, down by 3,112 bytes each after removing the target setup calls. These are cursor deltas without a wrap, independent of Vulkan command sizes or frame time.
+
+After converting the character pass, the cursor stayed fixed through 0x1EE999 in three samples with a mod drawing in all three views. The following list at 0x1EE9A5 wrote 728 bytes. The two complete frame intervals measured 25,184 and 24,976 bytes. Other scene and effect calls still account for most guest writes.
 
 ### Threaded playback (mod ABI 76)
 
@@ -54,7 +56,7 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 
 Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod. The stock path ignores this registration.
 
-Set `context.DrawViews` to a span of stable camera identifiers before returning from `Start`. An empty span selects only `graphics::Viewmodel`. To subscribe to both views, keep a `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and assign `context.DrawViews = Views;`. The loader consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
+Set `context.DrawViews` to a span of stable camera identifiers before returning from `Start`. An empty span selects only `graphics::Viewmodel`. To subscribe to the primary and first-person views, declare `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and assign `context.DrawViews = Views;`. The loader consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
 
 The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/SceneRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
 
@@ -68,7 +70,9 @@ The main list at USA 0x1EE94B goes through `graphics::World`. It shares the titl
 
 [World.vert](../assets/shaders/World.vert) consumes the 28-byte position and two UV pairs used by material kind one. [World.frag](../assets/shaders/World.frag) applies the light map's subtractive colour and intensity to the surface detail. USA 0x1714F0 binds these programs and the two images. At the Veblensk test position, all 206 strips of this kind had zero texture scroll. Animated coordinates and the final fog blend are still pending.
 
-### First-person skin input
+### Character and first-person skin input
+
+The character list at USA 0x1EE994 uses `graphics::Characters`. The character and first-person lists share the [skin vertex program](../assets/shaders/Skin.vert), base texture sampling and geometry residency. They retain distinct camera, ordering and animation state. Character transforms remain in world space. Pose handles follow the remap, bind matrices and parent when draw order changes. The active skeleton pointer participates in sharing within a frame. It can alternate between animation buffers without changing the instance. The character captured at Veblensk uses a signed joint offset of -1, so the input window includes the transform immediately before the skeleton base. The current implementation covers the base pass of kind five on characters and kind seven on the equipped item. Per-character directional lighting, fog and weapon reflections are pending.
 
 The first BLACK-specific pieces are [the display records](../include/foundry/black/DrawMesh.hpp), [the palette conversion](../src/display/Skinning.cpp) and [the vertex input](../include/foundry/display/Skinning.glsl). The shared scene has no dependency on those pieces. On the verified kind-seven path, pass the skeleton, joint remap and inverse binds to `BuildSkinPalette`. The entry transform is separate. Use `SceneTransform` for it. The result and palette form the same `graphics::Pose` that a mod supplies.
 

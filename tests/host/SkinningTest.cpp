@@ -43,6 +43,12 @@ namespace foundry::host::tests
             RUNNER_CHECK(palette[0].Rows == expected);
             RUNNER_CHECK(palette[1].Rows == display::SceneTransform(skeleton[0]).Rows);
             remap[0] = 0;
+            remap[1] = UINT32_MAX;
+            RUNNER_CHECK(display::BuildSkinPalette(skeleton, -1, remap, bind, palette));
+            RUNNER_CHECK(palette[0].Rows == expected);
+            RUNNER_CHECK(palette[1].Rows == display::SceneTransform(skeleton[0]).Rows);
+            remap[1] = UINT32_MAX - 1;
+            RUNNER_CHECK(!display::BuildSkinPalette(skeleton, -1, remap, bind, palette));
             remap[1] = 2;
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, remap, bind, palette));
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, remap, std::span(bind).first(1), palette));

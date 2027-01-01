@@ -84,13 +84,15 @@ namespace black
 
     static_assert(sizeof(WorldVertex) == 28 && offsetof(WorldVertex, UV) == 12 && offsetof(WorldVertex, LightUV) == 20);
 
-    /// First-person skin data used by material kind seven.
+    /// Character and first-person skin data for material kinds five and seven.
+    /// @note USA 0x171969 uses the same palette routine for characters, with the declaration
+    ///       at 0x289D54 shared by the vertex programs loaded at 0x178573 and 0x1785A3.
     /// @note USA 0x1716F0 calls 0x16F420, which reads the three pointers at +8 through +0x10,
     ///       sign extends the count at +0x18 and advances the inverse bind array by 64 bytes.
     ///       Consecutive material records in the Veblensk viewmodel list are 0x1C apart.
     struct SkinMaterial
     {
-        DrawMaterial Header;                       ///< Kind seven on the verified path.
+        DrawMaterial Header;                       ///< Five for characters and seven for the equipped item.
         Padding<3> Unknown1;                       ///< Material flags.
         GPointer<const DrawTexture> Base;          ///< USA 0x17186F binds this texture to the first sampler.
         GPointer<const DrawTransform> Skeleton;    ///< Animated matrices indexed by Remap.
@@ -103,7 +105,7 @@ namespace black
 
     static_assert(sizeof(SkinMaterial) == 0x1C && offsetof(SkinMaterial, Base) == 4 && offsetof(SkinMaterial, Skeleton) == 8 && offsetof(SkinMaterial, Remap) == 0xC && offsetof(SkinMaterial, InverseBind) == 0x10 && offsetof(SkinMaterial, Joints) == 0x18);
 
-    /// Interleaved first-person vertex data used without conversion by the native skin pipeline.
+    /// Interleaved skinned vertex data used without conversion by the native skin pipeline.
     /// @note USA declaration at 0x289D54, used at 0x1785A3 for the program at 0x2A8FA8.
     ///       Both Veblensk viewmodel streams have stride 36 and palette offsets in multiples of three.
     struct SkinVertex

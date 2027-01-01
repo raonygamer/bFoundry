@@ -105,7 +105,6 @@ namespace foundry::display
         /// Several meshes can use one skeleton and the same inverse binds.
         struct PoseKey
         {
-            bjit::guest::Address Skeleton;  ///< Animated transforms.
             bjit::guest::Address Remap;     ///< Ordered joint indices.
             bjit::guest::Address Bind;      ///< Inverse bind matrices.
             bjit::guest::Address Transform; ///< Parent transform.
@@ -117,8 +116,9 @@ namespace foundry::display
         /// Retain the instance across consecutive frames of the same animation.
         struct Actor
         {
-            PoseKey Key = {};          ///< Sources of the current skin pose.
-            graphics::Instance Object; ///< Scene handle for all meshes sharing this pose.
+            PoseKey Key = {};                  ///< Stable across alternating animation buffers.
+            bjit::guest::Address Skeleton = 0; ///< Current frame's animation buffer.
+            graphics::Instance Object;         ///< Scene handle for all meshes sharing this pose.
         };
 
         /// One rigid transform reused by every strip sharing the title's matrix.
@@ -126,6 +126,49 @@ namespace foundry::display
         {
             graphics::Instance Object; ///< Scene handle for this transform.
             std::uint64_t Frame = 0;   ///< Most recent use by the main camera.
+        };
+
+        /// Persistent data specific to one display list and its provider.
+        struct Layer
+        {
+            Identifier ID;                                                       ///< Camera subscription.
+            std::uint64_t LastFrame = std::numeric_limits<std::uint64_t>::max(); ///< Last accepted submission.
+            std::vector<black::DrawOrder> Order;                                 ///< Cached order for sorted lists.
+            std::vector<Actor> Actors;                                           ///< One entry per distinct animated pose.
+            bool Reported = false;                                               ///< First successful submission logged.
+            bool Failed = false;                                                 ///< Scene failure already logged.
+
+            /// @param id Stable identity shared with mods.
+            explicit Layer(Identifier id) :
+                ID(id)
+            {
+            }
+
+            /// Reuse the sorted indices while all keys still refer to the same entries.
+            /// @param list Main or character list using the comparator at USA 0x156D80.
+            void Sort(const black::DrawList& list)
+            {
+                if (!list.Order || !list.Count)
+                {
+                    Order.clear();
+                    return;
+                }
+                const std::span keys(list.Order.Get(), list.Count);
+                if (Order.size() == keys.size() && std::ranges::all_of(Order, [&](const auto& sorted)
+                {
+                    if (sorted.Index < 0 || static_cast<std::size_t>(sorted.Index) >= keys.size())
+                        return false;
+                    const auto& key = keys[static_cast<std::size_t>(sorted.Index)];
+                    return key.Index == sorted.Index && key.Key == sorted.Key && key.Kind == sorted.Kind;
+                }))
+                    return;
+                Order.assign(keys.begin(), keys.end());
+                // USA 0x156D80 orders supported material kinds first and then the unsigned sort key.
+                std::ranges::sort(Order, {}, [](const auto& item)
+                {
+                    return (std::uint32_t(item.Kind) << 16) | item.Key;
+                });
+            }
         };
 
         /// A prepared draw with no borrowed references to the scene provider.
@@ -150,16 +193,13 @@ namespace foundry::display
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
         std::unordered_map<bjit::guest::Address, Geometry> Strips;                      ///< Geometry keyed by the strip record across resorting.
         std::unordered_map<bjit::guest::Address, Rigid> Transforms;                     ///< Shared world transforms.
-        std::vector<black::DrawOrder> Order;                                            ///< Last sorted main list.
-        std::uint64_t LastWorld = std::numeric_limits<std::uint64_t>::max();            ///< Last submitted world view.
-        bool WorldReported = false;                                                     ///< First world submission logged.
-        std::vector<Actor> Actors;                                                      ///< One entry per distinct palette.
+        Layer Primary = Layer(graphics::World);                                         ///< Main opaque list.
+        Layer People = Layer(graphics::Characters);                                     ///< Skinned third-person list.
+        Layer Weapon = Layer(graphics::Viewmodel);                                      ///< First-person list.
+        std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max();              ///< Last resource collection.
         std::vector<Submission> Pending;                                                ///< Visible meshes and instance handles.
         std::span<const black::DrawEntry> Entries;                                      ///< Borrowed only during synchronous recording.
         bool Local = false;                                                             ///< Whether the common transform is folded into the camera.
-        bool Reported = false;                                                          ///< First successful submission logged.
-        bool Failed = false;                                                            ///< Scene failure already logged.
-        std::uint64_t LastFrame = std::numeric_limits<std::uint64_t>::max();            ///< Avoid duplicate passes in the same frame.
         hooks::OwnedHookGroup Hooks;                                                    ///< List interception for this session.
 
         /// @param session Session supplying the recorder and title memory.
@@ -193,6 +233,15 @@ namespace foundry::display
             Recorder.DestroyBuffer(geometry.Vertices.Buffer);
         }
 
+        /// @param id Registered view ID.
+        /// @return State sharing this provider's lifetime.
+        Layer& ForView(std::uint64_t id) noexcept
+        {
+            if (id == graphics::World.Value)
+                return Primary;
+            return id == graphics::Characters.Value ? People : Weapon;
+        }
+
         /// @param owner World view provider.
         void PrepareWorld(graphics::Provider& owner)
         {
@@ -201,7 +250,7 @@ namespace foundry::display
             const auto frame = Recorder.GetFrameIndex();
             for (std::size_t i = 0; i < Entries.size(); ++i)
             {
-                const auto index = Order.empty() ? i : static_cast<std::size_t>(Order[i].Index);
+                const auto index = Primary.Order.empty() ? i : static_cast<std::size_t>(Primary.Order[i].Index);
                 if (index >= Entries.size())
                     continue;
                 const auto& entry = Entries[index];
@@ -242,52 +291,26 @@ namespace foundry::display
             });
         }
 
-        /// Reuse the sorted indices while all keys still refer to the same entries.
-        /// @param list Main scene list at USA 0x1EE94B.
-        void Sort(const black::DrawList& list)
-        {
-            if (!list.Order || Entries.empty())
-            {
-                Order.clear();
-                return;
-            }
-            const std::span keys(list.Order.Get(), Entries.size());
-            if (Order.size() == keys.size() && std::ranges::all_of(Order, [&](const auto& sorted)
-            {
-                if (sorted.Index < 0 || static_cast<std::size_t>(sorted.Index) >= keys.size())
-                    return false;
-                const auto& key = keys[static_cast<std::size_t>(sorted.Index)];
-                return key.Index == sorted.Index && key.Key == sorted.Key && key.Kind == sorted.Kind;
-            }))
-                return;
-            Order.assign(keys.begin(), keys.end());
-            // USA 0x156D80 orders supported material kinds first and then the unsigned sort key.
-            std::ranges::sort(Order, {}, [](const auto& item)
-            {
-                return (std::uint32_t(item.Kind) << 16) | item.Key;
-            });
-        }
-
         /// @param surface Current frame.
         /// @param display Active camera and visible lists.
-        /// @param world Whether this is the primary opaque list.
-        void Render(render::FrameSurface& surface, const black::Display& display, bool world)
+        /// @param list Title entries for this pass.
+        /// @param layer Persistent view state.
+        void Render(render::FrameSurface& surface, const black::Display& display, const black::DrawList& list, Layer& layer)
         {
             const auto frame = surface.GetSubmittedFrames();
-            auto& last = world ? LastWorld : LastFrame;
-            if (frame == last)
+            if (frame == layer.LastFrame)
                 return;
-            const auto& list = world ? display.SceneLists.front() : display.Viewmodel;
             const auto size = surface.Begin();
             if (!size.Width || !size.Height)
                 return;
-            auto view = SceneView(display, world ? graphics::World.Value : graphics::Viewmodel.Value, size, frame != last + 1);
-            last = frame;
-            if (list.Entries && list.Count <= list.Capacity && (world || !list.Order))
+            auto view = SceneView(display, layer.ID.Value, size, frame != layer.LastFrame + 1);
+            layer.LastFrame = frame;
+            if (list.Entries && list.Count <= list.Capacity)
+            {
                 Entries = { list.Entries.Get(), list.Count };
-            if (world)
-                Sort(list);
-            Local = !world && !Entries.empty() && Entries.front().Transform && std::ranges::all_of(Entries, [&](const auto& entry)
+                layer.Sort(list);
+            }
+            Local = layer.ID == graphics::Viewmodel && !Entries.empty() && Entries.front().Transform && std::ranges::all_of(Entries, [&](const auto& entry)
             {
                 return entry.Transform.GetAddress() == Entries.front().Transform.GetAddress();
             });
@@ -296,8 +319,9 @@ namespace foundry::display
             const auto result = Composition.Render(view, false);
             Entries = {};
             Pending.clear();
-            if (world || LastWorld != frame)
+            if (Cleaned != frame)
             {
+                Cleaned = frame;
                 Images.EndFrame();
                 const auto current = Recorder.GetFrameIndex();
                 std::erase_if(Strips, [&](const auto& item)
@@ -308,10 +332,10 @@ namespace foundry::display
                     return true;
                 });
             }
-            if (!result && !Failed)
+            if (!result && !layer.Failed)
             {
                 Logger::Warn("graphics: scene unavailable ({})", static_cast<unsigned>(result.error()));
-                Failed = true;
+                layer.Failed = true;
             }
         }
     };
@@ -325,7 +349,7 @@ namespace foundry::display
         pipeline.VertexShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Vertex, shaders / "Skin.vert.spv");
         pipeline.FragmentShader = graphics::LoadShader(state->Recorder, render::ShaderStage::Fragment, shaders / "Skin.frag.spv");
         if (!pipeline.VertexShader || !pipeline.FragmentShader)
-            Logger::Warn("graphics: missing first-person shaders");
+            Logger::Warn("graphics: missing skin shaders");
         pipeline.ColorFormat = render::Format::BGRA8;
         pipeline.DepthFormat = render::Format::Depth24Stencil8;
         pipeline.PrimitiveTopology = render::Topology::TriangleStrip;
@@ -352,19 +376,28 @@ namespace foundry::display
         if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto& original, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
-            const bool primary = display && list.Get() == &display->SceneLists.front();
-            if (!primary && (!display || list.Get() != &display->Viewmodel))
+            Layer* layer = nullptr;
+            if (display)
+            {
+                if (list.Get() == &display->SceneLists.front())
+                    layer = &state->Primary;
+                else if (list.Get() == &display->SceneLists[1])
+                    layer = &state->People;
+                else if (list.Get() == &display->Viewmodel)
+                    layer = &state->Weapon;
+            }
+            if (!layer)
             {
                 original(list);
                 return;
             }
             device->RecordFrame([&](auto& surface)
             {
-                state->Render(surface, *display, primary);
+                state->Render(surface, *display, *list, *layer);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
-        constexpr std::array Views = { graphics::World, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Viewmodel };
         if (!composition.Attach(*this, 0, Views))
             Logger::Error("graphics: scene registration failed");
     }
@@ -382,12 +415,18 @@ namespace foundry::display
             data.PrepareWorld(owner);
             return;
         }
-        if (view.ID != graphics::Viewmodel.Value || !data.Draw.Pipeline.VertexShader || !data.Draw.Pipeline.FragmentShader)
+        if (!data.Draw.Pipeline.VertexShader || !data.Draw.Pipeline.FragmentShader)
             return;
+        auto& layer = data.ForView(view.ID);
+        const auto kind = layer.ID == graphics::Characters ? 5 : 7;
         std::size_t used = 0;
-        for (const auto& entry : data.Entries)
+        for (std::size_t i = 0; i < data.Entries.size(); ++i)
         {
-            if (!entry.Mesh || !entry.Transform || !entry.Material || entry.Material->Kind != 7)
+            const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
+            if (index >= data.Entries.size())
+                continue;
+            const auto& entry = data.Entries[index];
+            if (!entry.Mesh || !entry.Transform || !entry.Material || entry.Material->Kind != kind)
                 continue;
             const auto& mesh = *entry.Mesh;
             if (mesh.Stride != sizeof(black::SkinVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
@@ -399,48 +438,66 @@ namespace foundry::display
             if (!base.Texture)
                 continue;
             const auto count = static_cast<std::size_t>(material.Joints);
-            const PoseKey key = { material.Skeleton.GetAddress(), material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
-            const auto active = std::span(data.Actors).first(used);
-            if (const auto it = std::ranges::find(active, key, &Actor::Key); it != active.end())
+            const auto skeleton = material.Skeleton.GetAddress();
+            const PoseKey key = { material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
+            const auto active = std::span(layer.Actors).first(used);
+            const auto samePose = [&](const auto& actor)
+            {
+                return actor.Key == key && actor.Skeleton == skeleton;
+            };
+            if (const auto it = std::ranges::find_if(active, samePose); it != active.end())
             {
                 data.Pending.push_back({ base, &mesh, it->Object });
                 continue;
             }
-            if (!Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
+            if (!Physical(skeleton, sizeof(black::DrawTransform)) || !Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
                 continue;
             const std::span remap(material.Remap.Get(), count);
-            const auto bones = std::size_t(std::ranges::max(remap)) + 1;
-            if (!Physical(key.Skeleton, bones * sizeof(black::DrawTransform)))
+            const auto [low, high] = std::ranges::minmax(remap, {}, [](auto word)
+            {
+                return static_cast<std::int32_t>(word);
+            });
+            const auto first = static_cast<std::int32_t>(low);
+            const auto last = static_cast<std::int32_t>(high);
+            constexpr std::int64_t Stride = sizeof(black::DrawTransform);
+            const auto begin = std::int64_t(skeleton) + first * Stride;
+            const auto end = std::int64_t(skeleton) + (std::int64_t(last) + 1) * Stride;
+            if (begin < MemoryWatch::PhysicalWindow || end > MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize)
                 continue;
-
+            const auto* matrices = bjit::guest::ToPointer<const black::DrawTransform>(static_cast<bjit::guest::Address>(begin));
+            const auto bones = static_cast<std::size_t>((end - begin) / Stride);
             const auto palette = std::span(data.Matrices).first(count);
-            if (!BuildSkinPalette({ material.Skeleton.Get(), bones }, remap, { material.InverseBind.Get(), count }, palette))
+            if (!BuildSkinPalette({ matrices, bones }, first, remap, { material.InverseBind.Get(), count }, palette))
                 continue;
             const graphics::Pose pose = { data.Local ? graphics::Affine{} : SceneTransform(*entry.Transform), palette };
-            if (used == data.Actors.size())
-                data.Actors.emplace_back();
-            auto& actor = data.Actors[used];
-            if (actor.Object.Generation && actor.Key != key)
+            // A change of draw order must not transfer one character's history to another.
+            const auto remaining = std::span(layer.Actors).subspan(used);
+            const auto existing = std::ranges::find(remaining, key, &Actor::Key);
+            if (existing == remaining.end())
             {
-                static_cast<void>(owner.Destroy(actor.Object));
-                actor = {};
+                layer.Actors.emplace_back();
+                std::swap(layer.Actors[used], layer.Actors.back());
             }
+            else
+                std::swap(layer.Actors[used], *existing);
+            auto& actor = layer.Actors[used];
             if (!actor.Object.Generation)
             {
                 const auto spawned = owner.Spawn(pose);
                 if (!spawned)
                     continue;
-                actor = { key, *spawned };
+                actor = { key, skeleton, *spawned };
             }
             else if (!owner.Update(actor.Object, pose))
                 continue;
+            actor.Skeleton = skeleton;
             ++used;
             data.Pending.push_back({ base, &mesh, actor.Object });
         }
-        while (data.Actors.size() > used)
+        while (layer.Actors.size() > used)
         {
-            static_cast<void>(owner.Destroy(data.Actors.back().Object));
-            data.Actors.pop_back();
+            static_cast<void>(owner.Destroy(layer.Actors.back().Object));
+            layer.Actors.pop_back();
         }
     }
 
@@ -469,19 +526,14 @@ namespace foundry::display
                     ++submitted;
             }
         }
-        if (world)
+        auto& layer = data.ForView(view.ID);
+        if (submitted && !layer.Reported)
         {
-            if (submitted && !data.WorldReported)
-            {
+            if (world)
                 Logger::Info("graphics: opaque world submitted {} strips ({} meshes, {} transforms)", submitted, data.Pending.size(), data.Transforms.size());
-                data.WorldReported = true;
-            }
-            return;
-        }
-        if (submitted && !data.Reported)
-        {
-            Logger::Info("graphics: first-person scene submitted {} strips (distinct palettes = {})", submitted, data.Actors.size());
-            data.Reported = true;
+            else
+                Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());
+            layer.Reported = true;
         }
     }
 }

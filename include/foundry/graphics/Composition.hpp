@@ -12,6 +12,9 @@ namespace foundry::graphics
     /// Opaque world geometry in the active scene camera.
     inline constexpr Identifier World = Identifier("foundry:world");
 
+    /// Animated character meshes in the scene camera, after the primary world list.
+    inline constexpr Identifier Characters = Identifier("foundry:characters");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 

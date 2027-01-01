@@ -10,7 +10,7 @@ namespace foundry::host
 
 namespace foundry::display
 {
-    /// Submit BLACK's opaque world and equipped item through the shared scene.
+    /// Submit BLACK's opaque world, characters and equipped item through the shared scene.
     class FOUNDRY_API SceneRenderer final : public graphics::Producer
     {
     public:

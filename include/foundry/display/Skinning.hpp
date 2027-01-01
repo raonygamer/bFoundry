@@ -22,7 +22,18 @@ namespace foundry::display
     /// @return False without writing on mismatched sizes or an invalid joint index.
     FOUNDRY_API bool BuildSkinPalette(std::span<const black::DrawTransform> skeleton, std::span<const std::uint32_t> remap, std::span<const black::DrawTransform> inverseBind, std::span<graphics::Affine> palette) noexcept;
 
-    /// Set the native vertex input for the first-person skin shader without repacking the stream.
+    /// Compose transforms whose indices are relative to an interior skeleton pointer.
+    /// @note At USA 0x16F474 each index is shifted by six and added to the animated base.
+    ///       The Veblensk character palette starts at -1, one matrix before that pointer.
+    /// @param skeleton Checked window covering the full range of relative indices.
+    /// @param first Signed joint index corresponding to skeleton.front().
+    /// @param remap Raw title words interpreted as signed offsets.
+    /// @param inverseBind Correction per palette slot.
+    /// @param palette Destination in mesh order.
+    /// @return False without writing when any offset lies outside the window.
+    FOUNDRY_API bool BuildSkinPalette(std::span<const black::DrawTransform> skeleton, std::int32_t first, std::span<const std::uint32_t> remap, std::span<const black::DrawTransform> inverseBind, std::span<graphics::Affine> palette) noexcept;
+
+    /// Set the native vertex input for the skin shader without repacking the stream.
     /// @param pipeline Pipeline whose vertex attributes and bindings will be replaced.
     FOUNDRY_API void SetSkinLayout(host::render::PipelineDescription& pipeline) noexcept;
 }
