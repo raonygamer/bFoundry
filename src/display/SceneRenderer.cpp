@@ -2,6 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/SceneEffects.hpp>
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
@@ -179,6 +180,22 @@ namespace foundry::display
             }
         };
 
+        /// Fragment blocks shared with Color.frag and Surface.frag.
+        struct ColorParameters
+        {
+            graphics::LinearFog Fog; ///< Current view atmosphere.
+            float Cutoff;            ///< Alpha rejection threshold.
+        };
+
+        /// Per-view and per-material parameters in the lit fragment shader.
+        struct LitParameters
+        {
+            graphics::LinearFog Fog;  ///< Current view atmosphere.
+            SurfaceLighting Lighting; ///< Irradiance and tint of this object.
+        };
+
+        static_assert(offsetof(ColorParameters, Cutoff) == 32 && offsetof(LitParameters, Lighting) == 32);
+
         /// A prepared draw with no borrowed references to the scene provider.
         struct Submission
         {
@@ -197,6 +214,7 @@ namespace foundry::display
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
+        graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
         render::DrawCall Ground;                                                        ///< Ground-cover pipeline.
         const black::GrassField* Field = nullptr;                                       ///< Borrowed only during a ground-cover pass.
         bool GroundReported = false;                                                    ///< First successful batch logged.
@@ -383,6 +401,7 @@ namespace foundry::display
             if (!size.Width || !size.Height)
                 return;
             auto view = SceneView(display, layer.ID.Value, size, frame != layer.LastFrame + 1);
+            view.Fog = Fog;
             layer.LastFrame = frame;
             if (list.Entries && list.Count <= list.Capacity)
             {
@@ -505,6 +524,15 @@ namespace foundry::display
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
+        if (!data.Hooks.HookFunction(black::FogSettings::Apply, [this, device = session.Direct3D](auto&, GPointer<const black::FogSettings> settings, GPointer<const std::array<float, 3>> color, float density)
+        {
+            const auto fog = SceneFog(settings->Distance, *color, density);
+            device->RecordFrame([&](auto&)
+            {
+                state->Fog = fog;
+            });
+        }))
+            Logger::Warn("graphics: scene fog unavailable");
         // Collect runs the title's visibility tests and updates wind without entering the XDK.
         if (!black::UnitGrass::Collect || !black::UnitGrass::Draw || !black::GrassField::Brightness ||
             !data.Hooks.HookFunction(black::GrassField::Submit, [this, device = session.Direct3D](auto&, GPointer<black::GrassField> field)
@@ -518,7 +546,9 @@ namespace foundry::display
                     if (!size.Width || !size.Height)
                         return;
                     state->Field = field.Get();
-                    const auto result = state->Composition.Render(SceneView(*display, graphics::GroundCover.Value, size, false), false);
+                    auto view = SceneView(*display, graphics::GroundCover.Value, size, false);
+                    view.Fog = state->Fog;
+                    const auto result = state->Composition.Render(view, false);
                     state->Field = nullptr;
                     if (!result && !state->GroundFailed)
                     {
@@ -655,6 +685,11 @@ namespace foundry::display
         }
         constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
+        LitParameters lit = { view.Fog, {} };
+        ColorParameters color = { view.Fog, 0.f };
+        // A whole run of lightmapped strips shares the same fragment block in the recorder and on the GPU.
+        const auto bytes = std::as_bytes(std::span(&view.Fog, 1));
+        const render::UniformData fog = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
         std::size_t submitted = 0;
         for (const auto& item : data.Pending)
         {
@@ -662,15 +697,18 @@ namespace foundry::display
             const auto& material = *item.Entry.Material;
             draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
             SetSurfaceState(draw, material.Flags);
-            SurfaceLighting lighting;
-            const float cutoff = SurfaceCutoff(material.Flags);
             if (material.Kind == 0)
-                draw.FragmentUniforms = { std::as_bytes(std::span(&cutoff, 1)) };
+            {
+                color.Cutoff = SurfaceCutoff(material.Flags);
+                draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };
+            }
             else if (material.Kind == 2 || material.Kind == 4 || material.Kind == 5)
             {
-                lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&lighting, 1)) };
+                lit.Lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
+                draw.FragmentUniforms = { std::as_bytes(std::span(&lit, 1)) };
             }
+            else
+                draw.FragmentUniforms = fog;
             draw.Textures[0] = item.Base;
             draw.Textures[1] = item.Light;
             const auto& mesh = *item.Entry.Mesh;

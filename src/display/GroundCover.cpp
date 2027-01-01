@@ -130,6 +130,7 @@ namespace foundry::display
             auto call = draw;
             call.State.Viewport = call.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
             call.VertexStorage = placements;
+            call.FragmentUniforms = { std::as_bytes(std::span(&view.Fog, 1)) };
             call.VertexUniforms = { std::as_bytes(std::span(&uniforms, 1)).first(offsetof(Field, Patches) + used * sizeof(Patch)) };
             recorder.Draw(call, { indices, std::span(sections).first(runs) });
         }

@@ -67,6 +67,18 @@ namespace foundry::graphics
     /// Column-major world to clip transform.
     using Projection = std::array<float, 16>;
 
+    /// Linear atmospheric blend for the view. Matches the std140 structure in Fog.glsl.
+    struct LinearFog
+    {
+        std::array<float, 3> Color = {};    ///< RGB in scene colour space.
+        float Opacity = 0.f;                ///< Maximum fraction of fog colour, zero to disable.
+        float Start = 0.f;                  ///< Clip-space Z at the start of the ramp, before perspective division.
+        float Rate = 0.f;                   ///< Opacity increase per unit beyond Start.
+        std::array<float, 2> Reserved = {}; ///< Padding to a whole shader vector.
+    };
+
+    static_assert(sizeof(LinearFog) == 32 && offsetof(LinearFog, Opacity) == 12 && offsetof(LinearFog, Start) == 16);
+
     /// Camera data for one stable view slot.
     struct View
     {
@@ -74,6 +86,7 @@ namespace foundry::graphics
         host::render::Extent Size;                                            ///< Raster extent used for history continuity.
         Projection Clip = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; ///< Unjittered projection including the view transform.
         bool Cut = false;                                                     ///< Discard previous visibility and projection for this frame.
+        LinearFog Fog = {};                                                   ///< Snapshot for both built-in and custom fragment programs.
 
         /// Compose a common local frame into this projection before sealing the view.
         /// Pass poses relative to that frame when drawing. Keep the view ID stable as the frame moves.

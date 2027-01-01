@@ -16,6 +16,8 @@ After converting the translucent pass, the cursor stayed fixed through 0x1EE9AA 
 
 The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those bytes. Its native replacement advanced the cursor by zero bytes on both sampled frames. A mod submitted in all five views. The remaining total from 0x1EE9AA through 0x1EEAB6 was 1,692 bytes, including 724 from 0x1700B0. The other intervals in the frame still include guest rendering code.
 
+The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA. The effects call at 0x1EEAFC still issued guest commands, including a variable number of inline writes inside 0x16C9B0.
+
 ### Threaded playback (mod ABI 76)
 
 The native path records on the title thread. The playback worker owns Vulkan submissions. Before starting a picture the surface calls `Renderer::TryBeginFrame` once. Two presentation slots include the picture currently executing. Four queued partial batches also close admission to a new frame. Saturation permits up to one 30 Hz simulation tick of backpressure. A zero budget polls immediately. Once admitted, presentation transfers the batch and returns. Stock callers still use implicit frames.
@@ -56,7 +58,15 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
 4. Call `Scene::EndFrame` after the last view. Release an instance with `Destroy` during editing. Destroying a provider withdraws all its remaining instances while previously recorded draws retain their snapshots.
 
-### Registering a producer (mod ABI 77)
+### View fog (mod ABI 78)
+
+Rebuild producers for ABI 78. Each `graphics::View` includes a `Fog` snapshot that also follows `RelativeTo`. In a fragment shader, include [Fog.glsl](../include/foundry/graphics/Fog.glsl) and declare a `FoundryFog` member in the std140 fragment block at set 1, binding 1. Copy `view.Fog` into the matching 32 bytes of fragment uniforms. After lighting, call `FoundryApplyFog(fog, color.rgb)` for geometry using a zero-to-one depth viewport. Particle or overlay shaders may choose their own blend.
+
+The USA fog function at 0x16FAB0 receives RGB, density and view distance. [SceneFog](../src/display/SceneView.cpp) computes the linear ramp starting at 1% of this distance. The shader recovers pre-divide clip Z from fragment depth and reciprocal W and clamps the blend to the opacity at the distance limit. The native path uses full-precision RGB. It needs neither a separate depth texture nor an extra fullscreen pass.
+
+At the USA Veblensk test camera the title selected a start distance of 1, a ramp end of 361 and a distance limit of 100. A 256-pixel offscreen Vulkan sweep of clip depth against the packaged fragment program differed by at most one eight-bit step across 768 channel samples in both playback modes.
+
+### Registering a producer (introduced in mod ABI 77)
 
 Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod. The stock path ignores this registration.
 
@@ -72,7 +82,7 @@ The higher-level examples below cover proposed pass scheduling, velocity images 
 
 The main list at USA 0x1EE94B goes through `graphics::World`. It shares the title producer, physical write tracking, material images and strip buffers with the viewmodel. The producer caches the order by material kind and unsigned key, following the main comparator at 0x156D80. Ordering changes leave geometry resident. Each distinct transform gets an instance and each visible strip draws with the scene camera. Submission replaces the whole guest list. Unimplemented material kinds are absent.
 
-[World.vert](../assets/shaders/World.vert) consumes the 28-byte position and two UV pairs used by material kind one. [World.frag](../assets/shaders/World.frag) applies the light map's subtractive colour and intensity to the surface detail. USA 0x1714F0 binds these programs and the two images. At the Veblensk test position, all 206 strips of this kind had zero texture scroll. Animated coordinates and the final fog blend are still pending.
+[World.vert](../assets/shaders/World.vert) consumes the 28-byte position and two UV pairs used by material kind one. [World.frag](../assets/shaders/World.frag) applies the light map's subtractive colour and intensity to the surface detail. USA 0x1714F0 binds these programs and the two images. At the Veblensk test position, all 206 strips of this kind had zero texture scroll. Animated coordinates are still pending.
 
 The list at USA 0x1EE9A5 uses `graphics::Translucent`. Its comparator at 0x156DA0 breaks ties on descending signed depth. The two world views have independent transform handles. Both take the original packed 24-byte stream for [vertex colour](../assets/shaders/Color.vert) or [lit surfaces](../assets/shaders/Surface.vert). The material flags select depth writes, face rejection and alpha, additive or reverse subtractive blending. The colour and diffuse lighting shaders apply the cutout threshold to texture alpha. Each indexed image and palette pair remains independently resident, so a second draw can select a different palette in the same frame.
 
@@ -86,7 +96,7 @@ Inside `Record`, procedural geometry can use the shared recorder's `Draw` with i
 
 ### Character and first-person skin input
 
-The character list at USA 0x1EE994 uses `graphics::Characters`. The character and first-person lists share the [skinning functions](../include/foundry/display/Skinning.glsl), base texture sampling and geometry residency. They retain distinct camera, ordering and animation state. Character transforms remain in world space. Pose handles follow the remap, bind matrices and parent when draw order changes. The active skeleton pointer participates in sharing within a frame. It can alternate between animation buffers without changing the instance. The character captured at Veblensk uses a signed joint offset of -1, so the input window includes the transform immediately before the skeleton base. The current implementation covers the base pass of kind five on characters and kind seven on the equipped item. [Character.vert](../assets/shaders/Character.vert) skins the normals as directions. Fog, special lighting overrides and weapon reflections are pending.
+The character list at USA 0x1EE994 uses `graphics::Characters`. The character and first-person lists share the [skinning functions](../include/foundry/display/Skinning.glsl), base texture sampling and geometry residency. They retain distinct camera, ordering and animation state. Character transforms remain in world space. Pose handles follow the remap, bind matrices and parent when draw order changes. The active skeleton pointer participates in sharing within a frame. It can alternate between animation buffers without changing the instance. The character captured at Veblensk uses a signed joint offset of -1, so the input window includes the transform immediately before the skeleton base. The current implementation covers the base pass of kind five on characters and kind seven on the equipped item. [Character.vert](../assets/shaders/Character.vert) skins the normals as directions. Special lighting overrides and weapon reflections are pending.
 
 The first BLACK-specific pieces are [the display records](../include/foundry/black/DrawMesh.hpp), [the palette conversion](../src/display/Skinning.cpp) and [the vertex input](../include/foundry/display/Skinning.glsl). The shared scene has no dependency on those pieces. On the verified kind-seven path, pass the skeleton, joint remap and inverse binds to `BuildSkinPalette`. The entry transform is separate. Use `SceneTransform` for it. The result and palette form the same `graphics::Pose` that a mod supplies.
 

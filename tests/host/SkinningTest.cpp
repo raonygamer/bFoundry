@@ -6,6 +6,7 @@
 #include <foundry/display/Surface.hpp>
 
 #include <cmath>
+#include <limits>
 
 namespace foundry::host::tests
 {
@@ -49,6 +50,22 @@ namespace foundry::host::tests
             RUNNER_CHECK(blend.Enable && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha);
             display::SetSurfaceState(draw, 0);
             RUNNER_CHECK(blend == render::BlendState{});
+        });
+
+        /// USA 0x16FAB0 selected the 1 to 361 distance interval at the Veblensk camera.
+        const TestCase SceneAtmosphere("Linear fog saturates at the title distance and follows relative views", []
+        {
+            const std::array color = { 240.f / 255.f, 1.f, 1.f };
+            const auto fog = display::SceneFog(100.f, color, 0.275f);
+            RUNNER_CHECK(fog.Color == color && fog.Opacity == 0.275f && fog.Start == 1.f);
+            RUNNER_CHECK(std::abs(fog.Rate * 360.f - 1.f) < 0.00001f);
+            RUNNER_CHECK(std::abs(fog.Rate * (100.f - fog.Start) - fog.Opacity) < 0.00001f);
+            const graphics::View view = { .Fog = fog };
+            const auto local = view.RelativeTo({});
+            RUNNER_CHECK(local.Fog.Color == color && local.Fog.Rate == fog.Rate);
+            RUNNER_CHECK(display::SceneFog(0.f, color, 1.f).Opacity == 0.f);
+            RUNNER_CHECK(display::SceneFog(100.f, color, 0.f).Opacity == 0.f);
+            RUNNER_CHECK(display::SceneFog(100.f, color, std::numeric_limits<float>::infinity()).Opacity == 0.f);
         });
 
         /// The title's homogeneous screen mapping inverts clip Y, including the translation term.

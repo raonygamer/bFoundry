@@ -9,6 +9,24 @@
 
 namespace black
 {
+    /// Atmospheric inputs used by the main and secondary views.
+    /// @note USA 0x1EE92D and 0x1E1500 pass the environment in EBX, RGB in EDI and the
+    ///       density on the stack. 0x177840 changes the distance for a secondary view.
+    struct FogSettings
+    {
+        foundry::Padding<0x10> Unknown0;         ///< Before the view distance.
+        float Distance;                          ///< Upper bound on the fog coordinate at USA 0x16FB3E.
+        foundry::Padding<0x20 - 0x14> Unknown14; ///< Before the colour vector.
+        std::array<float, 3> Color;              ///< Normalized RGB.
+        foundry::Padding<4> Unknown2C;           ///< Unused fourth lane.
+        float Density;                           ///< Fraction of the fog colour at Distance.
+
+        /// Apply the active fog settings at USA 0x16FAB0. Returns with ret 4 at 0x16FC3C.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<const FogSettings>>, InRegister<bjit::guest::Register::EDI, GPointer<const std::array<float, 3>>>, float)>::Resolved Apply;
+    };
+
+    static_assert(offsetof(FogSettings, Distance) == 0x10 && offsetof(FogSettings, Color) == 0x20 && offsetof(FogSettings, Density) == 0x30);
+
     /// Projectile streaks with eighteen active slots, scanned in groups of six at 0x168F20.
     struct Tracers
     {

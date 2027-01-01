@@ -9,6 +9,12 @@ namespace black
 
 namespace foundry::display
 {
+    /// @param distance Maximum fog distance in clip coordinates.
+    /// @param color Scene-space fog colour.
+    /// @param density Amount of fog at the maximum distance.
+    /// @return Linear blend parameters or disabled fog for invalid inputs.
+    FOUNDRY_API graphics::LinearFog SceneFog(float distance, const std::array<float, 3>& color, float density) noexcept;
+
     /// Snapshot the active BLACK projection before recording any draws for this camera.
     /// @note USA 0x16F690 reads Display::WorldToClip for the current view. In Veblensk the mirrored
     ///       camera's homogeneous screen fractions are (W + X) / 2 and (W - Y) / 2, divided by W.

@@ -1,8 +1,12 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "foundry/graphics/Fog.glsl"
 
 layout(set = 0, binding = 2) uniform sampler2D base;
 layout(std140, set = 1, binding = 1) uniform Lighting
 {
+    FoundryFog fog;
     vec4 tint;
     vec4 linear;
     vec4 square;
@@ -23,4 +27,5 @@ void main()
     vec3 n = normalize(normal);
     float light = dot(linear, vec4(n, 1.0)) + dot(square.xyz, n * n) + dot(crossTerms.xyz, n * n.yzx);
     color = vec4(texel.rgb * tint.rgb * clamp(light, 0.0, 1.0), texel.a);
+    color.rgb = FoundryApplyFog(fog, color.rgb);
 }
