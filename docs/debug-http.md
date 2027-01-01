@@ -90,13 +90,13 @@ The following commands share F7's title-thread services. Send them while the gam
 
 | Read command | Result |
 | --- | --- |
-| `mission` | Logical `level`, disc `resource_level`, `ready`, stage, difficulty, player, camera, recording and loop state where available |
+| `mission` | Campaign `level` and its matching `resource_level`, `ready`, stage, difficulty, player, camera, recording and loop state where available |
 | `missions`, `films` | Names and actual IDs. Use the level ID, which can differ from campaign position. |
 | `pages` | Current and loaded front end pages and native replacement bypass |
 | `settings` | Root entries, or rows and available commands for a `path` array of indices |
 | `hooks` | Registration IDs, addresses, kinds, owner, state and editability |
 | `enemies`, `spawns` | AI slots, states and targets, or independent source records from this mission |
-| `scene` | Platform state, box handles and poses, current one-based `unit`, total `units`, streaming `slots`, the `retention` flag, earlier units in `retained` (resident number, sectors and props), and `available_props` in car, metal order. A nonzero `generation` identifies the same load across both lists. |
+| `scene` | Platform state, box handles and poses, current one-based `unit`, total `units`, streaming `slots`, the `retention` flag and earlier units in `retained` (resident number, sectors and props). A nonzero `generation` identifies the same load across both lists. |
 
 ### Title changes
 
@@ -104,23 +104,20 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 
 | Command | Arguments |
 | --- | --- |
-| `start` | `level` from the ready mission list (9 for Checkerboard) and optional `difficulty` from 0 to 3 |
+| `start` | `level` from the ready mission list and optional `difficulty` from 0 to 3 |
 | `scenario` | `level`, optional `unit`, `difficulty`, `position` with `heading`, `pitch`, and booleans `hud`, `viewmodel`, `enemies`, `freeze`, `ignore`, `invulnerable`, `endless` and `restart`. See Reach a test position, below. |
 | `film` | `action=play` with `id`, `skip`, `restart`, `stop` or `loop` with `enabled` |
 | `page` | Loaded page `name` or boolean `bypassed` |
 | `hook` | Editable registration `id` and boolean `enabled` |
 | `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |
 | `camera` | Boolean `flying`, `speed` in metres per second, or `spin` in radians per second of game time, which turns the view steadily until set to 0 |
-| `player` | `action=weapon`, `weapon=BG1_HVY` (M249) and optional `rounds` (default 30). Streams missing first-person files from other missions. Poll `mission.player.weapon` and `mission.player.switching` until drawn. Carried weapons retain their rounds. |
 | `player` | `action=health` with `fraction` above zero and at most 1. Use `mark`, `recall` or `move` with `position` and `heading` in radians. |
 | `player` | `action=heal`, `move_to_camera`, `invulnerable`, `endless` or `viewmodel`. Last three take `enabled`. `viewmodel` draws or hides the item in the player's hands. |
 | `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |
 | `enemy` | `slot` with `action=move` and both pose fields, `bring`, `visit`, `heal`, `remove`, `carry`, `freeze` with `enabled` or `target` with a target slot, -1 to clear or -2 for the player |
 | `enemy` | `action=release`, `ignore`, `freeze_all` or `block_spawns`. Last three take `enabled`. `block_spawns` refuses the enemies the mission creates, not the squad or `spawn`. |
 | `record` | Boolean `enabled` for the 240-step physics recorder. Optional `capture=true` and `min_joints` arm one solver capture. |
-| `experiment` | `action=start`, `reset` or `clear`. Clear removes test fixtures and returns the player in a campaign mission. Checkerboard retains its ground. |
-| `experiment` | `action=prop` with `model` 0 for car or 1 for metal, and `position` at the contact point. `clear_props` releases the placed instances. Checkerboard only. |
-| `experiment` | `action=pickup` with `position`, zero-based `variant` and `kind` (0 health, 1 ammo, 2 equipment, 3 objective, 4 attachment). Availability depends on the catalog. |
+| `experiment` | `action=start`, `reset` or `clear`. Clear removes test fixtures and returns the player in a campaign mission. |
 | `experiment` | `action=load`, `unload`, `teleport` or `travel` with a one-based `unit`. A successful load or unload queues work. Check `scene.slots` for completion. Teleport also accepts [retained units](unit-residency.md) and keeps mission progress. Travel restarts the mission at the requested unit. |
 | `experiment` | `action=add` with `position`, `half` and optional `fixed` and `heading`. Half extents are local. Heading defaults to zero radians and turns +Z towards +X about the vertical axis. Use returned `id` with `move` and `position`, or with `remove`. |
 

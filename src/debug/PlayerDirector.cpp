@@ -6,7 +6,7 @@
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
-#include <foundry/debug/LevelRegistry.hpp>
+#include <foundry/debug/MissionTools.hpp>
 
 #include <algorithm>
 
@@ -93,7 +93,7 @@ namespace foundry::debug
 
     bool PlayerDirector::Mark()
     {
-        const auto* world = LevelRegistry::Ready();
+        const auto* world = MissionTools::GetReadyWorld();
         const auto view = FreeCamera::GetView();
         if (!world || !view || !GetPlayer())
             return false;
@@ -104,7 +104,7 @@ namespace foundry::debug
 
     bool PlayerDirector::HasMark() const noexcept
     {
-        const auto* world = LevelRegistry::Ready();
+        const auto* world = MissionTools::GetReadyWorld();
         return marker && world && marker->Level == world->Level && marker->Unit == world->Unit;
     }
 
@@ -116,7 +116,7 @@ namespace foundry::debug
     bool PlayerDirector::Move(const std::array<float, 3>& feet, float heading)
     {
         auto* actor = GetPlayer();
-        if (!LevelRegistry::Ready() || !actor || actor->LifeState != black::Character::Alive || !std::isfinite(heading) ||
+        if (!MissionTools::GetReadyWorld() || !actor || actor->LifeState != black::Character::Alive || !std::isfinite(heading) ||
             !std::ranges::all_of(feet, [](float v)
         {
             return std::isfinite(v) && std::abs(v) < 100000.f;

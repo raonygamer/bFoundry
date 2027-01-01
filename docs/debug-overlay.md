@@ -99,23 +99,6 @@ Choose a campaign mission or a registered layout once PRESS START has selected a
 - **DIFFICULTY** steps through EASY, NORMAL, HARD and BLACK OPS (`Game::Difficulty`, 0x2014C), for the next mission started.
 - Then the campaign's eight missions, in the game's order (`Mission::Levels`, 0x288648), by number and name, the one being played tagged PLAYING. Selecting one starts it from its first stage, whether it is unlocked or not, and closes the overlay, as Blackout Legacy's debug panel did: it sets the level, stage 1 and the byte StartNewMission sets (`Game::Level`, `Stage`, `NewMission`, 0x2020C to 0x2020E), then, in the front end, runs StartNewMission past its level 0 (`Mission::StartNew`, 0x20DE00), which plays the level's opening film through the FMVPlayer page and then loads it; in a mission, runs the pause menu's RESTART (`Mission::Restart`, 0x124190), which loads it at once. Not before PRESS START has taken a controller (`Input::Map`), while the front end changes pages, or during a load. Starting one discards the run being played.
 
-### Checkerboard
-
-Choose **9 Checkerboard** for a 24 × 24 metre test level with one-metre squares. It starts through the restart path, bypassing the campaign intro. The player starts at (0, 0, −4) facing positive Z. The car and metal prop are original objects. The steps, obstacles and boundary walls are test fixtures. **CLEAR FIXTURES** leaves the floor and original objects in place.
-
-bFoundry retains Veblensk's sky, resource dictionaries and disc ID 0. It rebuilds the first geometry and stage buffers before relocation. The city sectors, emitters and mission event list are removed. The ground uses two collision faces. Two unlinked character templates remain available through ENEMIES. The runtime supplies the checkerboard draw and solver floor. The disc, eight campaign entries and profile layout are unchanged. When switching between the test and retail layouts, the loader discards the previous layout's cached buffers.
-
-On the title thread a mod can register a layout through [LevelRegistry](../include/foundry/debug/LevelRegistry.hpp). The definition is copied. Allocate an unused ID from 10 through 254 and check the result. ID 9 is built in.
-
-```cpp
-auto& levels = foundry::GetRuntime().GetMissionTools().GetLevels();
-foundry::debug::Level layout = { 10, "Drop test", 0, {}, {} };
-layout.Boxes.push_back({ { 0.f, 3.f, 2.f }, { .5f, .5f, .5f }, false });
-const bool registered = levels.Register(std::move(layout));
-```
-
-Use resource ID 0 for the stripped layout. Other valid disc IDs create an elevated test platform with that mission still running. Centres and pickup positions are relative to the floor. Supply up to 23 boxes and 32 pickups. Call `levels.Unregister(10)` after leaving the layout. Removing a pending or active layout fails.
-
 ### Inspecting unit files
 
 Build target `bUnit` in the bRunner build. Run the following from its bin directory with an extracted copy of your own disc.
@@ -162,7 +145,6 @@ The characters the AI runs in the mission, the squad's and the enemies' (`debug:
   - **HEAL** gives it the health of a new character, 100.
   - **SET TARGET** steps through its own choice, the player and each other character: the target set is scored above any other, and added to its targets (`AIBrain::Remember`, 0x1A7930), which it otherwise refuses for a member of its own side, for as long as the target lives. Characters can be set on each other.
   - **REMOVE** takes it out of the level.
-  - **WEAPON** rows arm it with each weapon the game knows (`WeaponDatabase`, 0x2D12D0), by the game's numbering; the one held is tagged HELD. As the game's own swap does (0x1E88B9): the weapon's model first (`Character::SetWeaponModel`, 0x1C5CD0), then its weapon instance given back (`WeaponInstance::Release`, 0x1C2A30) and made the other weapon in place (`WeaponInstance::Initialize`, 0x1C9FA0), loaded as the weapon is given. A weapon whose model the level has not loaded is refused, and the character keeps its own. How it fires is the AI's choice, which may keep the way it fired before.
 
 What is set for a character is forgotten once another character takes its brain, and a target set once the target dies.
 
@@ -211,10 +193,6 @@ bJIT's and bKRNL's categories other than the game's debug output and the kernel'
 Enter a mission and choose FLAT TEST SCENE to create a 24 by 24 metre platform 24 metres above the current position. Clear existing tests first. The grid has one metre spacing. The mission stays loaded, including its AI, scripts and surrounding geometry. Choose a position with clearance. The platform returns you to its centre after a fall. CLEAR AND RETURN removes test shapes and restores the starting position.
 
 Open MOUSE and choose SELECT, FIXED BOX, DYNAMIC BOX or MOVE SELECTED. Click the test floor or a box. DISTANCE determines placement in empty space. CUBE WIDTH sets the size. BOX HEADING turns new cubes in 5° steps through the distinct orientations of a square. Moving or resetting a box preserves its starting angle. Selected boxes turn pink. MOVE IN FRONT OF CAMERA sets a new reset pose. RESET EXPERIMENT replays the drop. The scene accepts 24 fixtures including the floor, subject to solver capacity.
-
-On Checkerboard, MOUSE also offers CAR and METAL PROP. Click a surface to place one. Three spare instances of each model are available at a time. CLEAR PLACED PROPS releases those instances for reuse. The [pointer inventory](prop-pools.md) explains why the editor reserves the slots during load.
-
-PICKUP and EQUIPMENT use the mission's pickup manager. Missing first-person resources can be supplied by another mission on the same disc when the required files and model are available. A failed request leaves the current equipment in place.
 
 In a campaign mission, LOAD SPARE and UNLOAD SPARE operate on the other streaming buffer. Its unit must have the opposite parity to the current unit. TELEPORT TO SPAWN requires a resident unit. Visit the current unit again to release the spare. RESTART AT UNIT discards the current run. These operations can bypass mission triggers.
 

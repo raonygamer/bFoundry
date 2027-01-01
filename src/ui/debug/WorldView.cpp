@@ -375,16 +375,15 @@ namespace foundry::ui::debug
         const float height = static_cast<float>(display->Height);
         const Projection projection = { vertices, *render, size, { width / size.X, height / size.Y } };
         tools.GetScene().ReadBoxes(boxes);
-        const bool solid = tools.GetLevels().Current() >= 9;
         for (const auto& box : boxes)
         {
-            if (box.Floor || solid)
+            if (box.Floor)
                 projection.Box(box, false, true);
         }
         const auto geometry = vertices.size();
         for (const auto& box : boxes)
         {
-            if (!box.Floor && (!solid || box.ID == layers.Selected))
+            if (!box.Floor)
                 projection.Box(box, box.ID == layers.Selected, false);
         }
         for (const auto* const layer : foundry::debug::GuideLayer::Registered())

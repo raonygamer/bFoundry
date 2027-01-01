@@ -10,7 +10,6 @@
 #include <foundry/game/CodeSite.hpp>
 
 #include <algorithm>
-#include <limits>
 #include <utility>
 
 namespace foundry::fixes::detail
@@ -19,8 +18,6 @@ namespace foundry::fixes::detail
     {
         using bjit::guest::Register;
         using black::AreaTrigger;
-        using black::Character;
-        using black::CharacterPool;
         using black::MissionObjects;
         using black::UnitAction;
         using black::UnitSlot;
@@ -36,9 +33,6 @@ namespace foundry::fixes::detail
         constexpr game::CodeSite NextTable = { 0x001B5192, "A1 ? ? ? ? 33 D2 47 3B FD 7C E8 8B 4E 20 3B 48 70" };
         /// EAX holds the destination of the remaining list unlinks.
         constexpr game::CodeSite NextUnlink = { 0x001B5197, "33 D2 47 3B FD 7C E8 8B 4E 20 3B 48 70 75 09" };
-        /// The brain's two-bank search continues here. The other caller at
-        /// 0x1C2016 is an action searching only the orders in its own unit.
-        constexpr game::CodeSite BrainOrder = { 0x00193939, "8B F8 85 FF 75 06 43 83 FB 02 7C CB 5B 8B 74 24 10" };
 
         /// Redirects the title's two registry reads for this reset only.
         class Reset
@@ -168,26 +162,6 @@ namespace foundry::fixes::detail
         {
             return GPointer<const MissionObjects>::Of(&objects).As<MissionObjects>();
         }
-
-        /// @param original Hook on a two-list lookup by key.
-        /// @param objects Table being searched.
-        /// @param low Lower half of the target identity.
-        /// @param high Upper half of the target identity.
-        /// @return Original match first, then any match in a retained script.
-        auto Find(auto& original, GPointer<MissionObjects> objects, std::uint32_t low, std::uint32_t high)
-        {
-            auto match = original(objects, low, high);
-            if (!match)
-            {
-                for (const auto& table : GetTables(objects))
-                {
-                    match = original(GetTable(table), low, high);
-                    if (match)
-                        break;
-                }
-            }
-            return match;
-        }
     }
 
     bool ScriptTables::Split(const MissionObjects& registry, const UnitSlot& slot, const black::LevelArena& arena) noexcept
@@ -247,18 +221,19 @@ namespace foundry::fixes::detail
         return valid;
     }
 
-    bool UnitDispatch::Take(UnitSlot& source, UnitSlot& destination, MissionObjects& table, bool actors)
+    bool UnitDispatch::Take(UnitSlot& source, UnitSlot& destination, MissionObjects& table)
     {
+        if (source.Lists.Spawns || !source.Stage || !source.Stage->Spawn || source.StageArena >= black::LevelMemory::Instance->Arenas.size())
+            return false;
         auto* objects = MissionObjects::Get();
-        if (!objects || !source.Stage || !source.Stage->Spawn || source.StageArena >= black::LevelMemory::Instance->Arenas.size())
+        if (!objects)
             return false;
         const auto& arena = black::LevelMemory::Instance->Arenas[source.StageArena];
         ScriptTables split;
         if (!split.Split(*objects, source, arena))
             return false;
-        const bool keep = actors && CharacterPool::Get();
         GAllocation filtered;
-        if ((!keep && source.Lists.Spawns) || !FilterTravel(split.Earlier, filtered) || !stage.Take(source))
+        if (!FilterTravel(split.Earlier, filtered) || !stage.Take(source))
             return false;
 
         areas = std::move(filtered);
@@ -271,21 +246,13 @@ namespace foundry::fixes::detail
         Rebind(split.Earlier, source.GetScript(), destination.GetScript());
         table = split.Earlier;
         *objects = split.Regular;
-        characters = keep;
         return true;
     }
 
     void UnitDispatch::Stop(UnitSlot& slot, MissionObjects& table)
     {
-        {
-            const Reset reset(slot, table);
-            UnitSlot::ResetScript(slot.GetScript());
-        }
-        if (characters)
-        {
-            CharacterPool::ReleaseUnit(*CharacterPool::Current, slot.Resident);
-            characters = false;
-        }
+        const Reset reset(slot, table);
+        UnitSlot::ResetScript(slot.GetScript());
     }
 
     void UnitDispatch::Release()
@@ -318,55 +285,6 @@ namespace foundry::fixes::detail
             {
                 MissionObjects::UpdateContinuous(GetTable(table), movement);
             }
-        });
-        return true;
-    }
-
-    bool UnitDispatch::InstallActors(HookGroup& hooks)
-    {
-        constexpr std::array Sites = { BrainOrder };
-        if (!CharacterPool::Current || !CharacterPool::ReleaseUnit || !MissionObjects::FindOrder ||
-            !MissionObjects::FindTarget || !MissionObjects::FindArea || !MissionObjects::ClearTarget ||
-            !game::Present(game::CodeSearch(*GetRunner().Machine), "unit actors", Sites))
-            return false;
-        hooks.HookFunction(MissionObjects::ClearTarget, [](auto& original, GPointer<MissionObjects> objects, GPointer<Character> actor)
-        {
-            if (!actor || actor->TargetID < 0 || actor->TargetID >= std::numeric_limits<std::uint32_t>::digits)
-                return;
-            original(objects, actor);
-            for (const auto& table : GetTables(objects))
-            {
-                original(GetTable(table), actor);
-            }
-        });
-        const auto lookup = [](auto& original, GPointer<MissionObjects> objects, std::uint32_t low, std::uint32_t high)
-        {
-            return Find(original, objects, low, high);
-        };
-        hooks.HookFunction(MissionObjects::FindTarget, lookup);
-        hooks.HookFunction(MissionObjects::FindArea, lookup);
-        hooks.HookFunction(MissionObjects::FindOrder, [](auto& original, GPointer<MissionObjects> header, std::uint32_t low, std::uint32_t high)
-        {
-            auto order = original(header, low, high);
-            auto* world = World::Get();
-            if (order || !world || original.GetFrame().GetReturnAddress() != BrainOrder.Address)
-                return order;
-            // The brain at 0x193910 asks both ready banks in order. Give the second
-            // bank priority if this is the first.
-            auto& banks = world->Slots;
-            if (header.As<void>() != banks[1].GetScript() && (header.As<void>() != banks[0].GetScript() || banks[1].State == UnitSlot::Ready))
-                return order;
-            for (const auto& slot : UnitResidency::GetRetained(*world))
-            {
-                if (slot.Stage)
-                {
-                    const auto earlier = GPointer<const void>::Of(&slot.Volumes).As<MissionObjects>();
-                    order = original(earlier, low, high);
-                    if (order)
-                        break;
-                }
-            }
-            return order;
         });
         return true;
     }

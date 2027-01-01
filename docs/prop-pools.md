@@ -4,27 +4,6 @@ BLACK USA, default.xbe SHA-1 `c5bfed25449c8212d7a976f15246e87ead57713f`. All cod
 
 **Change the native arrays before the count pass at 1D62F9.** Earlier still, at 1D6204, the completed stream holds file offsets. A layout can supply more placements there and let BLACK construct everything. After relocation, each placement, prop and embedded spatial node has an address that must stay valid through teardown. Even the same addresses can refer to different objects on the next load.
 
-## Standalone placements
-
-Use [Props](../include/foundry/assets/Props.hpp) to place a prop from another unit without changing the destination's native arrays. Include `<foundry/assets/Loader.hpp>` and `<foundry/assets/Props.hpp>`. Both steps run on the title thread.
-
-1. During loading, call `GetRuntime().GetAssets().GetProps().Prepare(source, placements)` once with the zero-based placement indices you need. For example, `foundry::assets::Source{ 3, 1, 1 }` selects Naszran Foundry unit 1, where placement 143 supplies an explosive oil drum. The middle field selects a stage for other assets. Props read the spatial unit file directly.
-2. After the destination unit activates, call `props.Place(world, unit, source, 143, key, matrix)` with the service from step 1. Use the one-based destination unit, a unique nonzero 64-bit instance key and three axes followed by a translation. Supply four floats per row, with zero in the last lane. A retained unit also accepts new placements.
-
-Preparation loads the selected models and referenced textures into a private dictionary. A repeated request for models already prepared in that source does no disc I/O. A missing placement, malformed record, unavailable resource or model requiring its original unit's script or chain tables fails the batch. Existing preparations remain valid. Placement never reads the disc. Check its result before using the borrowed pointer. Physics admission can fail even when there is room for another object.
-
-Each added instance has its own stable placement, damage state and collision storage. The compact and compound constructors use the prepared model even when another resident dictionary contains the same key. A compound uses its own physics assembly when the title requires one. The original unit's scripts, linked events and instance key stay in the source mission. The caller supplies the new key to `Find`, `Move` and `Remove`. Moving resets damage. Removal invalidates the borrowed pointer and lets the same model reuse the record.
-
-An instance follows its destination unit through handovers. Releasing that unit removes its additions. Prepare again after a restart, including a cached restart. The debug [PropDirector](../include/foundry/debug/PropDirector.hpp) uses the same service for edits involving resident props.
-
-### Temporary selections
-
-`Prepare` keeps models available until mission exit. For a shorter lifetime, use `auto ticket = props.Acquire(source, placements)` at the same loading boundary. An empty ticket indicates failure. Keep the move-only ticket while you need to create instances. Let it go out of scope or call `ticket.Release()` when finished. Release can run on any thread. Acquiring, placing and editing belong on the title thread.
-
-Overlapping tickets share models. A model stays available for new instances while any ticket or mission preparation selects it. Each object already in the world keeps its own model live, even after all tickets expire. Mission exit invalidates all tickets. Releasing an old ticket after a restart cannot affect the new mission.
-
-New models requested together share an archive and retire together. Group models with similar lifetimes. The title thread frees unused archives and their spare object pages after the last detachment and queued draws. Three finished swaps cover the two title frames that can still refer to an object and the NV2A layer's one queued presentation. The collector also checks device bindings and outstanding resource fences. It never waits for a draw. If pages are still busy or the physical window is full, a new acquisition can fail. Keep existing selections and retry at the next loading boundary.
-
 ## Roots
 
 - `W` is the world pointer at 2D45D4. The two unit slots are at `W + 49D0 + bank * 880`. Use the resident unit and state to resolve the bank. The current bank can change during streaming.
@@ -112,14 +91,6 @@ The compound initializer writes P+118 at 1D17E2. Observed reads during construct
 1D1831, 1D186F, 1D188F, 1D18AC, 1D18D1, 1D18E7, 1D1903, 1D19E3, 1D19FC, 1D1A22, 1B5F6D, 1BBF42, 1D1BB2, 1C72D0, 1C7333, 1D9BC3, 1D9D17, 1D9D80, 1D9DC7, 1D9DEA, 1D9E7A, 1D9E9E, 1D9EB0, 1D9EE2, 1CBCA2, 1CBCD5, 1CBCEC, 1D9F86, 1D9FA6, 1D9FC6, 1DA009, 1D1424, 1D1485, 1D149F, 1D14E9, 1D1540, 1D0A8D, 1D0891, 1D16F7, 1DA029, 1DA041, 1DA058, 1DA069, 1DA0A7, 0DF198, 1D0F9C, 1D1039, 1D1183, 1D1320, 1D1245.
 
 The null compact constructor also clears P+118 at 1D003A. The compound pass at 1C72C4 starts a cursor at P+118 and reads through it at 1C72D0. Searching only for literal displacements misses these cases.
-
-## Live editing on Checkerboard
-
-[FlatUnit](../src/debug/FlatUnit.cpp) assigns the six extra placements distinct instance keys before relocation. [LevelRegistry](../src/debug/LevelRegistry.cpp) lets normal activation finish, then unregisters the extra objects. Placement reuses the same object and placement record, calls the reset method and uses the original physics and world insertion paths. Removal calls the original detach path. No pointer from one edit is kept for the next.
-
-Only objects in the expected bank with matching placement keys and no script binding qualify. The original two props keep their keys. The layout uses four compact and four compound entries, including the original pair. Changing their configured capacity requires a fresh unit build. The offline file pair has no editor reserve.
-
-A same-layout restart read the cached unit at 1EB8C2 and ran activation again without another classification or allocation. Switching layouts under ID 0 instead forces a reload at 1EB875 and 1EB988. Treat the cache and active world as two different lifetimes.
 
 ## Checking another change
 

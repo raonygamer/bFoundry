@@ -49,8 +49,8 @@ namespace foundry::debug
         frames = 0;
         travelled = false;
         tools.GetEnemies().SetSpawnsBlocked(scenario.RemoveEnemies);
-        const auto* const world = LevelRegistry::Ready();
-        if (world && !scenario.Restart && world->Level == scenario.Level && !tools.GetLevels().Find(scenario.Level))
+        const auto* const world = MissionTools::GetReadyWorld();
+        if (world && !scenario.Restart && world->Level == scenario.Level)
         {
             step = Step::Loading;
         }
@@ -145,7 +145,7 @@ namespace foundry::debug
 
     void ScenarioDirector::AwaitStage()
     {
-        const auto* const world = LevelRegistry::Ready();
+        const auto* const world = MissionTools::GetReadyWorld();
         if (!world)
         {
             return;

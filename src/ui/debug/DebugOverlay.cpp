@@ -1,4 +1,3 @@
-#include <foundry/black/PickupManager.hpp>
 #include <foundry/ui/debug/DebugMenuAccess.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/DebugTab.hpp>
@@ -13,10 +12,8 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
-#include <foundry/black/Weapon.hpp>
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
-#include <foundry/input/dualsense/TriggerProfile.hpp>
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
@@ -101,15 +98,6 @@ namespace foundry::ui::debug
         std::string OnOff(bool on)
         {
             return on ? "ON" : "OFF";
-        }
-
-        /// Formats the game's inventory entry for a character row.
-        ///
-        /// @param id Game inventory index.
-        /// @return Known label or a numbered fallback.
-        std::string WeaponName(std::uint32_t id)
-        {
-            return id < input::WeaponCount ? std::string(input::Weapons[id].Label) : std::format("WEAPON {}", id);
         }
 
         /// Formats a character for display.
@@ -256,7 +244,7 @@ namespace foundry::ui::debug
                 if (tool != Tool::Enemies && tool != Tool::Scene)
                     return false;
                 const auto ray = WorldRay::From(point);
-                if (!ray || !foundry::debug::LevelRegistry::Ready() || !foundry::debug::PlayerDirector::GetPlayer())
+                if (!ray || !foundry::debug::MissionTools::GetReadyWorld() || !foundry::debug::PlayerDirector::GetPlayer())
                     return false;
                 auto& scene = tools.GetScene();
                 float nearest = std::numeric_limits<float>::infinity();
@@ -315,18 +303,6 @@ namespace foundry::ui::debug
                     noticeText = selected ? std::format("Selected box #{}.", selected) : "Click a box to select it.";
                     return true;
                 }
-                if (brush == Brush::Car || brush == Brush::Metal)
-                {
-                    const unsigned model = brush == Brush::Car ? 0u : 1u;
-                    auto& levels = tools.GetLevels();
-                    if (!std::isfinite(nearest))
-                        noticeText = "Click a surface on the checkerboard.";
-                    else if (levels.PlaceProp(model, destination))
-                        noticeText = std::format("Placed. {} left. ESC to select.", levels.AvailableProps(model));
-                    else
-                        noticeText = levels.AvailableProps(model) ? "Choose a point on the deck." : "No spare slots. Clear placed props to reuse them.";
-                    return true;
-                }
                 if (std::isfinite(nearest))
                     destination[1] += radius;
                 if (brush == Brush::Move)
@@ -362,15 +338,11 @@ namespace foundry::ui::debug
                 }
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
                 desktop.GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
-                // Not from a row's selection, which the rows would go under.
-                if (tool == Tool::Missions && levelRevision != tools.GetLevels().GetRevision())
+                const auto* game = black::Game::Current ? black::Game::Get() : nullptr;
+                const std::uint8_t level = game ? game->Level : UINT8_MAX;
+                if ((tool == Tool::Player || tool == Tool::Scene) && lastLevel != level)
                 {
-                    levelRevision = tools.GetLevels().GetRevision();
-                    refill = true;
-                }
-                if ((tool == Tool::Player || tool == Tool::Scene) && lastLevel != tools.GetLevels().Current())
-                {
-                    lastLevel = tools.GetLevels().Current();
+                    lastLevel = level;
                     unit = 1;
                     brush = Brush::Select;
                     expanded.clear();
@@ -452,9 +424,7 @@ namespace foundry::ui::debug
                 Select,  ///< Inspect the nearest box.
                 Fixed,   ///< Place a static collider.
                 Dynamic, ///< Place a dynamic body.
-                Move,    ///< Move the selected body once.
-                Car,     ///< Place an original compact prop.
-                Metal    ///< Place an original compound prop.
+                Move     ///< Move the selected body once.
             };
 
             /// Live handles and cached status of one selectable list entry.
@@ -836,17 +806,17 @@ namespace foundry::ui::debug
             /// Inspects the live staging buffers and queues changes on the title thread.
             void FillUnits()
             {
-                using foundry::debug::LevelRegistry;
+                using foundry::debug::MissionTools;
                 if (!Expand("MAP UNIT", [this]
                 {
-                    const auto* world = LevelRegistry::Ready();
+                    const auto* world = MissionTools::GetReadyWorld();
                     if (!world)
                         return std::string("-");
                     return std::format("{} / {}   LIVE {}", unit, world->Definition->UnitCount, world->Unit);
                 }))
                     return;
                 auto& areas = tools.GetUnits();
-                if (const auto* world = LevelRegistry::Ready())
+                if (const auto* world = MissionTools::GetReadyWorld())
                 {
                     const int count = world->Definition->UnitCount;
                     unit = std::clamp(unit, 1, count);
@@ -859,7 +829,7 @@ namespace foundry::ui::debug
                             return Outcome::Acted;
                         }, [this, i]
                         {
-                            const auto* live = LevelRegistry::Ready();
+                            const auto* live = MissionTools::GetReadyWorld();
                             std::string state = i == unit ? "* " : "";
                             if (live)
                             {
@@ -893,85 +863,18 @@ namespace foundry::ui::debug
                 });
             }
 
-            /// Lists playable definitions with distinct catalog and model identities.
-            void FillEquipment()
-            {
-                if (!Expand("EQUIPMENT", []
-                {
-                    return std::string("DROP");
-                }))
-                    return;
-                if (!foundry::debug::LevelRegistry::Ready() || !black::PickupManager::Current || !*black::PickupManager::Current)
-                    return;
-                const auto manager = *black::PickupManager::Current;
-                if (!manager->Catalog)
-                    return;
-                for (unsigned i = 0; i < manager->Catalog->Counts.front(); ++i)
-                {
-                    const int id = foundry::debug::Equipment::Definition(i);
-                    if (id < 0)
-                        continue;
-                    Risk("   " + WeaponName(static_cast<std::uint32_t>(id)), [this, i, id]
-                    {
-                        const auto cameraView = foundry::debug::FreeCamera::GetView();
-                        const auto* actor = foundry::debug::PlayerDirector::GetPlayer();
-                        if (!cameraView || !actor || !foundry::debug::LevelRegistry::Ready() || foundry::debug::Equipment::Definition(i) != id)
-                            return false;
-                        return tools.GetLevels().Spawn({ 2, i, cameraView->Ahead(1.7f, actor->Position[1] + .25f) });
-                    });
-                }
-            }
-
-            /// Resource choices come from the currently loaded pickup dictionary.
-            void FillProps()
-            {
-                constexpr std::array<std::string_view, 3> Names = { "HEALTH", "AMMO", "ATTACHMENT" };
-                if (!Expand("PICKUP", [this, Names]
-                {
-                    return std::format("{} #{}", Names[category], variant + 1);
-                }))
-                    return;
-                for (unsigned i = 0; i < Names.size(); ++i)
-                    AddRow(list, "   " + std::string(Names[i]), [this, i]
-                    {
-                        category = i;
-                        variant = 0;
-                        return Outcome::Acted;
-                    });
-                AddRow(list, "   NEXT MODEL", [this]
-                {
-                    constexpr std::array<unsigned, 3> Order = { 2, 1, 4 };
-                    if (!foundry::debug::LevelRegistry::Ready() || !black::PickupManager::Current)
-                        return Outcome::Refused;
-                    const auto manager = *black::PickupManager::Current;
-                    if (!manager || !manager->Catalog)
-                        return Outcome::Refused;
-                    const unsigned count = manager->Catalog->Counts[Order[category]];
-                    if (!count)
-                        return Outcome::Refused;
-                    variant = (variant + 1) % count;
-                    return Outcome::Acted;
-                });
-                Risk("SPAWN PICKUP", [this]
-                {
-                    const auto point = DropPoint();
-                    return point && tools.GetLevels().Spawn({ category == 2 ? 4 : category, variant, *point });
-                });
-            }
-
             /// Offers only owned test objects for editing, even if the title recycles a solver slot.
             void FillScene()
             {
                 auto& scene = tools.GetScene();
                 noticeText = "Click the world to select or place. F4 releases controls.";
-                constexpr std::array<std::string_view, 6> Modes = { "SELECT", "FIXED BOX", "DYNAMIC BOX", "MOVE SELECTED", "CAR", "METAL PROP" };
+                constexpr std::array<std::string_view, 4> Modes = { "SELECT", "FIXED BOX", "DYNAMIC BOX", "MOVE SELECTED" };
                 if (Expand("MOUSE", [this, Modes]
                 {
                     return std::string(Modes[static_cast<unsigned>(brush)]);
                 }))
                 {
-                    const auto count = scene.IsLevel() ? Modes.size() : static_cast<std::size_t>(Brush::Car);
-                    for (unsigned i = 0; i < count; ++i)
+                    for (unsigned i = 0; i < Modes.size(); ++i)
                     {
                         AddRow(list, "   " + std::string(Modes[i]), [this, i]
                         {
@@ -982,37 +885,20 @@ namespace foundry::ui::debug
                         });
                     }
                 }
-                if (scene.IsLevel())
+                FillUnits();
+                AddRow(list, "FLAT TEST SCENE", [this, &scene]
                 {
-                    AddRow(list, "CLEAR PLACED PROPS", [this]
+                    if (!scene.Start())
                     {
-                        tools.GetLevels().ClearProps();
-                        noticeText = "Cleared placed props.";
-                        return Outcome::Acted;
-                    }, [this]
-                    {
-                        const auto& registry = tools.GetLevels();
-                        return std::format("{} CAR / {} METAL LEFT", registry.AvailableProps(0), registry.AvailableProps(1));
-                    });
-                }
-                else
-                    FillUnits();
-                FillProps();
-                FillEquipment();
-                if (!scene.IsLevel())
-                    AddRow(list, "FLAT TEST SCENE", [this, &scene]
-                    {
-                        if (!scene.Start())
-                        {
-                            noticeText = scene.IsEmpty() ? "Load a supported mission first." : "Clear the existing experiment before starting.";
-                            return Outcome::Refused;
-                        }
-                        noticeText = "24 m platform / 1 m grid. Walk off an edge to return to centre.";
-                        return Outcome::Acted;
-                    }, [&scene]
-                    {
-                        return scene.IsActive() ? "ACTIVE" : "START";
-                    });
+                        noticeText = scene.IsEmpty() ? "Load a supported mission first." : "Clear the existing experiment before starting.";
+                        return Outcome::Refused;
+                    }
+                    noticeText = "24 m platform / 1 m grid. Walk off an edge to return to centre.";
+                    return Outcome::Acted;
+                }, [&scene]
+                {
+                    return scene.IsActive() ? "ACTIVE" : "START";
+                });
                 AddRow(list, "DISTANCE", [this]
                 {
                     distance = distance >= 10.f ? 2.f : distance + 1.f;
@@ -1086,10 +972,9 @@ namespace foundry::ui::debug
                 {
                     return scene.Reset() ? Outcome::Acted : Outcome::Refused;
                 });
-                AddRow(list, scene.IsLevel() ? "CLEAR FIXTURES" : "CLEAR AND RETURN", [this, &scene]
+                AddRow(list, "CLEAR AND RETURN", [this, &scene]
                 {
-                    tools.GetLevels().ClearProps();
-                    scene.ClearExperiment();
+                    scene.Clear();
                     layers.Selected = 0;
                     noticeText.clear();
                     return Outcome::Acted;
@@ -1508,21 +1393,16 @@ namespace foundry::ui::debug
                     AddRow(list, std::format("{}  {}", index + 1, name), [this, level]
                     {
                         return StartMission(level);
-                    }, [this, level]
+                    }, [level]
                     {
                         const auto* game = black::Game::Get();
-                        return std::string(game && game->IsInMission() && tools.GetLevels().Current() == level ? "PLAYING" : "");
+                        return std::string(game && game->IsInMission() && game->Level == level ? "PLAYING" : "");
                     });
                 };
                 for (std::size_t index = 0; index < black::Mission::Count; index++)
                 {
                     const auto level = foundry::debug::MissionTools::GetLevel(index);
                     add(index, level, foundry::debug::MissionTools::GetLevelName(level));
-                }
-                std::size_t index = black::Mission::Count;
-                for (const auto& [id, level] : tools.GetLevels().Entries())
-                {
-                    add(index++, id, level.Name);
                 }
             }
 
@@ -1658,7 +1538,6 @@ namespace foundry::ui::debug
                             return player.SetHealth(static_cast<float>(percent) / 100.f) ? Outcome::Acted : Outcome::Refused;
                         });
                 }
-                FillEquipment();
                 AddRow(list, "INVULNERABLE", [&player]
                 {
                     player.SetInvulnerable(!player.IsInvulnerable());
@@ -1954,25 +1833,6 @@ namespace foundry::ui::debug
                     refill = true;
                     return Outcome::Acted;
                 });
-                const black::WeaponDatabase* const database = black::WeaponDatabase::Current ? black::WeaponDatabase::Get() : nullptr;
-                const std::uint32_t weapons = database && database->Table ? database->Table->Count : 0;
-                for (std::uint32_t weapon = 0; weapon < weapons; weapon++)
-                {
-                    AddRow(list, std::format("WEAPON  {}", WeaponName(weapon)), [this, &enemies, index, weapon]
-                    {
-                        if (!enemies.Arm(index, weapon))
-                        {
-                            noticeText = std::format("{} is not loaded in this level", WeaponName(weapon));
-                            return Outcome::Refused;
-                        }
-                        return Outcome::Acted;
-                    }, [index, weapon]
-                    {
-                        const black::AIBrain* const brain = EnemyDirector::Brain(index);
-                        const black::WeaponInstance* const held = brain ? brain->Body->Carried.Weapon.Get() : nullptr;
-                        return std::string(held && held->ID == weapon ? "HELD" : "");
-                    });
-                }
             }
 
             /// Adds playback controls and available front end films.
@@ -2057,9 +1917,8 @@ namespace foundry::ui::debug
                     }
                     else if (game->IsInMission())
                     {
-                        const auto id = tools.GetLevels().Current();
-                        const auto* level = tools.GetLevels().Find(id);
-                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", level ? std::string_view(level->Name) : foundry::debug::MissionTools::GetLevelName(id), id, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                        const auto id = game->Level;
+                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", foundry::debug::MissionTools::GetLevelName(id), id, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
                     }
                     else
                     {
@@ -2202,7 +2061,6 @@ namespace foundry::ui::debug
             TextFont font;                                         ///< Selected native or game face for labels.
             Tool tool;                                             ///< Identity of this window.
 
-            std::uint64_t levelRevision = 0;                       ///< Last displayed registry version.
             std::uint8_t lastLevel = UINT8_MAX;                    ///< Mission that supplied the current controls.
             bool confirmRetire = false;                            ///< Whether the next rebuild request should retire all blocks.
             std::uint64_t modRevision = 0;                         ///< Mod catalog revision of the current CPU page.
@@ -2233,8 +2091,6 @@ namespace foundry::ui::debug
             std::string confirm;         ///< Unsafe operation awaiting confirmation.
             std::string expanded;        ///< One open choice list per tool.
             int unit = 1;                ///< One-based requested area.
-            unsigned category = 0;       ///< Selected pickup kind.
-            unsigned variant = 0;        ///< Selected pickup variant.
             bool spawning = false;       ///< Show the current mission's available enemy types.
             /// The rows are to be made again at the next update.
             bool refill = false;

@@ -1,5 +1,6 @@
 #include <foundry/debug/UnitDirector.hpp>
 
+#include <foundry/debug/MissionTools.hpp>
 #include <foundry/fixes/UnitResidency.hpp>
 
 #include <numbers>
@@ -63,7 +64,7 @@ namespace foundry::debug
 
     bool UnitDirector::Restore(black::World& world)
     {
-        if (LevelRegistry::Ready() != &world)
+        if (MissionTools::GetReadyWorld() != &world)
             return false;
         const int next = world.Unit + 1;
         auto& spare = world.Slots[1 - world.GetSlot()];
@@ -81,7 +82,7 @@ namespace foundry::debug
     {
         if (!changed && !visiting)
             return;
-        auto* world = LevelRegistry::Ready();
+        auto* world = MissionTools::GetReadyWorld();
         if (!world || (changed && changed != world))
         {
             changed = nullptr;
@@ -101,7 +102,7 @@ namespace foundry::debug
 
     bool UnitDirector::Stream(int unit, bool load)
     {
-        auto* world = LevelRegistry::Ready();
+        auto* world = MissionTools::GetReadyWorld();
         if (!installed || visiting || deferred || !ValidUnit(world, unit) || (world->Unit % 2) == (unit % 2))
             return false;
         if ((load && fixes::UnitResidency::IsResident(*world, unit)) || (!load && world->Slots[1 - world->GetSlot()].Resident != unit))
@@ -114,7 +115,7 @@ namespace foundry::debug
 
     bool UnitDirector::Teleport(int unit)
     {
-        auto* world = LevelRegistry::Ready();
+        auto* world = MissionTools::GetReadyWorld();
         if (!ValidUnit(world, unit) || world->Transition || scene.IsActive())
             return false;
         const auto move = [&](const std::array<float, 4>& pose)
@@ -142,7 +143,7 @@ namespace foundry::debug
 
     bool UnitDirector::Travel(int unit)
     {
-        const auto* world = LevelRegistry::Ready();
+        const auto* world = MissionTools::GetReadyWorld();
         if (!ValidUnit(world, unit) || !black::Mission::Restart || scene.IsActive())
             return false;
         scene.Clear();

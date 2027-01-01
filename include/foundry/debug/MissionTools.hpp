@@ -2,19 +2,15 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/assets/Loader.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/CollisionScene.hpp>
 #include <foundry/debug/EnemyDirector.hpp>
 #include <foundry/debug/FilmControl.hpp>
 #include <foundry/debug/FreeCamera.hpp>
-#include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PhysicsTrace.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
-#include <foundry/debug/PropDirector.hpp>
 #include <foundry/debug/ScenarioDirector.hpp>
 #include <foundry/debug/UnitDirector.hpp>
-#include <foundry/debug/WeaponSupply.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
@@ -56,6 +52,9 @@ namespace foundry::debug
         /// @param level Title level ID.
         /// @return Static campaign name, or a question mark for unknown levels.
         static std::string_view GetLevelName(std::uint8_t level) noexcept;
+
+        /// @return The live world once the current mission and unit have finished loading, otherwise null.
+        static black::World* GetReadyWorld() noexcept;
 
         /// Installs camera and AI hooks and schedules all frame updates.
         ///
@@ -123,30 +122,6 @@ namespace foundry::debug
             return enemies;
         }
 
-        /// @return Registry of playable levels outside the disc campaign.
-        LevelRegistry& GetLevels() noexcept
-        {
-            return levels;
-        }
-
-        /// @return The props added to the current mission and the changes to its own.
-        PropDirector& GetProps() noexcept
-        {
-            return props;
-        }
-
-        /// @return Shared mounted asset service, available without opening the debugger.
-        assets::Loader& GetAssets() noexcept
-        {
-            return assets;
-        }
-
-        /// @return The weapons of other levels, for the current one's characters and pickups.
-        WeaponSupply& GetWeapons() noexcept
-        {
-            return weapons;
-        }
-
         /// @return Streaming controls for the current mission.
         UnitDirector& GetUnits() noexcept
         {
@@ -172,7 +147,6 @@ namespace foundry::debug
         }
 
     private:
-        LevelRegistry levels;         ///< Disc-backed procedural missions.
         FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
         CharacterPlacement placement; ///< Shared placement block for player and AI commands.
         CollisionScene scene;         ///< Test bodies and the flat scene.
@@ -183,12 +157,6 @@ namespace foundry::debug
         /// Last, so that the hooks go before what they run.
         hooks::OwnedHookGroup hooks;
         std::unique_ptr<PhysicsTrace> physics; ///< Optional dynamics observer.
-        /// Uses no hooks. It follows the members whose inline accessors built mods use.
-        ScenarioDirector scenario;
-        PropDirector props;    ///< Props added, moved and taken away. New members go from here, for the same reason.
-        WeaponSupply weapons;  ///< Other levels' weapons.
-        assets::Loader assets; ///< Keeps imported packages alive after script callbacks return.
-        /// The hooks of the members since scenario, after them for the same reason as hooks.
-        hooks::OwnedHookGroup laterHooks;
+        ScenarioDirector scenario;             ///< Automated mission traversal.
     };
 }

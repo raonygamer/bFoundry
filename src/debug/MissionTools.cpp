@@ -46,6 +46,18 @@ namespace foundry::debug
         return found != MissionNames.end() ? found->Name : std::string_view("?");
     }
 
+    black::World* MissionTools::GetReadyWorld() noexcept
+    {
+        const auto* game = black::Game::Current ? black::Game::Get() : nullptr;
+        auto* world = black::World::Current ? black::World::Get() : nullptr;
+        if (!game || !game->IsInMission() || game->Next || !world || world->LoadState != black::UnitSlot::Ready ||
+            !world->Definition || world->Level != game->Level || world->Definition->Level != world->Level ||
+            world->Unit < 1 || world->Unit > world->Definition->UnitCount)
+            return nullptr;
+        const auto& slot = world->Slots[world->GetSlot()];
+        return slot.Stage && slot.Resident == world->Unit && slot.State == black::UnitSlot::Ready && slot.IsSettled() ? world : nullptr;
+    }
+
     MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, foundry::host::Input* input, input::Controls* controls, std::function<bool()> held) :
         scene(placement, machine),
         units(placement, scene),
@@ -54,28 +66,19 @@ namespace foundry::debug
         enemies(placement, camera),
         hooks(machine),
         physics(std::make_unique<PhysicsTrace>(machine)),
-        scenario(*this, controls),
-        weapons(levels.GetEquipment()),
-        assets(levels.GetEquipment(), weapons, props.GetProps()),
-        laterHooks(machine)
+        scenario(*this, controls)
     {
-        levels.Install(hooks);
         units.Install(hooks);
         camera.Install(hooks);
         enemies.Install(hooks);
-        assets.Install(laterHooks);
-        props.Install(laterHooks);
-        weapons.Install(laterHooks);
         frameEnd.Add("mission tools", [this]
         {
             films.Frame();
             camera.Frame();
             player.Frame();
             scene.Frame();
-            levels.Frame(scene);
             units.Frame();
             enemies.Frame();
-            props.Frame();
             scenario.Frame();
         });
     }
@@ -89,10 +92,7 @@ namespace foundry::debug
         {
             return MissionStatus::Unavailable;
         }
-        const auto* extra = levels.Find(level);
-        if (extra && !levels.CanLoad(*extra))
-            return MissionStatus::Unavailable;
-        if (!std::ranges::contains(std::span(order, black::Mission::Count), extra ? extra->Resources : level))
+        if (!std::ranges::contains(std::span(order, black::Mission::Count), level))
         {
             return MissionStatus::InvalidLevel;
         }
@@ -106,11 +106,9 @@ namespace foundry::debug
             {
                 return MissionStatus::ChangingPage;
             }
-            if (extra)
-                return black::Mission::Restart ? MissionStatus::Ready : MissionStatus::Unavailable;
             return black::Mission::StartNew ? MissionStatus::Ready : MissionStatus::Unavailable;
         }
-        if (!LevelRegistry::Ready())
+        if (!GetReadyWorld())
         {
             return MissionStatus::Loading;
         }
@@ -125,11 +123,11 @@ namespace foundry::debug
         }
         black::Game& game = *black::Game::Get();
         scene.Clear();
-        game.Level = levels.Prepare(level);
+        game.Level = level;
         game.Stage = 1;
         game.NewMission = 1;
         Logger::Info("debug: starting level {}", level);
-        if (film && game.IsInFrontEnd() && !levels.Find(level))
+        if (film && game.IsInFrontEnd())
         {
             black::Mission::StartNew(GPointer<const char>());
         }

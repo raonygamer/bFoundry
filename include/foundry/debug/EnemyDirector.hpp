@@ -224,14 +224,6 @@ namespace foundry::debug
         /// @param index Zero-based brain slot.
         /// @return False if the slot is inactive.
         bool Remove(std::uint32_t index);
-        /// Requests a different equipment model for the simulated character.
-        ///
-        /// @note BLACK's swap at 0x1E88B9 changes the attachment first. If the level lacks the model, the
-        ///       instance is left intact.
-        /// @param index Zero-based brain slot.
-        /// @param weapon ID in the game's equipment database.
-        /// @return False for missing character data, swap routines or model.
-        bool Arm(std::uint32_t index, std::uint32_t weapon);
 
         /// Checks which character follows the camera.
         ///

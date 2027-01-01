@@ -4,7 +4,7 @@ BLACK USA, default.xbe SHA-1 `c5bfed25449c8212d7a976f15246e87ead57713f`. Address
 
 ## What stays in the world
 
-The mission advances in its original order. The two streaming banks load the current unit and its successor. When the successor takes over, [UnitResidency](../include/foundry/fixes/UnitResidency.hpp) keeps the old terrain, sectors, prop instances, destruction state and collision in place. Supported stages also keep their running scripts and characters. Returning to an area does not restart the mission or reactivate a consumed trigger.
+The mission advances in its original order. The two streaming banks load the current unit and its successor. When the successor takes over, [UnitResidency](../include/foundry/fixes/UnitResidency.hpp) keeps the old terrain, sectors, prop instances, destruction state and collision in place. Stages without actor spawns can also keep their running scripts. Returning to an area does not restart the mission or reactivate a consumed trigger.
 
 A mod on the title thread can query `IsEnabled(world)` and `IsResident(world, unit)` or enumerate `GetRetained(world)`. The latter contains only the additional units, in the order the game handed them over. Each entry borrows the original scenery until teardown. Check `Stage` before using its script. The allocator indices apply only to the two streaming banks. Use `GetStart(world, unit)` for a saved starting pose. Do not send these descriptors back through the loader or activation routines.
 
@@ -43,17 +43,9 @@ On success the title keeps the adjoining unit's registrations. The departing lis
 
 `UnitResidency::GetRetainedObjects(world)` exposes these tables in the same order as `GetRetained(world)`. It is empty without script support and has a zero entry for each scenery-only transfer otherwise. The original dispatchers at 1E7FF0 and 1B8D50 visit the extra tables on the same steps as the regular pair. Earlier areas can still fire their links. Travel commands are excluded from the additional dispatch lists so that only the forward mission can load a successor or advance a checkpoint.
 
-The actor pool retains the characters of a transferred stage by deferring its group release at 1EB427. Brains update normally. Their target and area searches prefer the current tables, and their order lookup checks both ready banks before looking in the earlier units. Target removal clears the corresponding bit in each live registry. Pool pressure, scripted removal and ordinary deaths can all retire an actor before the mission ends.
+BLACK releases the departing unit’s characters at 1EB427. A stage with a spawn list follows the original script cleanup path so that the next unit can reuse the game’s actor, weapon and voice slots. Scenery can remain resident independently.
 
-At world teardown 1B4EB0 resets the earlier objects against their own table. The runtime redirects only its two table reads while it resets that exact header. The normal group release then removes surviving actors, and the script is retired after the scenery leaves the world. A missing hook, unusable list, absent editor or failed allocation leaves the original script cleanup in charge. If actor retention is unavailable, a unit containing spawns follows the original lifetime as well. Scenery can still be retained independently.
-
-### Extra soldiers
-
-[ActorCapacity](../include/foundry/fixes/ActorCapacity.hpp) grows by sixteen controllers when the next spawn would consume the last available resources. The character lists, animation workspaces, behaviour records and detail ranking grow together. New controllers, bodies and rigs have stable guest addresses until the title exits. Game resets reconnect the pages to BLACK’s original free lists. Always reacquire a list after a call that may spawn an actor.
-
-The AI manager has 32 inline target records. Additional character IDs represent the distance from that table to the extra record in twelve-byte strides. Treat an ID as an opaque guest index. For guest arithmetic, add the index to a typed guest pointer before converting to a host pointer. Never shift by a character ID or assume it is a dense controller number. The original three scored target candidates, scripted formation sizes and native order callbacks still apply.
-
-Automatic growth requires all verified instruction sites, the original controller directory and a free collision registration. If a mod has replaced that directory, it retains control of its own capacity. Use [PhysicsCapacity](../include/foundry/fixes/PhysicsCapacity.hpp) to reserve space before loading a mission that needs additional simultaneous actors. Network protocols define their own limits.
+At world teardown 1B4EB0 resets earlier scripts against their own tables. The runtime redirects the two table reads during each reset. A missing hook, unusable list, absent editor or failed allocation leaves the original script cleanup in charge.
 
 ## Movement paths
 

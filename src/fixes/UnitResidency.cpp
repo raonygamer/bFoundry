@@ -262,7 +262,7 @@ namespace foundry::fixes
             GAllocation Resources;      ///< Next geometry and stage, held through mission teardown.
             GAllocation Physics;        ///< Replacement and previous assembly pointers.
             UnitStorage Next;           ///< Next arena descriptors, published after the old cache releases.
-            UnitDispatch Script;        ///< Optional live stage and delayed actor retirement.
+            UnitDispatch Script;        ///< Optional live stage without actor spawns.
             std::array<float, 4> Start; ///< Original spawn pose, independent of script lifetime.
 
             /// @param slot Still active bank about to be reused.
@@ -404,7 +404,6 @@ namespace foundry::fixes
             bool Enabled = false;                  ///< Cleared on exit or after an unavailable reservation.
             bool EffectsEnabled = false;           ///< Both placement traversals are available in this release.
             bool ScriptsEnabled = false;           ///< A stage can outlive its original script bank.
-            bool ActorsEnabled = false;            ///< Actor references can be resolved in the additional tables.
 
             /// @return Base of the additional guest descriptors.
             GPointer<UnitSlot> Slots() const noexcept
@@ -499,15 +498,18 @@ namespace foundry::fixes
                 return Retiring && system && entries.Get() == system->Units.data() && UnitStorage::KeepEffects(system->Units, instances, LevelMemory::Instance->Arenas[Retiring->GeometryArena], Effects()[Count]);
             }
 
+            /// @note BLACK releases the retiring unit's characters at 0x1EB427. Keep its
+            ///       spawn lists on the same lifetime so the next unit can reuse those slots.
             /// @param header Embedded header passed to the native script reset.
             /// @return Whether the entire stage has moved and its reset is now deferred.
             bool CaptureScript(GPointer<void> header)
             {
                 if (!Tables || !Retiring || Retiring->GetScript() != header || Slots()[Count].Stage)
                     return false;
-                if (Transfers[Count].Script.Take(*Retiring, Slots()[Count], Objects()[Count], ActorsEnabled))
+                if (Transfers[Count].Script.Take(*Retiring, Slots()[Count], Objects()[Count]))
                     return true;
-                Logger::Warn("streaming: cannot retain script for level {} unit {}, retaining scenery", Owner->Level, Retiring->Resident);
+                if (!Retiring->Lists.Spawns)
+                    Logger::Warn("streaming: cannot retain script for level {} unit {}, retaining scenery", Owner->Level, Retiring->Resident);
                 return false;
             }
 
@@ -644,17 +646,6 @@ namespace foundry::fixes
             {
                 return state->CaptureScript(header) || original(header);
             });
-            state->ActorsEnabled = UnitDispatch::InstallActors(hooks);
-            if (state->ActorsEnabled)
-            {
-                hooks.HookFunction(black::CharacterPool::ReleaseUnit, [state](auto& original, GPointer<black::CharacterPool> pool, std::int32_t unit)
-                {
-                    if (!state->Retiring || unit != state->Retiring->Resident || pool.Get() != black::CharacterPool::Get() || !state->Transfers[state->Count].Script.HasActors())
-                    {
-                        original(pool, unit);
-                    }
-                });
-            }
         }
         state->EffectsEnabled = SceneEffects::Current && UnitEffects::Detach && InstallEffects(hooks);
         if (state->EffectsEnabled)

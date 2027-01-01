@@ -211,6 +211,20 @@ namespace
         }
     }
 
+    /// A spawn list stays with the title even when a second table is available.
+    void ActorLifetime()
+    {
+        foundry::fixes::detail::UnitDispatch dispatch;
+        UnitSlot source = {};
+        source.Stage = GPointer<black::StageData>(0x2000);
+        source.Lists.Spawns = GPointer<GPointer<black::CharacterSpawn>>(0x1200);
+        UnitSlot destination = {};
+        black::MissionObjects table = {};
+        RUNNER_CHECK(!dispatch.Take(source, destination, table));
+        RUNNER_CHECK(source.Stage && source.Lists.Spawns);
+        RUNNER_CHECK(!destination.Stage && !destination.Lists.Spawns && !table.Spawns);
+    }
+
     /// Lists use the first available side independently. The prop counts are
     /// stored earlier than the corresponding effect counts.
     void Scripts()
@@ -451,11 +465,12 @@ namespace
         RUNNER_CHECK(!paths.Select(manager));
     }
 
-    const Suite Paths(BRUNNER_TEST_NAME, "navigation", Navigation);      ///< Endpoint ownership, active-bank priority and teardown.
-    const Suite Ambient(BRUNNER_TEST_NAME, "ambience", Ambience);        ///< Tickets and path state across handovers.
-    const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);            ///< Checked ranges and paired ownership.
-    const Suite ScriptsByAddress(BRUNNER_TEST_NAME, "scripts", Scripts); ///< Exact registrations and mixed list order.
-    const Suite Effects(BRUNNER_TEST_NAME, "placements", Placements);    ///< Transfer boundaries and ownership of persistent effects.
-    const Suite Grass(BRUNNER_TEST_NAME, "scenery", Scenery);            ///< Live geometry without script or draw-list reuse.
-    const Suite Transition(BRUNNER_TEST_NAME, "handover", Handover);     ///< Both slot orders through all representable units.
+    const Suite Actors(BRUNNER_TEST_NAME, "actor-lifetime", ActorLifetime); ///< Release the departing unit’s actors.
+    const Suite Paths(BRUNNER_TEST_NAME, "navigation", Navigation);         ///< Endpoint ownership, active-bank priority and teardown.
+    const Suite Ambient(BRUNNER_TEST_NAME, "ambience", Ambience);           ///< Tickets and path state across handovers.
+    const Suite Storage(BRUNNER_TEST_NAME, "arenas", Arenas);               ///< Checked ranges and paired ownership.
+    const Suite ScriptsByAddress(BRUNNER_TEST_NAME, "scripts", Scripts);    ///< Exact registrations and mixed list order.
+    const Suite Effects(BRUNNER_TEST_NAME, "placements", Placements);       ///< Transfer boundaries and ownership of persistent effects.
+    const Suite Grass(BRUNNER_TEST_NAME, "scenery", Scenery);               ///< Live geometry without script or draw-list reuse.
+    const Suite Transition(BRUNNER_TEST_NAME, "handover", Handover);        ///< Both slot orders through all representable units.
 }

@@ -114,18 +114,6 @@ add_library(bFoundry SHARED
     src/apt/MovieData.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
-    src/assets/ArchivePlan.cpp
-    src/assets/ArchiveRelease.cpp
-    src/assets/Characters.cpp
-    src/arsenal/AmmoCatalog.cpp
-    src/arsenal/AmmoRegistry.cpp
-    src/arsenal/AmmoReserves.cpp
-    src/assets/CharacterSet.cpp
-    src/assets/Loader.cpp
-    src/assets/ModelArchive.cpp
-    src/assets/PropPlan.cpp
-    src/assets/Props.cpp
-    src/assets/Source.cpp
     src/audio/VolumeMixer.cpp
     src/black/Black.cpp
     src/cinematics/FilmFrame.cpp
@@ -140,13 +128,7 @@ add_library(bFoundry SHARED
     src/debug/${BJIT_HOST_ARCHITECTURE}/Disassembly.cpp
     src/debug/InstructionDiff.cpp
     src/debug/HeapUsage.cpp
-    src/debug/FlatUnit.cpp
-    src/debug/LevelRegistry.cpp
-    src/debug/Equipment.cpp
-    src/debug/WeaponSounds.cpp
-    src/debug/WeaponSupply.cpp
     src/debug/GuideLayer.cpp
-    src/debug/PropDirector.cpp
     src/debug/WorldProbe.cpp
     src/debug/UnitDirector.cpp
     src/debug/MissionTools.cpp
@@ -185,12 +167,6 @@ add_library(bFoundry SHARED
     src/platform/network/SecureIO.cpp
     src/platform/network/ServerBrowser.cpp
     src/platform/network/TransportHost.cpp
-    src/fixes/ActorCapacity.cpp
-    src/fixes/ActorFactory.cpp
-    src/fixes/ActorOrders.cpp
-    src/fixes/ActorScans.cpp
-    src/fixes/ActorTargets.cpp
-    src/fixes/ActorTables.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
@@ -202,7 +178,6 @@ add_library(bFoundry SHARED
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/Passages.cpp
-    src/fixes/PickupPool.cpp
     src/fixes/PoolRelease.cpp
     src/fixes/BodyIntegrator.cpp
     src/fixes/JointPreparation.cpp
@@ -225,9 +200,6 @@ add_library(bFoundry SHARED
     src/fixes/UnitDispatch.cpp
     src/fixes/UnitAmbience.cpp
     src/fixes/UnitNavigation.cpp
-    src/fixes/WeaponPages.cpp
-    src/fixes/WeaponPool.cpp
-    src/fixes/WeaponVoices.cpp
     src/fixes/Weapons.cpp
     src/game/CharacterDrawing.cpp
     src/game/CodeSearch.cpp
@@ -556,20 +528,13 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-script tests/UnitScriptTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-unit-storage tests/UnitStorageTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-assets tests/AssetArchiveTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-props tests/PropsTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-passages tests/PassagesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-ledge-climb tests/LedgeClimbTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-pickup-pool tests/PickupPoolTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-actor-tables tests/ActorTablesTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-posture tests/PostureTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-weapon-voices tests/WeaponVoicesTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-weapon-pool tests/WeaponPoolTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-ammo tests/AmmoRegistryTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)

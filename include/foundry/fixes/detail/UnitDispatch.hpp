@@ -38,26 +38,16 @@ namespace foundry::fixes::detail
         /// @return Whether all script traversals and cleanup sites were recognized.
         static bool Install(HookGroup& hooks);
 
-        /// @param hooks Group owning the AI lookup and target cleanup hooks.
-        /// @return Whether actors can keep using their unit's scripts.
-        static bool InstallActors(HookGroup& hooks);
-
         /// Transfers this exact script in lieu of its ordinary reset at 0x1EB28E.
         ///
         /// @param source Unit giving up its streaming slot.
         /// @param destination Address-stable copy within the mission.
         /// @param table Additional object table, initially empty.
-        /// @param actors Whether actor lookups and lifetime can be extended for this unit.
+        /// @note Units with spawn lists follow BLACK's original actor and script lifetime.
         /// @return True once both the script records and dispatched lists have moved.
-        bool Take(black::UnitSlot& source, black::UnitSlot& destination, black::MissionObjects& table, bool actors);
+        bool Take(black::UnitSlot& source, black::UnitSlot& destination, black::MissionObjects& table);
 
-        /// @return Whether this handover also delayed the unit's actor cleanup.
-        bool HasActors() const noexcept
-        {
-            return characters;
-        }
-
-        /// Stops the script and returns its actors through the native cleanup paths.
+        /// Stops the script through the native cleanup path.
         ///
         /// @param slot Earlier unit removed from public traversal.
         /// @param table Its detached two-list registry.
@@ -69,6 +59,5 @@ namespace foundry::fixes::detail
     private:
         script::detail::StageLease stage; ///< Owns any additional records installed by mods.
         GAllocation areas;                ///< Dispatch list excluding obsolete travel commands.
-        bool characters = false;          ///< Actor cleanup is deferred until mission exit.
     };
 }

@@ -1,7 +1,5 @@
 #include <foundry/ui/hud/HUDState.hpp>
 
-#include <foundry/Runtime.hpp>
-#include <foundry/arsenal/AmmoRegistry.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -32,17 +30,16 @@ namespace foundry::ui::hud
             return std::nullopt;
         const black::Character& player = world->Local;
         const black::Inventory& carried = player.Carried;
-        const arsenal::AmmoRegistry& ammo = GetRuntime().GetAmmo();
         // The bar shows the square of the share, which 0x15BB0 returns.
         const float share = std::clamp(player.Health / FullHealth(*game), 0.f, 1.f);
-        HUDState state = { .Health = share * share, .Medkits = player.HealthPacks, .Grenades = ammo.GetReserve(carried, HandGrenade), .Unlimited = world->SilverWeapons != 0 };
+        HUDState state = { .Health = share * share, .Medkits = player.HealthPacks, .Grenades = carried.Ammo[HandGrenade], .Unlimited = world->SilverWeapons != 0 };
         if (const auto weapon = carried.Weapon; weapon && weapon->Optics && weapon->Primary)
         {
             state.Weapon = weapon->ID;
             state.AmmoKind = weapon->Optics->AmmoKind;
             state.Rounds = weapon->Primary->Rounds;
             state.MagazineSize = weapon->Optics->MagazineSize;
-            state.Reserve = ammo.GetReserve(carried, state.AmmoKind);
+            state.Reserve = state.AmmoKind < carried.Ammo.size() ? carried.Ammo[state.AmmoKind] : 0;
             state.Reloading = weapon->State == black::WeaponInstance::Reloading;
             state.Loading = weapon->State == black::WeaponInstance::LoadingSingly;
         }

@@ -64,20 +64,7 @@ namespace foundry::debug
         /// @return A copy of the current solver poses.
         std::vector<BoxState> GetBoxes() const;
         /// @return True if the player moved onto a new isolated flat platform.
-        /// @param facing Optional heading about the vertical in radians.
-        bool Start(std::optional<float> facing = {});
-        /// Registers the solver surface of an authored flat unit at the world origin.
-        /// @return Whether the solver accepted the floor.
-        bool StartLevel();
-        /// Removes user fixtures, preserving the floor in a standalone test level.
-        void ClearExperiment();
-
-        /// @return True when the ground belongs to a standalone unit.
-        bool IsLevel() const noexcept
-        {
-            return level;
-        }
-
+        bool Start();
         /// @return True if the original test poses and player placement were restored.
         bool Reset();
         /// Removes the test objects and returns the player from the platform.
@@ -124,9 +111,7 @@ namespace foundry::debug
         std::uint32_t next = 1;                      ///< Zero is never a handle.
         std::uint32_t floor = 0;                     ///< Active platform, zero for normal play.
         black::Vector3 origin = {};                  ///< Position before entering the platform.
-        bool level = false;                          ///< The unit itself supplies the spawn and the static mesh.
         float originalHeading = 0.f;                 ///< Mission heading to restore when leaving the deck.
-        float heading = 0.f;                         ///< Deck spawn heading.
         std::optional<hooks::OwnedHookGroup> ground; ///< Installed only while fixed surfaces exist.
     };
 }

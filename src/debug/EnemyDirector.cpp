@@ -6,15 +6,12 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Sound.hpp>
-#include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
-#include <foundry/debug/MissionTools.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
-#include <foundry/Runtime.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -565,49 +562,6 @@ namespace foundry::debug
             return false;
         }
         found->Remove = 1;
-        return true;
-    }
-
-    bool EnemyDirector::Arm(std::uint32_t index, std::uint32_t weapon)
-    {
-        black::AIBrain* const found = Brain(index);
-        const black::WeaponDatabase* const database = black::WeaponDatabase::Current ? black::WeaponDatabase::Get() : nullptr;
-        const black::WeaponDefinition* const definition = database ? database->Definition(weapon) : nullptr;
-        if (!found || !definition || !black::Character::SetWeaponModel || !black::WeaponInstance::Release || !black::WeaponInstance::Initialize)
-        {
-            return false;
-        }
-        const GPointer<black::Character> body = found->Body;
-        const GPointer<black::WeaponInstance> held = body->Carried.Weapon;
-        black::CharacterAttachments* const attachments = body->Attachments.Get();
-        if (!held || !attachments)
-        {
-            return false;
-        }
-        // A pickup or another character can put a model in the level without
-        // its shooting sounds. Resolve both before the instance binds its slot.
-        GetRuntime().GetMissionTools().GetWeapons().Require(definition->Name);
-        if (held->ID == weapon)
-        {
-            if (held->Primary && black::WeaponSound::Bind)
-            {
-                const auto sound = held->Primary->Sound;
-                if (sound && sound->Claimed && !sound->Definition)
-                    black::WeaponSound::Bind(0, sound, definition->Name, found->Type);
-            }
-            return true;
-        }
-        // As the game's swap (0x1E88B9): the model first, which shows whether the level has
-        // it; then the instance, given back and made the other weapon in place.
-        const GPointer<const void> model = attachments->Weapon;
-        black::Character::SetWeaponModel(body, definition->Name);
-        if (attachments->Weapon == model)
-        {
-            return false;
-        }
-        black::WeaponInstance::Release(held);
-        black::WeaponInstance::Initialize(weapon, body, held, 0);
-        Logger::Info("debug: brain {} armed with weapon {}", index, weapon);
         return true;
     }
 

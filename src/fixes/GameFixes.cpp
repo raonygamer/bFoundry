@@ -1,6 +1,5 @@
 #include <foundry/fixes/GameFixes.hpp>
 
-#include <foundry/fixes/ActorCapacity.hpp>
 #include <foundry/fixes/BankReads.hpp>
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
@@ -12,15 +11,12 @@
 #include <foundry/fixes/Passages.hpp>
 #include <foundry/fixes/Physics.hpp>
 #include <foundry/fixes/PhysicsCapacity.hpp>
-#include <foundry/fixes/PickupPool.hpp>
 #include <foundry/fixes/PoolRelease.hpp>
 #include <foundry/fixes/ProfileMessages.hpp>
 #include <foundry/fixes/SoundCountdowns.hpp>
 #include <foundry/fixes/StreamSlots.hpp>
 #include <foundry/fixes/UnitResidency.hpp>
-#include <foundry/fixes/WeaponPool.hpp>
 #include <foundry/fixes/Weapons.hpp>
-#include <foundry/fixes/detail/WeaponVoices.hpp>
 #include <foundry/game/CharacterDrawing.hpp>
 #include <foundry/script/UnitLoader.hpp>
 
@@ -35,11 +31,7 @@ namespace foundry::fixes
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);
         EmptyPoolsAfterFrames(hooks);
-        PickupPool::Install(hooks);
-        WeaponPool::Install(hooks);
-        WeaponVoices::Install(hooks);
         PhysicsCapacity::Install(hooks);
-        ActorCapacity::Install(hooks);
         UnitResidency::Install(hooks);
         Passages::Install(hooks);
         LedgeClimb::Install(hooks);

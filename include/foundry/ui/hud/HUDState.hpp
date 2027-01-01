@@ -16,7 +16,7 @@ namespace foundry::ui::hud
         float Health = 0.f;             ///< Share of the health bar, from zero to one, as BLACK's own bar shows it.
         unsigned Medkits = 0;           ///< Medkits carried.
         std::int32_t Weapon = NoWeapon; ///< Number of the weapon in hand, as WeaponInstance::ID.
-        std::uint32_t AmmoKind = 0;     ///< Its kind of ammunition in arsenal::AmmoRegistry.
+        std::uint32_t AmmoKind = 0;     ///< Index of the reserve in black::Inventory::Ammo.
         unsigned Rounds = 0;            ///< Rounds in the weapon.
         unsigned MagazineSize = 0;      ///< Rounds it holds when full.
         unsigned Reserve = 0;           ///< Rounds carried for it.

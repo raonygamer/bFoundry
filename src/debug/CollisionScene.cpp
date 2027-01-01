@@ -2,7 +2,6 @@
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/black/Character.hpp>
-#include <foundry/debug/FlatUnit.hpp>
 #include <foundry/debug/FreeCamera.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 
@@ -282,7 +281,7 @@ namespace foundry::debug
         return floor != 0;
     }
 
-    bool CollisionScene::Start(std::optional<float> facing)
+    bool CollisionScene::Start()
     {
         auto* player = PlayerDirector::GetPlayer();
         const auto view = FreeCamera::GetView();
@@ -292,7 +291,6 @@ namespace foundry::debug
         }
         origin = { player->Position[0], player->Position[1], player->Position[2] };
         originalHeading = view->GetHeading();
-        heading = facing.value_or(originalHeading);
         auto centre = origin;
         centre[1] += Elevation;
         floor = Add(centre, { 12.f, .3f, 12.f }, true);
@@ -308,41 +306,12 @@ namespace foundry::debug
         return true;
     }
 
-    bool CollisionScene::StartLevel()
-    {
-        auto* player = PlayerDirector::GetPlayer();
-        const auto view = FreeCamera::GetView();
-        if (!player || !view || !entries.empty())
-            return false;
-        origin = { player->Position[0], player->Position[1], player->Position[2] };
-        heading = view->GetHeading();
-        floor = Add({ 0.f, -.3f, 0.f }, { FlatUnit::Radius, .3f, FlatUnit::Radius }, true);
-        level = floor != 0;
-        return level;
-    }
-
-    void CollisionScene::ClearExperiment()
-    {
-        if (!level)
-        {
-            Clear();
-            return;
-        }
-        while (entries.size() > 1)
-        {
-            entries.back().Release();
-            entries.pop_back();
-        }
-        PlacePlayer();
-    }
-
     bool CollisionScene::PlacePlayer()
     {
         auto* player = PlayerDirector::GetPlayer();
         auto mark = origin;
-        if (!level)
-            mark[1] += Elevation + .6f;
-        return player && placement.Move(*player, mark, heading);
+        mark[1] += Elevation + .6f;
+        return player && placement.Move(*player, mark, originalHeading);
     }
 
     bool CollisionScene::Reset()
@@ -364,7 +333,7 @@ namespace foundry::debug
 
     void CollisionScene::Clear()
     {
-        if (!level && floor && !entries.empty() && entries.front().Linked())
+        if (floor && !entries.empty() && entries.front().Linked())
         {
             if (auto* player = PlayerDirector::GetPlayer())
             {
@@ -378,7 +347,6 @@ namespace foundry::debug
         entries.clear();
         ground.reset();
         floor = 0;
-        level = false;
     }
 
     void CollisionScene::Frame()

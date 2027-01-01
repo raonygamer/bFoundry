@@ -62,9 +62,9 @@ namespace foundry::debug::http
                 { "scenario", { { "step", Steps.at(std::to_underlying(scenario.GetStep())) }, { "reason", scenario.GetError() } } },
                 { "mission", game->IsInMission() },
                 { "front_end", game->IsInFrontEnd() },
-                { "level", tools.GetLevels().Current() },
+                { "level", game->Level },
                 { "resource_level", game->Level },
-                { "ready", LevelRegistry::Ready() != nullptr },
+                { "ready", MissionTools::GetReadyWorld() != nullptr },
                 { "stage", game->Stage },
                 { "difficulty", game->Difficulty },
                 { "recording", tools.GetPhysics().IsRecording() },
@@ -236,23 +236,13 @@ namespace foundry::debug::http
                     return { { "ok", units.Teleport(unit) } };
                 return { { "ok", units.Stream(unit, action == "load") } };
             }
-            if (action == "prop")
-                return { { "ok", tools.GetLevels().PlaceProp(command.Number("model"), Vector(args.at("position"))) } };
-            if (action == "clear_props")
-            {
-                tools.GetLevels().ClearProps();
-                return { { "ok", true } };
-            }
-            if (action == "pickup")
-                return { { "ok", tools.GetLevels().Spawn({ command.Number("kind"), command.Number("variant"), Vector(args.at("position")) }) } };
             if (action == "start")
                 return { { "ok", scene.Start() } };
             if (action == "reset")
                 return { { "ok", scene.Reset() } };
             if (action == "clear")
             {
-                tools.GetLevels().ClearProps();
-                scene.ClearExperiment();
+                scene.Clear();
                 return { { "ok", true } };
             }
             if (action == "add")
@@ -286,10 +276,6 @@ namespace foundry::debug::http
             {
                 const auto level = MissionTools::GetLevel(index);
                 result.push_back({ { "level", level }, { "name", MissionTools::GetLevelName(level) }, { "ready", tools.CheckMission(level) == MissionStatus::Ready } });
-            }
-            for (const auto& [id, level] : tools.GetLevels().Entries())
-            {
-                result.push_back({ { "level", id }, { "name", level.Name }, { "resource_level", level.Resources }, { "ready", tools.CheckMission(id) == MissionStatus::Ready } });
             }
             return result;
         }
@@ -369,9 +355,8 @@ namespace foundry::debug::http
         if (Name == "scene")
         {
             JSON result = { { "active", tools.GetScene().IsActive() }, { "boxes", JSON::array() } };
-            if (const auto* world = LevelRegistry::Ready())
+            if (const auto* world = MissionTools::GetReadyWorld())
             {
-                result["available_props"] = { tools.GetLevels().AvailableProps(0), tools.GetLevels().AvailableProps(1) };
                 result["unit"] = world->Unit;
                 result["units"] = world->Definition->UnitCount;
                 result["retention"] = fixes::UnitResidency::IsEnabled(*world);
@@ -452,15 +437,6 @@ namespace foundry::debug::http
         if (Name == "player")
         {
             auto& player = tools.GetPlayer();
-            if (action == "weapon")
-            {
-                const auto name = black::ResourceKey::Encode(Arguments.at("weapon").get<std::string>());
-                const auto rounds = Arguments.contains("rounds") ? Number("rounds") : 30u;
-                if (!name || rounds == 0 || rounds > 65535)
-                    throw std::invalid_argument("weapon or rounds");
-                auto* character = LevelRegistry::Ready() ? PlayerDirector::GetPlayer() : nullptr;
-                return { { "ok", character && tools.GetLevels().GetEquipment().Equip(*character, *name, static_cast<std::uint16_t>(rounds)) } };
-            }
             if (action == "heal")
                 return { { "ok", player.Heal() } };
             if (action == "health")

@@ -1,7 +1,8 @@
 #pragma once
 
 #include <foundry/HookGroup.hpp>
-#include <foundry/debug/LevelRegistry.hpp>
+#include <foundry/black/Game.hpp>
+#include <foundry/debug/CollisionScene.hpp>
 
 namespace foundry::debug
 {
