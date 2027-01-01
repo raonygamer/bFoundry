@@ -148,6 +148,7 @@ add_library(bFoundry SHARED
     src/display/GameBrightness.cpp
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
+    src/display/SceneView.cpp
     src/display/Skinning.cpp
     src/events/EventBus.cpp
     src/fixes/BankReads.cpp

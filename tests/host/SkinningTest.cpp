@@ -1,11 +1,30 @@
 #include "Check.hpp"
 
+#include <foundry/black/Display.hpp>
+#include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
 
 namespace foundry::host::tests
 {
     namespace
     {
+        /// The title's homogeneous screen mapping inverts clip Y, including the translation term.
+        const TestCase ViewProjection("Scene views snapshot the active camera and keep zero-to-one depth", []
+        {
+            black::Display source{};
+            source.WorldToClip = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+            const auto view = display::SceneView(source, 7, { 640, 480 }, true);
+            source.WorldToClip = {};
+            const graphics::Projection expected = { 1, -2, 3, 4, 5, -6, 7, 8, 9, -10, 11, 12, 13, -14, 15, 16 };
+            RUNNER_CHECK(view.Clip == expected);
+            const graphics::Affine parent = { .Rows = { 0, -1, 0, 2, 1, 0, 0, 3, 0, 0, 1, 4 } };
+            const auto local = view.RelativeTo(parent);
+            const graphics::Projection product = { 5, -6, 7, 8, -1, 2, -3, -4, 9, -10, 11, 12, 66, -76, 86, 96 };
+            RUNNER_CHECK(local.Clip == product);
+            RUNNER_CHECK(local.ID == view.ID && local.Cut && local.Size == view.Size);
+            RUNNER_CHECK(view.ID == 7 && view.Size.Width == 640 && view.Size.Height == 480 && view.Cut);
+        });
+
         /// A noncommuting bind correction distinguishes composition order. Fourth lanes are metadata.
         const TestCase SkinComposition("Native palettes remap joints and compose the title's affine transforms", []
         {

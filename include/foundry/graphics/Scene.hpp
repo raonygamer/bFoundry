@@ -74,6 +74,12 @@ namespace foundry::graphics
         host::render::Extent Size;                                            ///< Raster extent used for history continuity.
         Projection Clip = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; ///< Unjittered projection including the view transform.
         bool Cut = false;                                                     ///< Discard previous visibility and projection for this frame.
+
+        /// Compose a common local frame into this projection before sealing the view.
+        /// Pass poses relative to that frame when drawing. Keep the view ID stable as the frame moves.
+        /// @param localToWorld Parent transform shared by every instance in this view.
+        /// @return A view in local coordinates with the same identity, extent and cut state.
+        FOUNDRY_API View RelativeTo(const Affine& localToWorld) const noexcept;
     };
 
     /// Per-instance vertex uniform indexed by the shader's instance index.

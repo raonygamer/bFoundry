@@ -177,6 +177,23 @@ namespace foundry::graphics
         }
     };
 
+    View View::RelativeTo(const Affine& localToWorld) const noexcept
+    {
+        // Compose once so nearby geometry need not round-trip through large world coordinates per vertex.
+        View result = *this;
+        const auto& rows = localToWorld.Rows;
+        for (std::size_t column = 0; column < 4; ++column)
+        {
+            for (std::size_t row = 0; row < 4; ++row)
+            {
+                result.Clip[4 * column + row] = Clip[row] * rows[column] + Clip[4 + row] * rows[4 + column] + Clip[8 + row] * rows[8 + column];
+                if (column == 3)
+                    result.Clip[4 * column + row] += Clip[12 + row];
+            }
+        }
+        return result;
+    }
+
     Scene::Scene(host::render::Renderer& recorder, std::uint32_t matrices) :
         storage(std::make_unique<Storage>(recorder, matrices))
     {
