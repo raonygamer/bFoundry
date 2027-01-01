@@ -23,6 +23,17 @@ vec3 transformPosition(uint first, vec3 position)
 
 The table participates in descriptor caching. Replacing bytes between draws orders the transfer after earlier shader reads and before subsequent ones. Binding another table leaves existing descriptors intact for submitted commands.
 
+### Shared scene entry points
+
+[Scene.hpp](../include/foundry/graphics/Scene.hpp) and [Scene.glsl](../include/foundry/graphics/Scene.glsl) implement the ordered path. A scene borrows one recorder and reserves a bounded arena of affine matrices. Give the title and each mod a separate provider on that scene. Providers own their instances. The caller currently supplies resident geometry, the pipeline and the ordered section list.
+
+1. Create instances with `Provider::Spawn`. Each consumes a contiguous world matrix followed by its joint matrices. Use `Update` only for changed poses. Recreate the instance if its joint count changes.
+2. Call `Scene::Seal` once with stable camera slots. It uploads adjacent dirty poses together. With history enabled it keeps two banks, switching each changed pose independently. Static objects keep their bank. A change in history demand rebuilds the table. If the two-bank table exceeds device limits, retry without history.
+3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
+4. Call `Scene::EndFrame` after the last view. Release an instance with `Destroy` during editing. Destroying a provider withdraws all its remaining instances while previously recorded draws retain their snapshots.
+
+This path has offscreen coverage for the shader layout and pose history. Wiring it to the title and mod loader, scheduling passes and producing velocity images remain outstanding. The examples below describe the intended higher-level interface.
+
 ## What a caller writes
 
 A weapon is one model instance. Its mesh sections, materials, skeleton and local attachments come from the asset. Create it on equip, submit a pose when it changes and destroy it on unequip. Persistent scenery needs no per-frame transform update.

@@ -176,6 +176,7 @@ add_library(bFoundry SHARED
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
+    src/graphics/Scene.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
