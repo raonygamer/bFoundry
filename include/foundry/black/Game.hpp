@@ -284,7 +284,8 @@ namespace black
         Padding<4> Unknown21084;                 ///< State transition bookkeeping.
         std::uint32_t PauseRequest;              ///< One pauses, two resumes (0x20D44B and 0x20D569).
         std::uint32_t StallRequest;              ///< Wait for a streaming buffer at 0x20D66C.
-        Padding<8> Unknown21090;                 ///< Unmapped bytes before Sequence.
+        std::uint32_t FreezeEffects;             ///< A value of one freezes the spark camera history at USA 0x16D915.
+        Padding<4> Unknown21094;                 ///< Unmapped bytes before Sequence.
         std::uint32_t Sequence;                  ///< Scripted death sets one at 0x2002C0.
         Padding<0x210C8 - 0x2109C> Unknown2109C; ///< Unmapped bytes before Paused.
         std::uint8_t Paused;                     ///< World paused.
@@ -334,7 +335,7 @@ namespace black
     };
 
     static_assert(offsetof(Game, Failed) == 0x2103C && offsetof(Game, Ending) == 0x2104C);
-    static_assert(offsetof(Game, PauseRequest) == 0x21088 && offsetof(Game, StallRequest) == 0x2108C && offsetof(Game, Sequence) == 0x21098);
+    static_assert(offsetof(Game, PauseRequest) == 0x21088 && offsetof(Game, StallRequest) == 0x2108C && offsetof(Game, FreezeEffects) == 0x21090 && offsetof(Game, Sequence) == 0x21098);
     static_assert(offsetof(Game, Paused) == 0x210C8 && offsetof(Game, ShowPause) == 0x210CB);
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
     static_assert(offsetof(Game, SFXVolume) == 0x2015C && offsetof(Game, MusicVolume) == 0x20160);

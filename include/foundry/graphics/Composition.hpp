@@ -21,6 +21,9 @@ namespace foundry::graphics
     /// Wind-animated ground cover. Each visible unit submits its patch batch in the scene camera.
     inline constexpr Identifier GroundCover = Identifier("foundry:ground_cover");
 
+    /// Additive spark trails in the scene camera.
+    inline constexpr Identifier Sparks = Identifier("foundry:sparks");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 

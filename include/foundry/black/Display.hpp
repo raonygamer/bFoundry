@@ -79,7 +79,9 @@ namespace black
         DrawList Viewmodel; ///< Separate list drawn for the item in the player's hands.
         /// @note The USA world pass calls Draw at 0x1EEAB6 with Display + 0xCAFC after submitting the grass.
         DrawList LateWorld;
-        Padding<0xCFF0 - 0xCB14> UnknownCB14; ///< Unmapped bytes before WorldToClip.
+        Padding<0xCF70 - 0xCB14> UnknownCB14; ///< Unmapped bytes before WorldToView.
+        std::array<float, 16> WorldToView;    ///< Eye transform sampled by spark trails at USA 0x16D8B8.
+        std::array<float, 16> ViewToClip;     ///< Eye-space projection selected at USA 0x16DE2A.
         /// Current row-vector world to clip transform, before the viewport maps positive Y upwards to the screen.
         /// @note USA 0x17172E passes Display + 0xCF00 to 0x16F690. At 0x16F6D7 it selects +0xF0
         ///       as the right operand of object times projection. The result at +0x130 is uploaded by 0x16F610.
@@ -145,6 +147,7 @@ namespace black
     };
 
     static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
+    static_assert(offsetof(Display, WorldToView) == 0xCF70 && offsetof(Display, ViewToClip) == 0xCFB0);
     static_assert(offsetof(Display, WorldToClip) == 0xCFF0);
     static_assert(offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
     static_assert(offsetof(Display, GammaGains) == 0xD5A0 && offsetof(Display, Fade) == 0xD5B0 && offsetof(Display, Brightness) == 0xD5B4);

@@ -1,13 +1,16 @@
 #include <foundry/display/SceneRenderer.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/black/Camera.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/black/SceneEffects.hpp>
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
+#include <foundry/display/SparkTrails.hpp>
 #include <foundry/display/Surface.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/host/Context.hpp>
@@ -215,6 +218,12 @@ namespace foundry::display
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
         graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
+        SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
+        render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
+        graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
+        std::span<const black::SparkEmitter> Emitters;                                  ///< Borrowed during the spark pass.
+        bool SparksReported = false;                                                    ///< Logged first nonempty batch.
+        bool SparksFailed = false;                                                      ///< Logged first unavailable pass.
         render::DrawCall Ground;                                                        ///< Ground-cover pipeline.
         const black::GrassField* Field = nullptr;                                       ///< Borrowed only during a ground-cover pass.
         bool GroundReported = false;                                                    ///< First successful batch logged.
@@ -242,6 +251,7 @@ namespace foundry::display
             Recorder(*session.Renderer),
             Composition(composition),
             Images(Recorder, Watch),
+            Trails(Recorder),
             Hooks(*session.Runner.Machine)
         {
             if (session.Options.WriteTracking)
@@ -255,7 +265,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -473,6 +483,10 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
+        data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
+        // USA 0x16DD00 uses source alpha additive blending and keeps the scene depth.
+        SetSurfaceState(data.Sparks, 0x15);
         GroundCover::SetLayout(data.Ground.Pipeline);
         // USA 0x17705D enables depth writes, disables culling and selects source alpha blending.
         SetSurfaceState(data.Ground, 0x12);
@@ -564,7 +578,37 @@ namespace foundry::display
             black::UnitGrass::Collect(unit);
         }))
             Logger::Warn("graphics: ground cover routines unavailable");
-        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        if (!data.Hooks.HookFunction(black::SparkSystem::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::SparkSystem> system)
+        {
+            const auto* display = black::Display::Get();
+            const auto* world = black::World::Get();
+            const auto* game = black::Game::Get();
+            if (!display || !world || !game)
+                return;
+            device->RecordFrame([&](auto& surface)
+            {
+                const bool frozen = game->Paused || game->Stalled || game->FreezeEffects == 1;
+                const auto* camera = frozen ? black::Camera::Get() : nullptr;
+                state->Trails.Sample(display->WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
+                const auto size = surface.Begin();
+                if (!size.Width || !size.Height)
+                    return;
+                state->SparkProjection = display->ViewToClip;
+                if (system->Emitters)
+                    state->Emitters = { system->Emitters.Get(), system->Count };
+                auto view = SceneView(*display, graphics::Sparks.Value, size, false);
+                view.Fog = state->Fog;
+                const auto result = state->Composition.Render(view, false);
+                state->Emitters = {};
+                if (!result && !state->SparksFailed)
+                {
+                    Logger::Warn("graphics: spark pass unavailable ({})", static_cast<unsigned>(result.error()));
+                    state->SparksFailed = true;
+                }
+            });
+        }))
+            Logger::Warn("graphics: spark routine unavailable");
+        constexpr std::array Views = { graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -581,7 +625,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::GroundCover.Value)
+        if (view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -678,6 +722,16 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Sparks.Value)
+        {
+            const auto count = data.Trails.Record(data.Images, view, data.SparkProjection, data.Emitters, data.Sparks);
+            if (count && !data.SparksReported)
+            {
+                Logger::Info("graphics: {} spark trails", count);
+                data.SparksReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::GroundCover.Value)
         {
             data.RecordGround(view);

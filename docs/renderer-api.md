@@ -18,6 +18,12 @@ The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those
 
 The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA. The effects call at 0x1EEAFC still issued guest commands, including a variable number of inline writes inside 0x16C9B0.
 
+### Spark trails
+
+Subscribe to `graphics::Sparks` to draw alongside spark effects in the scene camera. The native producer replaces USA 0x16FC40, including all CPU expansion in 0x16C9B0. [SparkTrails](../src/display/SparkTrails.cpp) samples the camera on simulation ticks, including skipped pictures. Each visible trajectory takes 80 bytes. One page can hold 160 trajectories and the entire 32-sample history within the 16 KiB uniform limit. Consecutive instances with the same segment interval share a draw. The [vertex shader](../assets/shaders/Sparks.vert) evaluates both endpoints and expands the ribbon using a persistent index buffer. The [fragment shader](../assets/shaders/Sparks.frag) modulates the sprite before additive blending.
+
+A Veblensk capture contained 29 quads. With a uniform test texture, replaying the recorded positions and running the procedural shader produced identical 2048 × 1024 images in both playback modes, covering 914 pixels. A separate debugger run with a mod drawing in six views measured zero guest bytes from 0x178C93 to 0x178C9E in two consecutive frames. The adjacent effects still issued commands.
+
 ### Threaded playback (mod ABI 76)
 
 The native path records on the title thread. The playback worker owns Vulkan submissions. Before starting a picture the surface calls `Renderer::TryBeginFrame` once. Two presentation slots include the picture currently executing. Four queued partial batches also close admission to a new frame. Saturation permits up to one 30 Hz simulation tick of backpressure. A zero budget polls immediately. Once admitted, presentation transfers the batch and returns. Stock callers still use implicit frames.

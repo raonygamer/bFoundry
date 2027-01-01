@@ -10,7 +10,7 @@ namespace foundry::host
 
 namespace foundry::display
 {
-    /// Submit BLACK's world, characters, translucent surfaces and equipped item through the shared scene.
+    /// Submit BLACK's world, characters, effects and equipped item through the shared scene.
     class FOUNDRY_API SceneRenderer final : public graphics::Producer
     {
     public:
@@ -18,7 +18,7 @@ namespace foundry::display
         /// @param composition Shared scene used by the title and mods.
         /// @param shaders Package directory containing offline compiled programs.
         SceneRenderer(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders);
-        /// Remove the list hook and withdraw the producer before releasing its resources.
+        /// Remove the scene hooks and withdraw the producer before releasing its resources.
         ~SceneRenderer() override;
 
         /// Resolve resident materials, transforms and joint palettes.

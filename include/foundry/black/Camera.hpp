@@ -42,7 +42,9 @@ namespace black
         ///
         /// @note The character's detail selection measures its distance from here (0x1C5617).
         std::array<float, 4> Position;
-        Padding<0x16A0 - 0x780> Unknown780; ///< Unmapped bytes before CullingTangent.
+        Padding<0x821 - 0x780> Unknown780;  ///< Unmapped bytes before ResetTrails.
+        std::uint8_t ResetTrails;           ///< Reproject trails while frozen at USA 0x16D92A.
+        Padding<0x16A0 - 0x822> Unknown822; ///< Unmapped bytes before CullingTangent.
         /// The tangent of half the field of view, from which the culling planes are made.
         float CullingTangent;
         /// Set while it is in use.
@@ -60,7 +62,7 @@ namespace black
     };
 
     static_assert(offsetof(Camera, View) == 0x740 && offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, Orientation) == 0x760);
-    static_assert(offsetof(Camera, Position) == 0x770 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
+    static_assert(offsetof(Camera, Position) == 0x770 && offsetof(Camera, ResetTrails) == 0x821 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
 
     /// One of a matrix's rows: an axis, or the position, and a word the game keeps with it.
     struct CameraAxis
