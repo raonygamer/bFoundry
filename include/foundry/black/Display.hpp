@@ -37,9 +37,11 @@ namespace black
     /// One sort key and index. The parallel array advances by eight bytes at 0x15A631.
     struct DrawOrder
     {
-        Padding<4> Unknown0; ///< Sort key.
+        std::uint16_t Key;   ///< Secondary key read at USA 0x156D94.
+        Padding<2> Unknown2; ///< Unused by the main list comparator.
         std::int16_t Index;  ///< Signed entry index at USA 0x176F90.
-        Padding<2> Unknown6; ///< Unmapped tail.
+        std::uint8_t Kind;   ///< Primary key at USA 0x156D88.
+        Padding<1> Unknown7; ///< Unmapped tail.
     };
 
     /// A list of what the display draws in a frame.
@@ -61,7 +63,7 @@ namespace black
     };
 
     static_assert(sizeof(DrawEntry) == 20 && offsetof(DrawEntry, Transform) == 4 && offsetof(DrawEntry, Material) == 8 && offsetof(DrawEntry, Parameters) == 12 && offsetof(DrawEntry, Auxiliary) == 16);
-    static_assert(sizeof(DrawOrder) == 8 && offsetof(DrawOrder, Index) == 4);
+    static_assert(sizeof(DrawOrder) == 8 && offsetof(DrawOrder, Index) == 4 && offsetof(DrawOrder, Kind) == 6);
     static_assert(sizeof(DrawList) == 0x18 && offsetof(DrawList, Order) == 4 && offsetof(DrawList, Count) == 8 && offsetof(DrawList, Capacity) == 12);
 
     /// The display: the TV's shape, and the views and the 2D stage set up for it.

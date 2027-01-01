@@ -50,11 +50,17 @@ Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and 
 
 Set `context.DrawViews` to a span of stable camera identifiers before returning from `Start`. An empty span selects only `graphics::Viewmodel`. To subscribe to both views, keep a `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and assign `context.DrawViews = Views;`. The loader consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
 
-The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/ViewmodelRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
+The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/SceneRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
 
 Both callbacks execute synchronously on the recording thread under the device lock. Do not call title code, reenter Direct3D or change registrations. Keep per-frame references local to callbacks. The loader withdraws a producer and releases its instance slots before calling `Stop`, including during live disable. The mod owns its buffers and shaders. A callback exception disables that producer for the affected view until reload.
 
 The higher-level examples below cover proposed pass scheduling, velocity images and future assets.
+
+### Opaque world
+
+The main list at USA 0x1EE94B goes through `graphics::World`. It shares the title producer, physical write tracking, material images and strip buffers with the viewmodel. The producer caches the order by material kind and unsigned key, following the main comparator at 0x156D80. Ordering changes leave geometry resident. Each distinct transform gets an instance and each visible strip draws with the scene camera. Submission replaces the whole guest list. Unimplemented material kinds are absent.
+
+[World.vert](../assets/shaders/World.vert) consumes the 28-byte position and two UV pairs used by material kind one. [World.frag](../assets/shaders/World.frag) applies the light map's subtractive colour and intensity to the surface detail. USA 0x1714F0 binds these programs and the two images. At the Veblensk test position, all 206 strips of this kind had zero texture scroll. Animated coordinates and the final fog blend are still pending.
 
 ### First-person skin input
 

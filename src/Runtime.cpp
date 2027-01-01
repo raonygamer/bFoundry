@@ -1,6 +1,6 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/display/FrameSetup.hpp>
-#include <foundry/display/ViewmodelRenderer.hpp>
+#include <foundry/display/SceneRenderer.hpp>
 #include <foundry/graphics/Composition.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
@@ -91,7 +91,7 @@ namespace foundry
         // Install the underlying list replacement before the free camera wraps it.
         frameSetup(display::InstallFrameSetup(session)),
         composition(session.Direct3D && session.Direct3D->GetFrameSurface() ? std::make_unique<graphics::Composition>(*session.Renderer, 4096) : nullptr),
-        viewmodel(composition ? std::make_unique<display::ViewmodelRenderer>(session, *composition, own / "assets" / "shaders") : nullptr),
+        sceneRenderer(composition ? std::make_unique<display::SceneRenderer>(session, *composition, own / "assets" / "shaders") : nullptr),
         missionTools(std::make_unique<debug::MissionTools>(*session.Runner.Machine, frameEnd, session.Input, features.GetControls(), [this]
     {
         return scenes.CapturesInput();

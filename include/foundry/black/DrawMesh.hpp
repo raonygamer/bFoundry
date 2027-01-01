@@ -63,6 +63,27 @@ namespace black
 
     struct DrawTexture;
 
+    /// Lightmapped world material. USA 0x171533 and 0x17153D select the base and light map.
+    struct WorldMaterial
+    {
+        DrawMaterial Header;               ///< Kind one.
+        Padding<3> Unknown1;               ///< Material flags.
+        GPointer<const DrawTexture> Light; ///< Secondary indexed lighting texture.
+        GPointer<const DrawTexture> Base;  ///< Repeating surface detail.
+    };
+
+    static_assert(sizeof(WorldMaterial) == 12 && offsetof(WorldMaterial, Light) == 4 && offsetof(WorldMaterial, Base) == 8);
+
+    /// Vertex declaration at USA 0x289D3C used by the world program created at 0x1784CB.
+    struct WorldVertex
+    {
+        std::array<float, 3> Position; ///< Local position.
+        std::array<float, 2> UV;       ///< Base colour coordinates.
+        std::array<float, 2> LightUV;  ///< Lighting coordinates.
+    };
+
+    static_assert(sizeof(WorldVertex) == 28 && offsetof(WorldVertex, UV) == 12 && offsetof(WorldVertex, LightUV) == 20);
+
     /// First-person skin data used by material kind seven.
     /// @note USA 0x1716F0 calls 0x16F420, which reads the three pointers at +8 through +0x10,
     ///       sign extends the count at +0x18 and advances the inverse bind array by 64 bytes.

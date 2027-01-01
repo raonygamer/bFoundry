@@ -28,7 +28,7 @@
 
 namespace foundry::display
 {
-    class ViewmodelRenderer;
+    class SceneRenderer;
 }
 
 namespace foundry::debug
@@ -243,7 +243,7 @@ namespace foundry
         ui::FrontEndPageRegistry pages;
         std::unique_ptr<hooks::OwnedHookGroup> frameSetup;     ///< Native view setup replacing the guest display path.
         std::unique_ptr<graphics::Composition> composition;    ///< Native scene shared by title and mod producers.
-        std::unique_ptr<display::ViewmodelRenderer> viewmodel; ///< First-person display list producer.
+        std::unique_ptr<display::SceneRenderer> sceneRenderer; ///< World and first-person display list producer.
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
         std::unique_ptr<debug::Performance> performance; ///< Counter sampler shared by the panels and automation.
