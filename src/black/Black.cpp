@@ -78,6 +78,11 @@ namespace black
     /// @note 0x1EB23B unlinks each sector via the intrusive world list. 0x1EDCAB waits for unload.
     constinit decltype(World::Unlink) World::Unlink = { "World::unlink", Cdecl, { 0x001BEB40, "8B 87 B4 5C 00 00 53 33 DB 33 C9 3B C3 56 74 2E 3B C2" } };
     constinit decltype(World::Unload) World::Unload = { "World::unload", Stdcall, { 0x001EBD60, "53 55 8B 6C 24 0C 8B 85 E4 5A 00 00 83 C0 E3 83 F8 04 56 57" } };
+    constinit decltype(UnitGrass::Draw) UnitGrass::Draw = { "UnitGrass::draw", Cdecl, { 0x00177000, "55 56 8B F0 A1 ? ? ? ? 8B 88 68 D6 00 00 57" } };
+    constinit decltype(UnitGrass::Collect) UnitGrass::Collect = { "UnitGrass::collect", Cdecl, { 0x001764B0, "83 EC 0C A1 ? ? ? ? F3 0F 10 86 70 04 00 00" } };
+    constinit decltype(GrassField::Submit) GrassField::Submit = { "GrassField::submit", Cdecl, { 0x00173910, "55 8B EC 83 E4 F0 83 EC 68 8B 83 38 04 00 00" } };
+    constinit decltype(GrassField::Brightness) GrassField::Brightness = { "GrassField::brightness", 0x002A8144 };
+
     constinit decltype(UnitSlot::ConstructProps) UnitSlot::ConstructProps = { "UnitSlot::constructProps", Stdcall, { 0x001D3610, "83 EC 10 53 55 8B 6C 24 1C 56 8B 75 30 33 DB 3B F3 57 89 5D 18" } };
     /// @note USA 0x1EB6B1 takes a stack pointer to the slot, ret 4 at 0x1EB7CE.
     constinit decltype(UnitSlot::Release) UnitSlot::Release = { "UnitSlot::release", Stdcall, { { 0x001EB6B0 }, "55 8B 6C 24 08 8B 45 00 83 F8 02 0F 8C" } };
@@ -845,6 +850,10 @@ namespace black
             &PhysicsGroup::Construct,
             &World::Unlink,
             &World::Unload,
+            &UnitGrass::Draw,
+            &UnitGrass::Collect,
+            &GrassField::Submit,
+            &GrassField::Brightness,
             &UnitSlot::ConstructProps,
             &UnitSlot::Release,
             &UnitSlot::Activate,

@@ -14,6 +14,8 @@ After converting the character pass, the cursor stayed fixed through 0x1EE999 in
 
 After converting the translucent pass, the cursor stayed fixed through 0x1EE9AA for three consecutive frames. A separate producer submitted a triangle in each of the four views. The interval from there to 0x1EEAB6 still wrote 8,080 bytes in each frame. Full-frame totals vary with the scene.
 
+The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those bytes. Its native replacement advanced the cursor by zero bytes on both sampled frames. A mod submitted in all five views. The remaining total from 0x1EE9AA through 0x1EEAB6 was 1,692 bytes, including 724 from 0x1700B0. The other intervals in the frame still include guest rendering code.
+
 ### Threaded playback (mod ABI 76)
 
 The native path records on the title thread. The playback worker owns Vulkan submissions. Before starting a picture the surface calls `Renderer::TryBeginFrame` once. Two presentation slots include the picture currently executing. Four queued partial batches also close admission to a new frame. Saturation permits up to one 30 Hz simulation tick of backpressure. A zero budget polls immediately. Once admitted, presentation transfers the batch and returns. Stock callers still use implicit frames.
@@ -75,6 +77,12 @@ The main list at USA 0x1EE94B goes through `graphics::World`. It shares the titl
 The list at USA 0x1EE9A5 uses `graphics::Translucent`. Its comparator at 0x156DA0 breaks ties on descending signed depth. The two world views have independent transform handles. Both take the original packed 24-byte stream for [vertex colour](../assets/shaders/Color.vert) or [lit surfaces](../assets/shaders/Surface.vert). The material flags select depth writes, face rejection and alpha, additive or reverse subtractive blending. The colour and diffuse lighting shaders apply the cutout threshold to texture alpha. Each indexed image and palette pair remains independently resident, so a second draw can select a different palette in the same frame.
 
 [Surface lighting](../src/display/Surface.cpp) expands the nine signed coefficients from the title's lighting sample into a world-space quadratic. [Surface.frag](../assets/shaders/Surface.frag) evaluates it using the interpolated normal for materials two, four and five. This intentionally changes interpolation relative to vertex lighting. The diffuse pass for kind four still lacks the reflection texture.
+
+### Ground cover
+
+Subscribe to `graphics::GroundCover` for the unit ground-cover pass. The title can submit more than one unit in a frame. The [title producer](../src/display/SceneRenderer.cpp) calls the CPU visibility and wind update at USA 0x1764B0. It replaces the outer setup and the inner submission, including the per-patch constant uploads. The new draw uses the current wind direction. The original setup read the direction before the update.
+
+Inside `Record`, procedural geometry can use the shared recorder's `Draw` with its own vertex storage and uniforms. [GroundCover](../src/display/GroundCover.cpp) keeps up to 64 KiB of packed placement words per resident strip. Distance sorting changes the order of the small instance records. Each instance references its original placement slot. [GroundCover.vert](../assets/shaders/GroundCover.vert) unpacks XYZ and brightness, bends unanchored vertices and fades out the last placements. A batch draws the mesh's index prefixes in descending distance order. Only consecutive identical prefixes merge into one instanced draw. The Veblensk rubble capture used 13 patches in one batch.
 
 ### Character and first-person skin input
 

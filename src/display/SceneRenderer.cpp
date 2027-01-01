@@ -2,6 +2,8 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/Streaming.hpp>
+#include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
@@ -71,11 +73,12 @@ namespace foundry::display
         /// The index extrema determine the exact slice of vertex data a strip needs.
         struct Geometry
         {
-            std::uint64_t Frame = 0; ///< Most recent use by either view.
-            Stream Indices;          ///< Original 16-bit elements.
-            Stream Vertices;         ///< Original packed vertices without the unused prefix.
-            std::uint16_t First = 0; ///< Smallest referenced vertex.
-            std::uint16_t Last = 0;  ///< Largest referenced vertex.
+            std::uint64_t Frame = 0;            ///< Most recent use by either view.
+            std::unique_ptr<GroundCover> Cover; ///< Placement data for a ground-cover strip.
+            Stream Indices;                     ///< Original 16-bit elements.
+            Stream Vertices;                    ///< Original packed vertices without the unused prefix.
+            std::uint16_t First = 0;            ///< Smallest referenced vertex.
+            std::uint16_t Last = 0;             ///< Largest referenced vertex.
 
             /// @param recorder Device owning the geometry.
             /// @param watch Physical write tracker.
@@ -194,6 +197,10 @@ namespace foundry::display
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
+        render::DrawCall Ground;                                                        ///< Ground-cover pipeline.
+        const black::GrassField* Field = nullptr;                                       ///< Borrowed only during a ground-cover pass.
+        bool GroundReported = false;                                                    ///< First successful batch logged.
+        bool GroundFailed = false;                                                      ///< First unavailable pass logged.
         render::DrawCall WeaponDraw;                                                    ///< First-person skin.
         render::DrawCall Character;                                                     ///< Animated lit mesh.
         render::DrawCall Color;                                                         ///< Rigid vertex-coloured mesh.
@@ -230,7 +237,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -336,6 +343,33 @@ namespace foundry::display
             });
         }
 
+        /// @param view Camera for the active ground-cover pass.
+        void RecordGround(const graphics::View& view)
+        {
+            if (!Field || !Field->Definition || !Field->Material || !Ground.Pipeline.VertexShader || !Ground.Pipeline.FragmentShader)
+                return;
+            const auto& mesh = *Field->Definition;
+            if (mesh.Stride != sizeof(black::GrassVertex) || mesh.Count < 1 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip)))
+                return;
+            auto& geometry = Strips[mesh.Strips.GetAddress()];
+            geometry.Frame = Recorder.GetFrameIndex();
+            const auto& strip = *mesh.Strips;
+            if (!geometry.Bind(Recorder, Watch, mesh, strip))
+                return;
+            Ground.Textures[0] = Images.Bind(Field->Material->Base);
+            if (!Ground.Textures[0].Texture)
+                return;
+            if (!geometry.Cover)
+                geometry.Cover = std::make_unique<GroundCover>(Recorder);
+            Ground.VertexBuffers[0].Buffer = geometry.Vertices.Buffer;
+            const auto submitted = geometry.Cover->Record(Watch, view, *Field, *black::GrassField::Brightness, Ground, geometry.Indices.Buffer, strip.Count, -static_cast<std::int32_t>(geometry.First));
+            if (submitted && !GroundReported)
+            {
+                Logger::Info("graphics: ground cover submitted {} patches in one batch", submitted);
+                GroundReported = true;
+            }
+        }
+
         /// @param surface Current frame.
         /// @param display Active camera and visible lists.
         /// @param list Title entries for this pass.
@@ -419,6 +453,10 @@ namespace foundry::display
         setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
+        setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        GroundCover::SetLayout(data.Ground.Pipeline);
+        // USA 0x17705D enables depth writes, disables culling and selects source alpha blending.
+        SetSurfaceState(data.Ground, 0x12);
         SetSkinLayout(data.WeaponDraw.Pipeline);
         SetSkinLayout(data.Character.Pipeline);
         auto& layout = data.World.Pipeline;
@@ -467,7 +505,40 @@ namespace foundry::display
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
-        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Translucent, graphics::Viewmodel };
+        // Collect runs the title's visibility tests and updates wind without entering the XDK.
+        if (!black::UnitGrass::Collect || !black::UnitGrass::Draw || !black::GrassField::Brightness ||
+            !data.Hooks.HookFunction(black::GrassField::Submit, [this, device = session.Direct3D](auto&, GPointer<black::GrassField> field)
+        {
+            const auto* display = black::Display::Get();
+            if (display && field->VisibleCount && field->VisibleCount <= field->Visible.size())
+            {
+                device->RecordFrame([&](auto& surface)
+                {
+                    const auto size = surface.Begin();
+                    if (!size.Width || !size.Height)
+                        return;
+                    state->Field = field.Get();
+                    const auto result = state->Composition.Render(SceneView(*display, graphics::GroundCover.Value, size, false), false);
+                    state->Field = nullptr;
+                    if (!result && !state->GroundFailed)
+                    {
+                        Logger::Warn("graphics: ground cover unavailable ({})", static_cast<unsigned>(result.error()));
+                        state->GroundFailed = true;
+                    }
+                });
+            }
+            field->VisibleCount = 0;
+        }) ||
+            !data.Hooks.HookFunction(black::UnitGrass::Draw, [](auto&, GPointer<black::UnitGrass> unit)
+        {
+            black::UnitGrass::Collect(unit);
+        }))
+            Logger::Warn("graphics: ground cover routines unavailable");
+        constexpr std::array Views = { graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        static_assert(std::ranges::all_of(Views, [](Identifier id)
+        {
+            return id.Value != 0;
+        }));
         if (!composition.Attach(*this, 0, Views))
             Logger::Error("graphics: scene registration failed");
     }
@@ -480,6 +551,8 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::GroundCover.Value)
+            return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
         {
@@ -575,6 +648,11 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::GroundCover.Value)
+        {
+            data.RecordGround(view);
+            return;
+        }
         constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
         std::size_t submitted = 0;

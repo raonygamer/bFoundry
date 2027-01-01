@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/Padding.hpp>
+#include <foundry/black/GrassField.hpp>
 #include <foundry/black/UnitProp.hpp>
 
 /// @file
@@ -135,17 +136,19 @@ namespace black
     ///       from world time. 0x160913 bounds the visible list and 0x173B12 empties it.
     struct UnitGrass
     {
-        GPointer<void> Data;               ///< Patch data from the unit file.
-        GPointer<GPointer<void>> Patches;  ///< Pointers to the individual patches.
-        Padding<0x438 - 8> Unknown8;       ///< Shader constants and visible patches.
-        std::uint32_t VisibleCount;        ///< Entries awaiting submission this frame.
-        Padding<0x448 - 0x43C> Unknown43C; ///< Visibility parameters.
-        GPointer<void> Definition;         ///< Checked at 0x1EEA1B before drawing.
-        Padding<0x470 - 0x44C> Unknown44C; ///< Draw resources.
-        float WindSpeed;                   ///< Rate used to derive the wind direction.
+        GPointer<void> Data;              ///< Patch data from the unit file.
+        GPointer<GPointer<void>> Patches; ///< Pointers to the individual patches.
+        Padding<8> Unknown8;              ///< Alignment before shader parameters.
+        GrassField Field;                 ///< Visibility and drawing state.
+        float WindSpeed;                  ///< Rate used to derive the wind direction.
+
+        /// Submit this unit's ground cover. EAX at USA 0x177000, plain return at 0x1772D4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<UnitGrass>>)>::Resolved Draw;
+        /// Update the wind, cull patches and call GrassField::Submit. ESI at 0x1764B0, plain return at 0x176586.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<UnitGrass>>)>::Resolved Collect;
     };
 
-    static_assert(offsetof(UnitGrass, VisibleCount) == 0x438 && offsetof(UnitGrass, Definition) == 0x448);
+    static_assert(offsetof(UnitGrass, Field) == 0x10);
     static_assert(offsetof(UnitGrass, WindSpeed) == 0x470 && sizeof(UnitGrass) == 0x474);
 
     /// @note The release path at 0x1EB6B0 requires state 0x1C for resident data.
@@ -217,7 +220,7 @@ namespace black
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(offsetof(UnitSlot, Sectors) == 0x14 && offsetof(UnitSlot, GeometryArena) == 0x28 && offsetof(UnitSlot, StageArena) == 0x2C);
     static_assert(offsetof(UnitSlot, Bank) == 0x39 && offsetof(UnitSlot, Meshes) == 0x700);
-    static_assert(offsetof(UnitSlot, Grass) == 0x270 && offsetof(UnitSlot, Grass) + offsetof(UnitGrass, Definition) == 0x6B8);
+    static_assert(offsetof(UnitSlot, Grass) == 0x270 && offsetof(UnitSlot, Grass) + offsetof(UnitGrass, Field) + offsetof(GrassField, Definition) == 0x6B8);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);
     static_assert(offsetof(StageStart, Records) == 4 && sizeof(StageStart) == 0x40);
