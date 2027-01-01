@@ -2,7 +2,7 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-This branch uses runtime ABI 3 and mod API 69. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+This branch uses runtime ABI 3 and mod API 70. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
@@ -52,11 +52,9 @@ bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/release
 
 ## Mods
 
-Mod ABI 69 on this branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention and mission script editing. Mods using those features require source changes. Set `api_version` to 69, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
+Mod ABI 70 on this branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention, mission script editing and mod networking. Mods using those features require source changes. Set `api_version` to 70, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
 
 Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through Stop. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
-
-[Network contexts](docs/networking.md) let mods advertise services and exchange typed or raw packets over TCP, UDP or both. Use `GetRuntime().GetNetworkContexts()` on the title thread. Context lifecycle events use the event bus. The context has its own listeners for peers and packets.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
@@ -154,7 +152,7 @@ Use **Mods → Installed → Import** to select a trusted `.bmod` or `.bpack` on
 
 To install manually, put the archive directly in `mods/` beside `mods/bundled/`. On Android use `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 
-Initialize all nested dependencies with `git submodule update --init --recursive`. The Mbed TLS build runs Python 3 with Jinja2 and jsonschema on the build host. In the Python environment used for CMake, run `python -m pip install jinja2==3.1.6 jsonschema==4.26.0`. These tools stay on the build machine.
+Initialize all nested dependencies with `git submodule update --init --recursive`.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 

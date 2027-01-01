@@ -26,12 +26,6 @@
 #include <memory>
 #include <optional>
 
-namespace foundry::network
-{
-    class NetworkContextRegistry;
-    class NetworkService;
-}
-
 namespace foundry::debug
 {
     class MissionTools;
@@ -196,9 +190,6 @@ namespace foundry
             return imports;
         }
 
-        /// @return Network services registered by active mods on the title thread.
-        network::NetworkContextRegistry& GetNetworkContexts() noexcept;
-
         /// Retrieves the manager responsible for mod lifetimes.
         ///
         /// @return Manager of installed packages and active modules.
@@ -262,9 +253,8 @@ namespace foundry
             ~Publication();
         };
 
-        std::unique_ptr<network::NetworkService> networkService; ///< Outlives mod network handlers.
-        Publication publication;                                 ///< Runtime reference shared with active mods.
-        mods::ModManager mods;                                   ///< Mod lifetimes ending before the services their callbacks use.
+        Publication publication; ///< Runtime reference shared with active mods.
+        mods::ModManager mods;   ///< Mod lifetimes ending before the services their callbacks use.
         /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
         mods::ModImports imports;                                ///< Package picker and staging work completed before the manager is destroyed.

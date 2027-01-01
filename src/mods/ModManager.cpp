@@ -6,7 +6,6 @@
 #include <runner/runtime/RuntimePackage.hpp>
 
 #include <foundry/Logger.hpp>
-#include <foundry/network/NetworkService.hpp>
 
 #include <bjit/hook/Manager.hpp>
 #include <foundry/host/Presentation.hpp>
@@ -23,11 +22,10 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, network::NetworkService& networks) :
+    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable) :
         hostContext(session),
         mods(std::move(modsFolder)),
         runtime(std::move(ownManifest)),
-        networkService(networks),
         symbols(symbolTable)
     {
     }
@@ -52,7 +50,6 @@ namespace foundry::mods
         for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
             mod->Module->Stop();
-            networkService.Detach(mod->Context->Self);
             mod->Hooks.reset();
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
@@ -492,7 +489,6 @@ namespace foundry::mods
         const InstalledMod& package = mod->Package;
         loaded.erase(package.Info.UUID);
         mod->Module->Stop();
-        networkService.Detach(mod->Context->Self);
         mod->Hooks.reset();
         Logger::Info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
         CloseLater(std::move(mod));
@@ -617,20 +613,16 @@ namespace foundry::mods
         const ModIdentity identity = { name, starting->Package.Info.UUID, starting->Package.Info.Namespace };
         starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
         bool running = false;
-        if (networkService.Attach(starting->Context->Self))
+        try
         {
-            try
-            {
-                running = module->Start(*starting->Context);
-            }
-            catch (...)
-            {
-                Logger::Error("mods: {} threw during startup", name);
-            }
+            running = module->Start(*starting->Context);
+        }
+        catch (...)
+        {
+            Logger::Error("mods: {} threw during startup", name);
         }
         if (!running)
         {
-            networkService.Detach(starting->Context->Self);
             Logger::Error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
             starting->Hooks.reset();
             if (starting->Library)
