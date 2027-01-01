@@ -5,11 +5,13 @@
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/SceneEffects.hpp>
+#include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
+#include <foundry/display/SkyDome.hpp>
 #include <foundry/display/SparkTrails.hpp>
 #include <foundry/display/Surface.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
@@ -218,6 +220,10 @@ namespace foundry::display
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
         graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
+        SkyDome Dome;                                                                   ///< Indexed sectors shared across views.
+        render::DrawCall Sky;                                                           ///< Procedural sky pipeline.
+        bool SkyReported = false;                                                       ///< Logged the first sky submission.
+        bool SkyFailed = false;                                                         ///< Logged an unavailable sky view.
         SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
         render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
         graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
@@ -251,6 +257,7 @@ namespace foundry::display
             Recorder(*session.Renderer),
             Composition(composition),
             Images(Recorder, Watch),
+            Dome(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
         {
@@ -265,7 +272,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -483,6 +490,7 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
         data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
         // USA 0x16DD00 uses source alpha additive blending and keeps the scene depth.
@@ -578,6 +586,45 @@ namespace foundry::display
             black::UnitGrass::Collect(unit);
         }))
             Logger::Warn("graphics: ground cover routines unavailable");
+        // Keep the allocation and both consumers together. The native dome needs no XDK resources.
+        using black::Sky;
+        if (!Sky::Gradient || !Sky::Clouds || !Sky::Overcast || !Sky::Planar || !Sky::Draw || !Sky::Prepare || !Sky::Initialize ||
+            !data.Hooks.HookFunction(Sky::Draw, [this, device = session.Direct3D](auto&, GPointer<const std::array<float, 3>> tint)
+        {
+            const auto* display = black::Display::Get();
+            if (!display)
+                return;
+            device->RecordFrame([&](auto& surface)
+            {
+                const auto size = surface.Begin();
+                if (!size.Width || !size.Height)
+                    return;
+                const bool planar = *Sky::Planar != 0;
+                state->Dome.Select(*tint, planar);
+                state->Sky.Textures[0] = state->Images.Bind(*Sky::Gradient, 0);
+                state->Sky.Textures[1] = state->Images.Bind(planar ? *Sky::Overcast : *Sky::Clouds);
+                const auto result = state->Composition.Render(SceneView(*display, graphics::Sky.Value, size), false);
+                if (!result && !state->SkyFailed)
+                {
+                    Logger::Warn("graphics: sky pass unavailable ({})", static_cast<unsigned>(result.error()));
+                    state->SkyFailed = true;
+                }
+            });
+        }) ||
+            !data.Hooks.HookFunction(Sky::Prepare, [this, device = session.Direct3D](auto&, GPointer<const std::array<float, 3>> tint)
+        {
+            device->RecordFrame([&](auto&)
+            {
+                state->Dome.Prepare(*tint);
+            });
+        }) ||
+            !data.Hooks.HookFunction(Sky::Initialize, [](auto&)
+        {
+            *Sky::Gradient = nullptr;
+            *Sky::Clouds = nullptr;
+            *Sky::Overcast = nullptr;
+        }))
+            Logger::Warn("graphics: sky routines unavailable");
         if (!data.Hooks.HookFunction(black::SparkSystem::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::SparkSystem> system)
         {
             const auto* display = black::Display::Get();
@@ -608,7 +655,7 @@ namespace foundry::display
             });
         }))
             Logger::Warn("graphics: spark routine unavailable");
-        constexpr std::array Views = { graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -625,7 +672,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -722,6 +769,15 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Sky.Value)
+        {
+            if (data.Dome.Record(view, data.Sky) && !data.SkyReported)
+            {
+                Logger::Info("graphics: sky dome submitted");
+                data.SkyReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Sparks.Value)
         {
             const auto count = data.Trails.Record(data.Images, view, data.SparkProjection, data.Emitters, data.Sparks);

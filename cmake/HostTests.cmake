@@ -17,6 +17,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/RendererTest.cpp
         tests/host/SceneTest.cpp
         tests/host/SkinningTest.cpp
+        tests/host/SkyDomeTest.cpp
         tests/host/SparkTrailsTest.cpp
         tests/host/SPIRVBuilderTest.cpp
         tests/host/SPIRVValidation.cpp

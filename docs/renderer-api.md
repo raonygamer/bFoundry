@@ -18,6 +18,12 @@ The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those
 
 The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA. The effects call at 0x1EEAFC still issued guest commands, including a variable number of inline writes inside 0x16C9B0.
 
+### Sky
+
+Subscribe to `graphics::Sky` for the camera background. [SkyDome](../src/display/SkyDome.cpp) records one draw before world geometry. The [vertex shader](../assets/shaders/Sky.vert) generates 32 sectors from one 84-byte index buffer and removes camera translation. The [fragment shader](../assets/shaders/Sky.frag) samples the gradient and the selected cylindrical or planar cloud layer directly. The title's middle band pass only writes intermediate alpha. Cloud alpha controls the final RGB mix, so the native shader needs just the two colour columns of the gradient.
+
+This replaces USA 0x173B80, 0x1EC010 and 0x1EB080. In Veblensk the six guest slots for the original geometry, gradient surface and saved targets stayed zero. The cursor did not advance from 0x1EE8CF through 0x1EE9AA in either sampled frame with a mod drawing in all seven views. At the same stationary camera, 1,646 of 1,647 RGB values in a clear 61 × 9 region matched the stock cylindrical sky before post-processing. One differed by one 8-bit step. The planar shader was exercised in both playback modes with a test texture, pending a reference scene.
+
 ### Spark trails
 
 Subscribe to `graphics::Sparks` to draw alongside spark effects in the scene camera. The native producer replaces USA 0x16FC40, including all CPU expansion in 0x16C9B0. [SparkTrails](../src/display/SparkTrails.cpp) samples the camera on simulation ticks, including skipped pictures. Each visible trajectory takes 80 bytes. One page can hold 160 trajectories and the entire 32-sample history within the 16 KiB uniform limit. Consecutive instances with the same segment interval share a draw. The [vertex shader](../assets/shaders/Sparks.vert) evaluates both endpoints and expands the ribbon using a persistent index buffer. The [fragment shader](../assets/shaders/Sparks.frag) modulates the sprite before additive blending.

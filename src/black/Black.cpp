@@ -6,6 +6,7 @@
 #include <foundry/black/ProjectilePool.hpp>
 #include <foundry/black/PropAction.hpp>
 #include <foundry/black/SceneEffects.hpp>
+#include <foundry/black/Sky.hpp>
 #include <foundry/black/Sparks.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
@@ -299,6 +300,13 @@ namespace black
     constinit decltype(PhysicsSystem::RemoveCharacter) PhysicsSystem::RemoveCharacter = { "PhysicsSystem::removeCharacter", Stdcall, { 0x000DBBE0, "55 8B 6C 24 08 57 33 FF 8D 83 20 23 00 00 8B FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
+    constinit decltype(Sky::Initialize) Sky::Initialize = { "Sky::initialize", Cdecl, { 0x00173B80, "56 33 F6 68 C0 41 00 00 89 35 ? ? ? ? 89 35 ? ? ? ? 89 35" } };
+    constinit decltype(Sky::Prepare) Sky::Prepare = { "Sky::prepare", Cdecl, { 0x001EC010, "55 8B EC 83 E4 F0 81 EC D8 01 00 00 F3 0F 10 05 ? ? ? ? F3 0F 11 44" } };
+    constinit decltype(Sky::Draw) Sky::Draw = { "Sky::draw", Cdecl, { 0x001EB080, "55 8B EC 83 E4 F0 83 EC 1C F3 0F 10 50 04 F3 0F 10 18 F3 0F 10 05" } };
+    constinit decltype(Sky::Gradient) Sky::Gradient = { "Sky::gradient", 0x002D9EB4 };
+    constinit decltype(Sky::Clouds) Sky::Clouds = { "Sky::clouds", 0x002D9EB8 };
+    constinit decltype(Sky::Overcast) Sky::Overcast = { "Sky::overcast", 0x002D80DC };
+    constinit decltype(Sky::Planar) Sky::Planar = { "Sky::planar", 0x00565624 };
     constinit decltype(SparkSystem::Draw) SparkSystem::Draw = { "SparkSystem::draw", Cdecl, { 0x0016FC40, "56 6A 00 33 C9 E8 ? ? ? ? 33 F6 83 C4 04 66 39 B7 0C 60 00 00" } };
     constinit decltype(FogSettings::Apply) FogSettings::Apply = { "FogSettings::apply", Stdcall, { 0x0016FAB0, "55 8B EC 83 E4 F0 83 EC 1C F3 0F 10 43 10 D9 07" } };
     constinit decltype(Display::BeginFrame) Display::BeginFrame = { "Display::beginFrame", Cdecl, { 0x001762B0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F1 E8" } };
@@ -1079,6 +1087,13 @@ namespace black
             &AIManager::Current,
             &Camera::Current,
             &FogSettings::Apply,
+            &Sky::Initialize,
+            &Sky::Prepare,
+            &Sky::Draw,
+            &Sky::Gradient,
+            &Sky::Clouds,
+            &Sky::Overcast,
+            &Sky::Planar,
             &SparkSystem::Draw,
             &Display::BeginFrame,
             &Display::SelectCamera,

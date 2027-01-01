@@ -9,6 +9,9 @@
 
 namespace foundry::graphics
 {
+    /// Camera-centred sky before depth-tested world geometry.
+    inline constexpr Identifier Sky = Identifier("foundry:sky");
+
     /// Opaque world geometry in the active scene camera.
     inline constexpr Identifier World = Identifier("foundry:world");
 
