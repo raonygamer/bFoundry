@@ -32,7 +32,7 @@ namespace foundry::fixes
         /// A ragdoll can keep the solver pinned across restarts and mission changes.
         /// Reserve for the longest shipped mission while the solver is still empty.
         ///
-        /// @param count Units in the incoming mission, including larger custom missions.
+        /// @param count Units in the incoming mission.
         /// @return Capacity for the campaign or the incoming mission, whichever is larger.
         static constexpr PhysicsBudget Campaign(std::uint8_t count) noexcept
         {
@@ -41,16 +41,16 @@ namespace foundry::fixes
         }
 
         /// @param count Total unit count in the mission definition.
-        /// @return Room for the authored character and pickup pools of each unit,
-        ///         plus the original prop allowance again for every unit kept behind.
+        /// @return One shared character pool, the player and one pickup table.
+        ///         Each retained unit also needs its own scenery registrations.
         static constexpr PhysicsBudget Mission(std::uint8_t count) noexcept
         {
-            const std::uint32_t units = std::max(1u, static_cast<unsigned>(count));
-            const auto retained = std::max(units, Banks) - Banks;
-            return { black::CharacterPool::Limit * units + 1 - Characters, Pickups * units + retained * Props, retained };
+            static_assert(black::CharacterPool::Limit + 1 >= Characters);
+            const auto retained = std::max<std::uint32_t>(count, Banks) - Banks;
+            return { black::CharacterPool::Limit + 1 - Characters, Pickups + retained * Props, retained };
         }
 
-        /// @return Total bodies with wide arithmetic for requests from mods.
+        /// @return Total bodies before checking the solver's index limit.
         constexpr std::uint64_t Total() const noexcept
         {
             return std::uint64_t(Bodies) + ExtraCharacters + ExtraProps + std::uint64_t(Retained) * UnitBodies;

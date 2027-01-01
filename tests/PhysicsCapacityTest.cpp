@@ -31,7 +31,8 @@ namespace
             RUNNER_CHECK(campaign.Covers(PhysicsBudget::Mission(7)));
             RUNNER_CHECK(campaign.Total() == PhysicsBudget::Mission(std::max(count, 7u)).Total());
             RUNNER_CHECK(mission.Retained == std::max(count, PhysicsBudget::Banks) - PhysicsBudget::Banks);
-            RUNNER_CHECK(mission.ExtraCharacters + PhysicsBudget::Characters >= count * black::CharacterPool::Limit + 1);
+            RUNNER_CHECK(mission.ExtraCharacters + PhysicsBudget::Characters == black::CharacterPool::Limit + 1);
+            RUNNER_CHECK(mission.ExtraProps == PhysicsBudget::Pickups + mission.Retained * PhysicsBudget::Props);
             previous = mission;
         }
 

@@ -2,10 +2,9 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-This release uses runtime ABI 3 and mod API 67. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+This branch uses runtime ABI 3 and mod API 68. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
-
 
 Use `brunner --headless --game=/path/to/game.iso` for unattended simulations. bFoundry opens no window, graphics device, audio device or physical controllers. The title keeps its normal simulation clock, presentation callbacks and silent audio mixing. Headless runs use a 30 FPS limit independent of display settings unless `--uncapped` is explicitly requested. Mods control the game as usual. The flag alone starts no network service.
 
@@ -53,7 +52,7 @@ bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/release
 
 ## Mods
 
-The runtime uses mod ABI 67. Rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
+Mod ABI 68 removes custom model loading, weapon and ammunition registration, extra actor pools and scene draw callbacks. Mods using those features require source changes. Set `api_version` to 68, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
 
 Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through Stop. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
 

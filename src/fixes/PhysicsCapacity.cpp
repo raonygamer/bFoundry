@@ -85,7 +85,7 @@ namespace foundry::fixes
             GAllocation Pages;                         ///< Live guest pointers stay fixed for the entire mission.
             GPointer<PhysicsSolver> Solver;            ///< The solver backed by Pages.
             PhysicsBudget Capacity;                    ///< Current pool sizes.
-            PhysicsBudget Requested;                   ///< Minimums requested by mods or observed under load.
+            PhysicsBudget Requested;                   ///< Minimums observed under load.
             PhysicsPool<CharacterCollider> Characters; ///< Characters beyond the inline records.
             PhysicsPool<PropCollider> Props;           ///< Dynamic props beyond the inline records.
             std::span<GPointer<void>> Owners;          ///< Extension of the original body owner table.
@@ -540,11 +540,6 @@ namespace foundry::fixes
                 context.ContinueAt(Apply.Address);
             }
         });
-    }
-
-    bool PhysicsCapacity::Request(std::uint32_t characters, std::uint32_t props) noexcept
-    {
-        return Current && Current->Requested.Request(characters, props);
     }
 
     std::uint32_t PhysicsCapacity::GetCharacterCapacity(const PhysicsSystem& system) noexcept
