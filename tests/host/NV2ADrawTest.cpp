@@ -1,7 +1,7 @@
 #include "Check.hpp"
 
 #include <foundry/host/nv2a/PrimitiveAssembly.hpp>
-#include <foundry/host/nv2a/TextureFormat.hpp>
+#include <foundry/host/texture/TextureFormat.hpp>
 
 #include <cstring>
 #include <vector>
@@ -12,10 +12,10 @@ namespace foundry::host::tests
     {
         const TestCase Swizzle("Swizzled textures unswizzle in Morton order", []
         {
-            const nv2a::SwizzleMasks square = nv2a::GetSwizzleMasks(4, 4, 1);
+            const texture::SwizzleMasks square = texture::GetSwizzleMasks(4, 4, 1);
             RUNNER_CHECK(square.X == 0x5 && square.Y == 0xA && square.Z == 0);
             // Wider than high: the extra width's bits follow the interleaved ones.
-            const nv2a::SwizzleMasks wide = nv2a::GetSwizzleMasks(8, 2, 1);
+            const texture::SwizzleMasks wide = texture::GetSwizzleMasks(8, 2, 1);
             RUNNER_CHECK(wide.X == 0xD && wide.Y == 0x2);
 
             // A 4 by 4 A8R8G8B8 texture whose texels hold their Morton offset.
@@ -25,9 +25,9 @@ namespace foundry::host::tests
                 swizzled[i] = i;
             }
             std::vector<std::uint32_t> out;
-            const auto info = nv2a::GetTextureFormatInfo(0x06);
+            const auto info = texture::GetTextureFormatInfo(0x06);
             RUNNER_CHECK(info.has_value());
-            nv2a::DecodeLevel(*info, std::as_bytes(std::span(swizzled)), 4, 4, 1, 0, {}, out);
+            texture::DecodeLevel(*info, std::as_bytes(std::span(swizzled)), 4, 4, 1, 0, {}, out);
             // (1, 0) is offset 1, (0, 1) offset 2, (3, 3) offset 15.
             RUNNER_CHECK(out[1] == 1 && out[4] == 2 && out[15] == 15 && out[2] == 4);
         });
@@ -36,11 +36,11 @@ namespace foundry::host::tests
         {
             const std::uint16_t texel = 0xF800; // R5G6B5 red
             std::vector<std::uint32_t> out;
-            nv2a::DecodeLevel(*nv2a::GetTextureFormatInfo(0x11), std::as_bytes(std::span(&texel, 1)), 1, 1, 1, 2, {}, out);
+            texture::DecodeLevel(*texture::GetTextureFormatInfo(0x11), std::as_bytes(std::span(&texel, 1)), 1, 1, 1, 2, {}, out);
             RUNNER_CHECK(out[0] == 0xFFFF0000);
             const std::uint8_t index = 2;
             const std::uint32_t palette[3] = { 0, 0, 0x80123456 };
-            nv2a::DecodeLevel(*nv2a::GetTextureFormatInfo(0x0B), std::as_bytes(std::span(&index, 1)), 1, 1, 1, 0, palette, out);
+            texture::DecodeLevel(*texture::GetTextureFormatInfo(0x0B), std::as_bytes(std::span(&index, 1)), 1, 1, 1, 0, palette, out);
             RUNNER_CHECK(out[0] == 0x80123456);
         });
 
@@ -49,7 +49,7 @@ namespace foundry::host::tests
             // Color 0 white, color 1 black, every texel index 1 but the first, which is 0.
             const std::uint8_t block[8] = { 0xFF, 0xFF, 0x00, 0x00, 0x54, 0x55, 0x55, 0x55 };
             std::vector<std::uint32_t> out;
-            nv2a::DecodeLevel(*nv2a::GetTextureFormatInfo(0x0C), std::as_bytes(std::span(block)), 4, 4, 1, 0, {}, out);
+            texture::DecodeLevel(*texture::GetTextureFormatInfo(0x0C), std::as_bytes(std::span(block)), 4, 4, 1, 0, {}, out);
             RUNNER_CHECK(out[0] == 0xFFFFFFFF && out[1] == 0xFF000000 && out[15] == 0xFF000000);
         });
 

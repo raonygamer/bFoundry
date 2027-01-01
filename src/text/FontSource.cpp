@@ -1,6 +1,6 @@
 #include <foundry/text/FontSource.hpp>
 
-#include <foundry/host/nv2a/TextureFormat.hpp>
+#include <foundry/host/texture/TextureFormat.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -152,11 +152,11 @@ namespace foundry::text
     {
         if (Pixels.empty() && !blocks.empty())
         {
-            const std::optional<foundry::host::nv2a::TextureFormatInfo> info = foundry::host::nv2a::GetTextureFormatInfo(DXT3Format);
+            const std::optional<foundry::host::texture::TextureFormatInfo> info = foundry::host::texture::GetTextureFormatInfo(DXT3Format);
             std::vector<std::uint32_t> texels;
             if (info)
             {
-                foundry::host::nv2a::DecodeLevel(*info, blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
+                foundry::host::texture::DecodeLevel(*info, blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
             }
             // Blue first, as BitmapPixel is.
             Pixels.resize(texels.size());

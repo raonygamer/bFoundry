@@ -51,7 +51,8 @@ target_sources(bFoundry PRIVATE
     src/host/nv2a/PrimitiveAssembly.cpp
     src/host/nv2a/ShaderCache.cpp
     src/host/nv2a/TextureCache.cpp
-    src/host/nv2a/TextureFormat.cpp
+    src/host/texture/TextureFormat.cpp
+    src/host/texture/Shape.cpp
     src/host/nv2a/VertexCache.cpp
     src/host/platform/AudioInput.cpp
     src/host/platform/AudioOutput.cpp

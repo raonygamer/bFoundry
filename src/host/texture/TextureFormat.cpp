@@ -2,12 +2,12 @@
 // Copyright (c) 2015 Jannik Vogel, Copyright (c) 2013 espes, Copyright (c) 2007-2010 The
 // Nouveau Project, licensed under the GNU LGPL 2 or later.
 
-#include <foundry/host/nv2a/TextureFormat.hpp>
+#include <foundry/host/texture/TextureFormat.hpp>
 
 #include <algorithm>
 #include <cstring>
 
-namespace foundry::host::nv2a
+namespace foundry::host::texture
 {
     namespace
     {

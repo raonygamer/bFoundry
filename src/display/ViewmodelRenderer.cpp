@@ -2,6 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
@@ -121,6 +122,7 @@ namespace foundry::display
         /// A prepared draw with no borrowed references to the scene provider.
         struct Submission
         {
+            render::TextureBinding Base; ///< Base image for this mesh.
             const black::DrawMesh* Mesh; ///< Borrowed until the end of the list hook.
             graphics::Instance Object;   ///< Animated object to draw.
         };
@@ -132,6 +134,7 @@ namespace foundry::display
         render::Renderer& Recorder;                                                     ///< Device resource owner.
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
+        MaterialImages Images;                                                          ///< Resident title textures.
         render::DrawCall Draw;                                                          ///< Pipeline and bindings reused for each strip.
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         std::vector<Geometry> Strips;                                                   ///< Geometry in list order.
@@ -149,6 +152,7 @@ namespace foundry::display
         State(host::Context& session, graphics::Composition& composition) :
             Recorder(*session.Renderer),
             Composition(composition),
+            Images(Recorder, Watch),
             Hooks(*session.Runner.Machine)
         {
             if (session.Options.WriteTracking)
@@ -259,12 +263,15 @@ namespace foundry::display
             const auto& material = *reinterpret_cast<const black::SkinMaterial*>(entry.Material.Get());
             if (material.Joints <= 0)
                 continue;
+            const auto base = data.Images.Bind(material.Base);
+            if (!base.Texture)
+                continue;
             const auto count = static_cast<std::size_t>(material.Joints);
             const PoseKey key = { material.Skeleton.GetAddress(), material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
             const auto active = std::span(data.Actors).first(used);
             if (const auto it = std::ranges::find(active, key, &Actor::Key); it != active.end())
             {
-                data.Pending.push_back({ &mesh, it->Object });
+                data.Pending.push_back({ base, &mesh, it->Object });
                 continue;
             }
             if (!Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
@@ -296,8 +303,9 @@ namespace foundry::display
             else if (!owner.Update(actor.Object, pose))
                 continue;
             ++used;
-            data.Pending.push_back({ &mesh, actor.Object });
+            data.Pending.push_back({ base, &mesh, actor.Object });
         }
+        data.Images.EndFrame();
         while (data.Actors.size() > used)
         {
             static_cast<void>(owner.Destroy(data.Actors.back().Object));
@@ -316,6 +324,7 @@ namespace foundry::display
         std::size_t submitted = 0;
         for (const auto& item : data.Pending)
         {
+            draw.Textures[0] = item.Base;
             const auto& mesh = *item.Mesh;
             for (const auto& strip : std::span(mesh.Strips.Get(), static_cast<std::size_t>(mesh.Count)))
             {

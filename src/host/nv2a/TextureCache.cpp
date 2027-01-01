@@ -14,8 +14,6 @@ namespace foundry::host::nv2a
     {
         /// Physical mapping base added to the contiguous palette offset.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
-        /// Byte alignment of the start of each cube face.
-        constexpr std::size_t CubeFaceAlignment = 128;
         /// Frames without a draw before an entry is evicted.
         constexpr std::uint64_t Lifetime = 600;
 
@@ -56,56 +54,6 @@ namespace foundry::host::nv2a
         }
     }
 
-    std::optional<TextureCache::Shape> TextureCache::ShapeOf(const TextureStageState& stage)
-    {
-        const std::optional<TextureFormatInfo> info = GetTextureFormatInfo(stage.Format >> 8 & 0xFF);
-        if (!info)
-        {
-            return std::nullopt;
-        }
-        const bool cube = stage.Format & 0x4;
-        const std::uint32_t dimensions = stage.Format >> 4 & 0xF;
-        Shape shape{
-            .Info = *info,
-            .Type = stage.GetType(),
-            .Width = 1u << (stage.Format >> 20 & 0xF),
-            .Height = 1u << (stage.Format >> 24 & 0xF),
-            .Depth = dimensions == 3 ? 1u << (stage.Format >> 28 & 0xF) : 1u,
-            .Levels = std::max(stage.Format >> 16 & 0xF, 1u),
-            .Faces = cube ? 6u : 1u,
-            .Pitch = 0,
-            .FaceBytes = 0,
-            .TotalBytes = 0,
-        };
-        if (info->Layout == TextureLayout::Linear)
-        {
-            shape.Width = stage.ImageRect >> 16;
-            shape.Height = stage.ImageRect & 0xFFFF;
-            shape.Levels = 1;
-            shape.Pitch = stage.Control1 >> 16;
-            if (shape.Type != render::TextureType::Texture2D || shape.Width == 0 || shape.Height == 0 || shape.Pitch == 0)
-            {
-                return std::nullopt;
-            }
-            shape.FaceBytes = std::size_t{ shape.Pitch } * shape.Height;
-            shape.TotalBytes = shape.FaceBytes;
-            return shape;
-        }
-        // Levels stop at 1 by 1.
-        const std::uint32_t largest = std::max({ shape.Width, shape.Height, shape.Depth });
-        shape.Levels = std::min(shape.Levels, static_cast<std::uint32_t>(std::bit_width(largest)));
-        for (std::uint32_t level = 0; level < shape.Levels; level++)
-        {
-            shape.FaceBytes += LevelBytes(*info, std::max(shape.Width >> level, 1u), std::max(shape.Height >> level, 1u), std::max(shape.Depth >> level, 1u));
-        }
-        if (cube)
-        {
-            shape.FaceBytes = (shape.FaceBytes + CubeFaceAlignment - 1) / CubeFaceAlignment * CubeFaceAlignment;
-        }
-        shape.TotalBytes = shape.FaceBytes * shape.Faces;
-        return shape;
-    }
-
     bool TextureCache::AddProvider(TextureProvider& provider)
     {
         std::lock_guard lock(providerMutex);
@@ -140,10 +88,10 @@ namespace foundry::host::nv2a
         return hash;
     }
 
-    std::uint64_t TextureCache::HashContents(const TextureStageState& stage, const Shape& shape) const
+    std::uint64_t TextureCache::HashContents(const TextureStageState& stage, const texture::Shape& shape) const
     {
         std::span<const std::uint32_t> colors;
-        if (shape.Info.Encoding == TexelEncoding::I8)
+        if (shape.Info.Encoding == texture::TexelEncoding::I8)
         {
             colors = { bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu)), 256u >> (stage.Palette >> 2 & 3) };
         }
@@ -213,48 +161,26 @@ namespace foundry::host::nv2a
         return true;
     }
 
-    bool TextureCache::IsChanged(const TextureStageState& stage, const Shape& shape, Entry& entry)
+    bool TextureCache::IsChanged(const TextureStageState& stage, const texture::Shape& shape, Entry& entry)
     {
         bool changed = watch.IsChanged(stage.Address, shape.TotalBytes, entry.Texels);
-        if (shape.Info.Encoding == TexelEncoding::I8)
+        if (shape.Info.Encoding == texture::TexelEncoding::I8)
         {
             changed |= watch.IsChanged(PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
         }
         return changed;
     }
 
-    void TextureCache::Upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture)
+    void TextureCache::Upload(const TextureStageState& stage, const texture::Shape& shape, render::TextureHandle texture)
     {
         const auto* base = bjit::guest::ToPointer<const std::byte>(stage.Address);
-        const bool passThrough = shape.Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;
         palette.clear();
-        if (shape.Info.Encoding == TexelEncoding::I8)
+        if (shape.Info.Encoding == texture::TexelEncoding::I8)
         {
             const auto* paletteColors = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
             palette.assign(paletteColors, paletteColors + (256u >> (stage.Palette >> 2 & 3)));
         }
-        for (std::uint32_t face = 0; face < shape.Faces; face++)
-        {
-            std::size_t offset = face * shape.FaceBytes;
-            for (std::uint32_t level = 0; level < shape.Levels; level++)
-            {
-                const std::uint32_t width = std::max(shape.Width >> level, 1u);
-                const std::uint32_t height = std::max(shape.Height >> level, 1u);
-                const std::uint32_t depth = std::max(shape.Depth >> level, 1u);
-                const std::size_t bytes = shape.Info.Layout == TextureLayout::Linear ? shape.FaceBytes : LevelBytes(shape.Info, width, height, depth);
-                const std::span<const std::byte> source(base + offset, bytes);
-                if (passThrough)
-                {
-                    renderer.UpdateTexture(texture, level, face, source, (width + 3) / 4 * shape.Info.Bytes);
-                }
-                else
-                {
-                    DecodeLevel(shape.Info, source, width, height, depth, shape.Pitch, palette, decoded);
-                    renderer.UpdateTexture(texture, level, face, std::as_bytes(std::span(decoded)), width * 4);
-                }
-                offset += bytes;
-            }
-        }
+        static_cast<void>(shape.Upload(renderer, texture, { base, shape.TotalBytes }, palette, decoded));
     }
 
     std::optional<std::uint64_t> TextureCache::FindFingerprint(const TextureStageState& stage) const noexcept
@@ -275,7 +201,7 @@ namespace foundry::host::nv2a
             return entry.Result;
         }
         entry.CheckedFrame = frame;
-        const std::optional<Shape> shape = ShapeOf(stage);
+        const std::optional<texture::Shape> shape = texture::Shape::FromFormat(stage.Format, { stage.ImageRect >> 16, stage.ImageRect & 0xFFFF }, stage.Control1 >> 16);
         if (!shape)
         {
             if (inserted)
@@ -297,7 +223,7 @@ namespace foundry::host::nv2a
         if (!changed && entry.Revision == observed)
             return entry.Result;
         entry.Revision = observed;
-        if (observed && shape->Type == render::TextureType::Texture2D && shape->Info.Layout != TextureLayout::Linear && Supply(entry, stage.Format, changed))
+        if (observed && shape->Type == render::TextureType::Texture2D && shape->Info.Layout != texture::TextureLayout::Linear && Supply(entry, stage.Format, changed))
             return entry.Result;
         if (entry.Override)
         {
@@ -311,30 +237,10 @@ namespace foundry::host::nv2a
         }
         if (inserted)
         {
-            const bool passThrough = shape->Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;
-            render::Format format = render::Format::BGRA8;
-            if (passThrough)
-            {
-                if (shape->Info.Encoding == TexelEncoding::DXT1)
-                {
-                    format = render::Format::BC1;
-                }
-                else
-                {
-                    format = shape->Info.Encoding == TexelEncoding::DXT3 ? render::Format::BC2 : render::Format::BC3;
-                }
-            }
             entry.Result = {
-                .Texture = renderer.CreateTexture({
-                    .Type = shape->Type,
-                    .Size = { shape->Width, shape->Height },
-                    .Depth = shape->Depth,
-                    .Levels = shape->Levels,
-                    .PixelFormat = format,
-                    .TitleAddress = stage.Address,
-                }),
+                .Texture = renderer.CreateTexture(shape->Describe(renderer.GetCapabilities(), stage.Address)),
                 .Type = shape->Type,
-                .Kind = stage.GetKind(shape->Info.Layout == TextureLayout::Linear),
+                .Kind = stage.GetKind(shape->Info.Layout == texture::TextureLayout::Linear),
                 .Size = { shape->Width, shape->Height },
             };
         }

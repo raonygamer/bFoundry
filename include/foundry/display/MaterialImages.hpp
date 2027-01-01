@@ -1,0 +1,51 @@
+#pragma once
+
+#include <foundry/black/DrawTexture.hpp>
+#include <foundry/host/render/Renderer.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
+#include <foundry/host/texture/Shape.hpp>
+
+#include <unordered_map>
+
+namespace foundry::display
+{
+    /// Device images owned by a title display list. Title addresses are keys only between frames.
+    class FOUNDRY_API MaterialImages
+    {
+    public:
+        /// @param recorder Renderer receiving texture uploads before the first draw using them.
+        /// @param tracker Shared physical-memory write observations.
+        MaterialImages(host::render::Renderer& recorder, host::support::MemoryWatch& tracker) noexcept;
+        /// Schedule retirement of all remaining device images.
+        ~MaterialImages();
+        MaterialImages(const MaterialImages&) = delete;
+        MaterialImages& operator=(const MaterialImages&) = delete;
+
+        /// Resolve an immutable texture from a material during list preparation.
+        /// @param image Title texture valid for this list.
+        /// @return Resident binding or an empty texture for an unrecognized allocation.
+        host::render::TextureBinding Bind(GPointer<const black::DrawTexture> image);
+        /// Retire images outside the recent working set after finishing the list.
+        void EndFrame();
+
+    private:
+        /// One physical allocation, including independent palette changes.
+        struct Entry
+        {
+            std::uint32_t Format = 0;                       ///< Shape and encoding.
+            std::uint32_t Data = 0;                         ///< Physical byte offset.
+            host::texture::Shape Shape = {};                ///< Mip layout computed on allocation.
+            host::render::TextureHandle Image;              ///< Current device storage.
+            host::support::MemoryWatch::RangeState Texels;  ///< Image write generations.
+            host::support::MemoryWatch::RangeState Palette; ///< Palette write generations.
+            std::uint64_t Hash = 0;                         ///< Pixel fingerprint used when tracking is unavailable.
+            std::uint64_t PaletteHash = 0;                  ///< Palette fingerprint.
+            std::uint64_t Frame = 0;                        ///< Last frame that used this allocation.
+        };
+
+        host::render::Renderer& renderer;                       ///< Owner of the recording stream.
+        host::support::MemoryWatch& watch;                      ///< Shared across title resource types.
+        std::unordered_map<bjit::guest::Address, Entry> images; ///< Resident material records.
+        std::vector<std::uint32_t> scratch;                     ///< Reused only for formats the backend cannot sample directly.
+    };
+}

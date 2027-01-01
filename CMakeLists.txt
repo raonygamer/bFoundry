@@ -154,6 +154,7 @@ add_library(bFoundry SHARED
     src/display/RenderResolution.cpp
     src/display/SceneView.cpp
     src/display/FrameSetup.cpp
+    src/display/MaterialImages.cpp
     src/display/Skinning.cpp
     src/display/ViewmodelRenderer.cpp
     src/events/EventBus.cpp

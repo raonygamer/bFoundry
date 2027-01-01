@@ -61,6 +61,8 @@ namespace black
         std::uint8_t Kind; ///< Index in the display's material dispatch table.
     };
 
+    struct DrawTexture;
+
     /// First-person skin data used by material kind seven.
     /// @note USA 0x1716F0 calls 0x16F420, which reads the three pointers at +8 through +0x10,
     ///       sign extends the count at +0x18 and advances the inverse bind array by 64 bytes.
@@ -68,7 +70,8 @@ namespace black
     struct SkinMaterial
     {
         DrawMaterial Header;                       ///< Kind seven on the verified path.
-        Padding<7> Unknown1;                       ///< Material-specific fields before the palette.
+        Padding<3> Unknown1;                       ///< Material flags.
+        GPointer<const DrawTexture> Base;          ///< USA 0x17186F binds this texture to the first sampler.
         GPointer<const DrawTransform> Skeleton;    ///< Animated matrices indexed by Remap.
         GPointer<const std::uint32_t> Remap;       ///< Skeleton index for each palette slot.
         GPointer<const DrawTransform> InverseBind; ///< Bind correction in palette order.
@@ -77,7 +80,7 @@ namespace black
         Padding<3> Unknown19;                      ///< Unmapped tail.
     };
 
-    static_assert(sizeof(SkinMaterial) == 0x1C && offsetof(SkinMaterial, Skeleton) == 8 && offsetof(SkinMaterial, Remap) == 0xC && offsetof(SkinMaterial, InverseBind) == 0x10 && offsetof(SkinMaterial, Joints) == 0x18);
+    static_assert(sizeof(SkinMaterial) == 0x1C && offsetof(SkinMaterial, Base) == 4 && offsetof(SkinMaterial, Skeleton) == 8 && offsetof(SkinMaterial, Remap) == 0xC && offsetof(SkinMaterial, InverseBind) == 0x10 && offsetof(SkinMaterial, Joints) == 0x18);
 
     /// Interleaved first-person vertex data used without conversion by the native skin pipeline.
     /// @note USA declaration at 0x289D54, used at 0x1785A3 for the program at 0x2A8FA8.

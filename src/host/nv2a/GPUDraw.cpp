@@ -559,8 +559,8 @@ namespace foundry::host::nv2a
                 continue;
             }
             const auto state = TextureStageState::Capture(kelvin, stage);
-            const std::optional<TextureFormatInfo> info = GetTextureFormatInfo(state.Format >> 8 & 0xFF);
-            const bool linear = info && info->Layout == TextureLayout::Linear;
+            const std::optional<texture::TextureFormatInfo> info = texture::GetTextureFormatInfo(state.Format >> 8 & 0xFF);
+            const bool linear = info && info->Layout == texture::TextureLayout::Linear;
             render::TextureBinding& binding = call.Textures[stage];
             binding.Type = state.GetType();
             TextureKind kind = state.GetKind(linear);

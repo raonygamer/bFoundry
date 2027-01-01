@@ -9,8 +9,8 @@
 #include <vector>
 
 /// @file
-/// NV2A texture formats converted to BGRA8 or passed to the renderer as compressed blocks.
-namespace foundry::host::nv2a
+/// Title texture formats converted to BGRA8 or passed to the renderer as compressed blocks.
+namespace foundry::host::texture
 {
     /// Physical arrangement of a texture level in title memory.
     enum class TextureLayout : std::uint8_t
@@ -60,7 +60,7 @@ namespace foundry::host::nv2a
         std::uint32_t Bytes;
     };
 
-    /// Decodes the color field of NV097_SET_TEXTURE_FORMAT.
+    /// Decodes the color field of a title texture header.
     ///
     /// @param color Extracted color format number.
     /// @return Storage description, or no value for an unsupported code.

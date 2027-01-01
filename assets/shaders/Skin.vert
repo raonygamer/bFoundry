@@ -3,12 +3,12 @@
 
 #include "foundry/display/Skinning.glsl"
 
-layout(location = 0) out vec3 normal;
+layout(location = 0) out vec2 uv;
 
 void main()
 {
     FoundryInstance object = FoundryObject();
     vec3 position = SkinTransform(object.Current, object.Joints, vec4(skinPosition, 1.0));
     gl_Position = foundryView.Clip * FoundryPosition(object.Current, position);
-    normal = SkinTransform(object.Current, object.Joints, vec4(SkinNormal(), 0.0));
+    uv = skinUV;
 }

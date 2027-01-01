@@ -3,10 +3,10 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/host/nv2a/Kelvin.hpp>
-#include <foundry/host/nv2a/TextureFormat.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/host/shader/nv2a/FragmentShaderTranslator.hpp>
 #include <foundry/host/support/MemoryWatch.hpp>
+#include <foundry/host/texture/Shape.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -211,47 +211,26 @@ namespace foundry::host::nv2a
             std::uint64_t UsedFrame = 0;                      ///< Last frame in which a draw requested the texture.
         };
 
-        /// Source memory layout and renderer dimensions computed from a stage key.
-        struct Shape
-        {
-            TextureFormatInfo Info;   ///< Supported format description.
-            render::TextureType Type; ///< Renderer texture type selected by dimensionality and the cube flag.
-            std::uint32_t Width;      ///< Width of the largest level in texels.
-            std::uint32_t Height;     ///< Height of the largest level in texels.
-            std::uint32_t Depth;      ///< Number of depth slices at the largest level.
-            std::uint32_t Levels;     ///< Level count limited by the largest dimension, one for linear textures.
-            std::uint32_t Faces;      ///< Six for a cube map and one for other textures.
-            std::uint32_t Pitch;      ///< Linear row pitch in bytes, zero for other layouts.
-            std::size_t FaceBytes;    ///< Byte extent of one mip chain including cube face alignment.
-            std::size_t TotalBytes;   ///< Byte range covering every face and its padding.
-        };
-
-        /// Determines upload dimensions and the byte range to observe.
-        ///
-        /// @param stage Texture method values for this stage.
-        /// @return No value for unknown formats or a linear texture without nonzero 2D dimensions and pitch,
-        ///         otherwise the decoded shape.
-        static std::optional<Shape> ShapeOf(const TextureStageState& stage);
         /// Fingerprints the full allocation including an indexed texture's palette.
         ///
         /// @param stage Addresses of the texture and any palette in readable title memory.
         /// @param shape Layout derived from these stage words.
         /// @return Combined content hash used to confirm a write changed the data.
-        std::uint64_t HashContents(const TextureStageState& stage, const Shape& shape) const;
+        std::uint64_t HashContents(const TextureStageState& stage, const texture::Shape& shape) const;
         /// Updates the entry's observations of both texels and any palette.
         ///
         /// @param stage Source addresses and palette description.
         /// @param shape Byte ranges determined from the stage.
         /// @param entry Cache record receiving the current observations.
         /// @return True when contents may have changed, including unavailable tracking.
-        bool IsChanged(const TextureStageState& stage, const Shape& shape, Entry& entry);
+        bool IsChanged(const TextureStageState& stage, const texture::Shape& shape, Entry& entry);
         /// Uploads every face and level, preserving compressed blocks when supported and decoding to BGRA8
         /// otherwise.
         ///
         /// @param stage Title source and optional palette.
         /// @param shape Level, face and alignment information for this upload.
         /// @param texture Existing renderer destination matching the layout.
-        void Upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture);
+        void Upload(const TextureStageState& stage, const texture::Shape& shape, render::TextureHandle texture);
 
         /// Attempts a new provider upload, preserving an unchanged selection.
         ///
