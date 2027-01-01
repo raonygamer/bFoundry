@@ -2,7 +2,7 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-This branch uses runtime ABI 3 and mod API 68. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+This branch uses runtime ABI 3 and mod API 69. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
@@ -52,7 +52,7 @@ bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/release
 
 ## Mods
 
-Mod ABI 68 removes custom model loading, weapon and ammunition registration, extra actor pools and scene draw callbacks. Mods using those features require source changes. Set `api_version` to 68, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
+Mod ABI 69 on this branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention and mission script editing. Mods using those features require source changes. Set `api_version` to 69, rebuild native mods against this SDK and add a unique snake_case `namespace` to the manifest. The build reads this field into `FOUNDRY_MOD_NAMESPACE`. Pass that constant as the fifth field of `ModModule` after the Stop callback. The loader checks the compiled namespace against the installed package before it starts the mod.
 
 Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through Stop. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
 
@@ -123,8 +123,6 @@ Once its `Start` has called `foundry::Mod::Initialize(context)`, a mod works wit
 - `GAllocator` ([include/foundry/GAllocator.hpp](include/foundry/GAllocator.hpp)) allocates and frees on the game's heap, through `black::Allocator::Malloc`, `Realloc` and `Free`, for memory the game takes as its own.
 
 A mod gives and reads translated texts through the runtime's `I18n` ([include/foundry/I18n.hpp](include/foundry/I18n.hpp)), `foundry::GetRuntime().GetTexts()`: `Attach(context.ID, context.Directory)` gives it a source for its keys, named after its ID as `my-mod/greeting`, and their translations, from code or from a JSON file in its package, kept until the source is destroyed; `Text`, `Caption` and `Resource` read them in the language shown, and `GetRevision` changes as it does. Patterns name their arguments as `{count}`.
-
-[Unit scripts](docs/unit-scripts.md) let multiple mods extend an encounter before BLACK creates its objects. The runtime preserves the original trigger links and keeps added records alive through checkpoint retries.
 
 [The player's HUD](docs/hud.md) has its health and weapon panels as native scenes, which mods can restyle, move, replace and add to as the HUD is built.
 

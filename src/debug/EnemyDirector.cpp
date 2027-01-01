@@ -5,6 +5,7 @@
 #include <foundry/black/CharacterModels.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Physics.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
@@ -489,6 +490,14 @@ namespace foundry::debug
         {
             return std::nullopt;
         }
+        // BLACK has fewer character colliders than actor records. Leave the factory
+        // untouched when a debug spawn would have no physical registration.
+        const auto* system = black::PhysicsSystem::Current ? black::PhysicsSystem::Get() : nullptr;
+        if (!system || !std::ranges::contains(system->Used, 0) || !system->Active)
+            return std::nullopt;
+        const auto& solver = *system->Active;
+        if (!solver.World || !solver.World->FreeBodies || solver.AssemblyCount >= solver.AssemblyCapacity || solver.FixtureCount >= solver.FixtureCapacity)
+            return std::nullopt;
         summoning.store(true, std::memory_order_relaxed);
         const GPointer<black::Character> actor = black::CharacterSpawn::Create(point->Object.Links.As<void>(), point->Object.LinkCount, point->Group, point->Tag, GPointer<std::uint32_t>::Of(&manager->SpawnContext), point->Definition, point->Data, point->Order[0], point->Order[1]);
         summoning.store(false, std::memory_order_relaxed);

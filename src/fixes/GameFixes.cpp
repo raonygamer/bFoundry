@@ -5,19 +5,14 @@
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
 #include <foundry/fixes/GlowHistory.hpp>
-#include <foundry/fixes/LedgeClimb.hpp>
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
-#include <foundry/fixes/Passages.hpp>
 #include <foundry/fixes/Physics.hpp>
-#include <foundry/fixes/PhysicsCapacity.hpp>
 #include <foundry/fixes/PoolRelease.hpp>
 #include <foundry/fixes/ProfileMessages.hpp>
 #include <foundry/fixes/SoundCountdowns.hpp>
 #include <foundry/fixes/StreamSlots.hpp>
-#include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/fixes/Weapons.hpp>
-#include <foundry/script/UnitLoader.hpp>
 
 namespace foundry::fixes
 {
@@ -30,15 +25,10 @@ namespace foundry::fixes
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);
         EmptyPoolsAfterFrames(hooks);
-        PhysicsCapacity::Install(hooks);
-        UnitResidency::Install(hooks);
-        Passages::Install(hooks);
-        LedgeClimb::Install(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
         ResetGlowOnViewmodelChange(hooks);
-        script::ObserveUnits(hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::Install(hooks))
         {
