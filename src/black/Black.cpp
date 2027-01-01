@@ -3,7 +3,6 @@
 #include <foundry/black/Equipment.hpp>
 #include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
-#include <foundry/black/PickupModel.hpp>
 #include <foundry/black/ProjectilePool.hpp>
 #include <foundry/black/PropAction.hpp>
 #include <foundry/black/SceneEffects.hpp>
@@ -105,8 +104,6 @@ namespace black
     constinit decltype(Resources::FindTexture) Resources::FindTexture = { "Resources::findTexture", Stdcall, { { 0x001FBCE0 }, "51 A1 ? ? ? ? 8B 88 E4 0D 00 00 53 55 56 8B 34 CD ? ? ? ? 57 E8 ? ? ? ? 8B 7C 24 18 8B 1D ? ? ? ? 3B C6" } };
     /// @note ESI holds the dictionary, 0x14B77 calls the model fixup for each entry.
     constinit decltype(ModelDictionary::RelocateModels) ModelDictionary::RelocateModels = { "ModelDictionary::relocateModels", Cdecl, { { 0x00014B50 }, "53 8B C6 E8 ? ? ? ? 8B 46 08 33 DB 85 C0 7E 28 55 57" } };
-    /// @note ECX points at an Xbox resource with a relative Data field and optional surfaces at +0x14.
-    constinit decltype(PickupTexture::Relocate) PickupTexture::Relocate = { "PickupTexture::relocate", Cdecl, { { 0x000B2940 }, "8B 11 8B 41 04 81 E2 00 00 07 00 03 C1 81 FA 00 00 02 00 74 05 25 FF" } };
     /// @note Searches the eleven geometry dictionaries at +0xC90.
     constinit decltype(Resources::FindModel) Resources::FindModel = { "Resources::findModel", Stdcall, { { 0x001F83E0 }, "51 A1 ? ? ? ? 8B 88 E4 0D 00 00 53 55 56 8B 34 CD ? ? ? ? 57 E8 ? ? ? ? 8B 6C 24 20 8B 5C 24 1C 3B C6 8B 74 24 18 0F 94 44 24 13 33 FF 81 C6 90 0C 00 00" } };
     /// @note The character's ground probe calls it at 0x1DF6AA and tests AL.
@@ -864,7 +861,6 @@ namespace black
             &Resources::FindModel,
             &Resources::FindTexture,
             &ModelDictionary::RelocateModels,
-            &PickupTexture::Relocate,
             &LookController::Message,
             &LookController::Enter,
             &LookController::ReadInput,

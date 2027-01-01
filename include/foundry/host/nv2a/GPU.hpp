@@ -31,20 +31,6 @@
 
 namespace foundry::host::nv2a
 {
-    /// Observes scene draws on the NV2A thread before playback receives their state.
-    class SceneObserver : public render::PassObserver
-    {
-    public:
-        /// @param registers Current method and vertex constant values.
-        /// @param fragment Fragment shader for this draw.
-        /// @param call Borrowed geometry and pipeline. Only per-draw state may be adjusted.
-        virtual void SceneDraw(const Kelvin& registers, const shader::nv2a::FragmentShaderKey& fragment, render::DrawCall& call) noexcept = 0;
-        /// @param data Marker supplied by this observer on the title thread.
-        /// @return Completed snapshot including recording-side data, valid until the next draw or marker.
-        /// @note Return an empty span for a nonempty marker to consume it without closing the render pass.
-        virtual std::span<const std::byte> RecordMarker(std::span<const std::byte> data) noexcept = 0;
-    };
-
     /// Values and region for clearing selected aspects of the bound surfaces.
     struct ClearRequest
     {
@@ -276,23 +262,6 @@ namespace foundry::host::nv2a
             sceneSampling.store(policy, std::memory_order_release);
         }
 
-        /// Whether the observer prepares draws or consumes the prepared geometry.
-        enum class SceneStage
-        {
-            Prepare, ///< Adjust per-draw data before capture.
-            Capture, ///< Read the final draw, including any replaced uniforms.
-        };
-
-        /// Attaches at SceneStage::Prepare.
-        /// @param observer Observer retained until DetachScene.
-        /// @return False for a duplicate observer or when all slots are occupied.
-        bool AttachScene(SceneObserver& observer) noexcept;
-        /// @param observer Observer retained until DetachScene.
-        /// @param stage Preparation runs before capture regardless of registration order.
-        /// @return False for a duplicate observer or when both slots are occupied.
-        bool AttachScene(SceneObserver& observer, SceneStage stage) noexcept;
-        /// @param observer Previously attached observer. Drain the GPU thread before destroying it.
-        void DetachScene(SceneObserver& observer) noexcept;
         /// @param observer Recipient of the marker on playback.
         /// @param data Bytes captured on the title thread.
         void MarkPass(render::PassObserver& observer, std::span<const std::byte> data);
@@ -725,7 +694,5 @@ namespace foundry::host::nv2a
         bjit::guest::Address lowestTargetAddress = std::numeric_limits<bjit::guest::Address>::max();
         /// Highest starting address among cached target views.
         bjit::guest::Address highestTargetAddress = 0;
-        std::array<std::atomic<SceneObserver*>, 2> sceneObservers = {}; ///< Independent recording observers, read without locks on the GPU thread.
-        std::mutex sceneRegistration;                                   ///< Serializes slot selection and removal outside the draw path.
     };
 }

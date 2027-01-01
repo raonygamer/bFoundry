@@ -17,7 +17,6 @@
 #include <foundry/fixes/StreamSlots.hpp>
 #include <foundry/fixes/UnitResidency.hpp>
 #include <foundry/fixes/Weapons.hpp>
-#include <foundry/game/CharacterDrawing.hpp>
 #include <foundry/script/UnitLoader.hpp>
 
 namespace foundry::fixes
@@ -39,7 +38,6 @@ namespace foundry::fixes
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
         ResetGlowOnViewmodelChange(hooks);
-        game::ObserveCharacters(hooks);
         script::ObserveUnits(hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::Install(hooks))

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <foundry/black/FirstPersonFile.hpp>
 #include <foundry/black/Physics.hpp>
 
 #include <optional>
@@ -25,6 +24,18 @@ namespace black
         MuzzleTransform Local; ///< Animated attachment relative to the model.
         MuzzleTransform World; ///< Animated attachment in world coordinates.
     };
+
+    /// Local transform of an attachment relative to its parent joint.
+    struct SkeletonSocket
+    {
+        std::uint32_t Key;                   ///< Attachment name hash.
+        foundry::Padding<0x10 - 4> Unknown4; ///< Alignment.
+        std::array<float, 4> Rotation;       ///< XYZW quaternion.
+        std::array<float, 3> Position;       ///< Offset in metres.
+        std::uint32_t Parent;                ///< Parent joint.
+    };
+
+    static_assert(sizeof(SkeletonSocket) == 0x30 && offsetof(SkeletonSocket, Parent) == 0x2C);
 
     /// A relocated RCBS attachment table in an animated model.
     /// @note USA 0x9677F selects one eight-byte record per hierarchy.
@@ -108,31 +119,6 @@ namespace black
         std::int32_t Muzzle;                     ///< Negative when the model has no muzzle attachment.
 
         std::array<std::int32_t, 2> Trailing; ///< Last two locator indices.
-
-        /// First-person palms in the animation palette.
-        struct Wrists
-        {
-            unsigned Support; ///< Wrist_lft, after the left twist where present.
-            unsigned Trigger; ///< Wrist_rt, before the weapon and fingers.
-        };
-
-        /// @param count Number of animation matrices.
-        /// @return Both palms for the retail first-person skeletons, or nothing for a different hierarchy.
-        /// @note The Magnum's cylinder precedes the arms. The belt-fed rig omits Joint_wrist_twist.
-        std::optional<Wrists> FirstPersonWrists(std::int16_t count) const noexcept
-        {
-            if (!Joints || count < 40 || count > 47)
-                return std::nullopt;
-            if (count == 47 && Joints[3] == 7 && Joints[4] == 11 && Joints[13] == 17)
-                return Wrists{ 17, 19 };
-            if (Joints[3] != 3 || Joints[4] != 5)
-                return std::nullopt;
-            if (Joints[5] == 7 && Joints[23] == 8)
-                return Wrists{ 7, 8 };
-            if (Joints[6] == 7 && Joints[24] == 9)
-                return Wrists{ 7, 9 };
-            return std::nullopt;
-        }
     };
 
     /// Requests for character animations, including weapons and hit reactions.

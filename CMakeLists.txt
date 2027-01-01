@@ -186,9 +186,7 @@ add_library(bFoundry SHARED
     src/fixes/ContactPreparation.cpp
     src/fixes/Physics.cpp
     src/fixes/PhysicsCapacity.cpp
-    src/black/FirstPersonFile.cpp
     src/black/HUDPanels.cpp
-    src/black/WaveBank.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
     src/black/Physics.cpp
@@ -201,13 +199,9 @@ add_library(bFoundry SHARED
     src/fixes/UnitAmbience.cpp
     src/fixes/UnitNavigation.cpp
     src/fixes/Weapons.cpp
-    src/game/CharacterDrawing.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
-    src/game/Kinematics.cpp
     src/game/NameHash.cpp
-    src/game/PositionalSample.cpp
-    src/game/Posture.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -533,10 +527,8 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-physics-capacity tests/PhysicsCapacityTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-posture tests/PostureTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-clip tests/FirstPersonFileTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-hud-panel tests/HUDPanelTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-aim tests/AimTest.cpp LIBRARIES bFoundry::SDK)

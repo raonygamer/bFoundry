@@ -81,24 +81,13 @@ namespace foundry::host::tests
             }
         });
 
-        /// Consumes the camera update on the recording thread.
-        struct Borders final : nv2a::SceneObserver
+        /// Tracks scene resolution and pass boundaries during playback.
+        struct Borders final : render::PassObserver
         {
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
             std::vector<render::PresentInfo> Pictures;
             bool Replace = false;
-            bool Recorded = false;
-
-            void SceneDraw(const nv2a::Kelvin&, const shader::nv2a::FragmentShaderKey&, render::DrawCall&) noexcept override
-            {
-            }
-
-            std::span<const std::byte> RecordMarker(std::span<const std::byte>) noexcept override
-            {
-                Recorded = true;
-                return {};
-            }
 
             bool ResolveScene(render::Backend&, const render::SceneInfo& scene, const render::PassInfo& target) override
             {
@@ -238,23 +227,9 @@ namespace foundry::host::tests
             gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
             gpu.SetInterface(false);
             std::byte value{ 42 };
-            Borders other;
-            RUNNER_CHECK(gpu.AttachScene(other, nv2a::GPU::SceneStage::Capture));
-            RUNNER_CHECK(!gpu.AttachScene(other));
-            RUNNER_CHECK(gpu.AttachScene(borders));
-            RUNNER_CHECK(!gpu.AttachScene(borders, nv2a::GPU::SceneStage::Capture));
             const auto* current = renderer.GetCurrentPass();
             RUNNER_CHECK(current && current->Color && current->Depth);
             gpu.MarkPass(borders, { &value, 1 });
-            RUNNER_CHECK(borders.Recorded && renderer.GetCurrentPass() == current);
-            RUNNER_CHECK(!other.Recorded);
-            gpu.DetachScene(borders);
-            gpu.MarkPass(other, { &value, 1 });
-            RUNNER_CHECK(other.Recorded && renderer.GetCurrentPass() == current);
-            RUNNER_CHECK(gpu.AttachScene(borders));
-            gpu.DetachScene(other);
-            gpu.DetachScene(borders);
-            renderer.MarkPass(borders, { &value, 1 });
             RUNNER_CHECK(!renderer.GetCurrentPass());
             // Nothing has drawn since, so a second marker refers to the same pass.
             renderer.MarkPass(borders, { &value, 1 });
