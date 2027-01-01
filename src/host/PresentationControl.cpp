@@ -7,8 +7,6 @@
 #include <foundry/host/platform/AudioOutput.hpp>
 #include <foundry/host/platform/Window.hpp>
 #include <foundry/host/render/Renderer.hpp>
-#include <foundry/host/shader/nv2a/DisplayShaders.hpp>
-#include <foundry/host/shader/nv2a/NativeShaders.hpp>
 #include <runner/Log.hpp>
 #include <runner/platform/ThreadName.hpp>
 #include <utility>
@@ -50,26 +48,6 @@ namespace foundry::host
         Watch(stop);
     })
     {
-        // The frames' colours are changed as they are shown, on the renderer's own thread.
-        if (gpu || renderer.GetCapabilities().HDROutput)
-        {
-            const render::ShaderHandle display = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteDisplayVertexShader());
-            if (gpu)
-                renderer.SetColourFilter(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteColourMatrixFragmentShader()));
-            if (renderer.GetCapabilities().HDROutput)
-            {
-                renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
-            }
-        }
-        if (machine.GetDebugger() || direct3D.GetFrameSurface())
-        {
-            const auto vertex = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteNativeVertexShader());
-            const auto fragment = renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteNativeFragmentShader());
-            if (machine.GetDebugger())
-                renderer.SetDirectShaders(vertex, fragment);
-            if (auto* surface = direct3D.GetFrameSurface())
-                surface->SetImageShaders(vertex, fragment);
-        }
     }
 
     PresentationControl::~PresentationControl()

@@ -32,18 +32,4 @@ namespace foundry::host::shader::nv2a
     ///
     /// @return Fragment module in SPIR-V words.
     FOUNDRY_API std::vector<std::uint32_t> WriteCopyFragmentShader();
-    /// Builds the renderer's color filter, preserving the alpha at DisplaySourceBinding.
-    ///
-    /// Three vec4 rows at FragmentConstantsBinding map source RGB to the red, green and blue output channels.
-    /// The first row's fourth component scales per-pixel noise centred on zero, added before the target rounds.
-    ///
-    /// @return Fragment module in SPIR-V words.
-    FOUNDRY_API std::vector<std::uint32_t> WriteColourMatrixFragmentShader();
-    /// Builds the renderer's HDR10 output pass.
-    ///
-    /// The source at DisplaySourceBinding is SDR with gamma 2.2. The pass encodes BT.2020 color with PQ using the
-    /// paper white, optional highlight expansion and peak limit from render::HDROutputConstants.
-    ///
-    /// @return Fragment module in SPIR-V words.
-    FOUNDRY_API std::vector<std::uint32_t> WriteHDR10FragmentShader();
 }

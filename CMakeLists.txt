@@ -81,7 +81,7 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
-foreach(shader IN ITEMS Skin.vert.spv Skin.frag.spv Display.vert.spv Display.frag.spv)
+foreach(shader IN ITEMS Skin.vert.spv Skin.frag.spv Display.vert.spv Display.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
     configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
 endforeach()
 

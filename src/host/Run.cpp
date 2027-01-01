@@ -90,6 +90,51 @@ namespace
 
 namespace foundry::host
 {
+    namespace
+    {
+        /// Load presentation modules once, before the title can record its first frame.
+        /// @param renderer Device owning the modules for this session.
+        /// @param surface Native scene receiving canvas draws, if active.
+        /// @param shaders Runtime package shader directory.
+        /// @param debugging Whether the debugger can draw independently while the title is stopped.
+        /// @return False if a required module could not be loaded.
+        bool InstallOutputShaders(render::Renderer& renderer, render::FrameSurface* surface, const runner::package::Path& shaders, bool debugging)
+        {
+            using render::ShaderStage;
+            const auto display = graphics::LoadShader(renderer, ShaderStage::Vertex, shaders / "Display.vert.spv");
+            const auto filter = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "Display.frag.spv");
+            if (!display || !filter)
+            {
+                runner::LogLine("graphics: missing display shaders");
+                return false;
+            }
+            renderer.SetColourFilter(display, filter);
+            if (renderer.GetCapabilities().HDROutput)
+            {
+                const auto encoder = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "HDR10.frag.spv");
+                if (encoder)
+                    renderer.SetHDREncoder(display, encoder);
+                else
+                    runner::LogLine("graphics: HDR10 shader unavailable, using SDR");
+            }
+            if (surface || debugging)
+            {
+                const auto vertex = graphics::LoadShader(renderer, ShaderStage::Vertex, shaders / "Overlay.vert.spv");
+                const auto fragment = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "Overlay.frag.spv");
+                if (!vertex || !fragment)
+                {
+                    runner::LogLine("graphics: missing overlay shaders");
+                    return false;
+                }
+                if (surface)
+                    surface->SetImageShaders(vertex, fragment);
+                if (debugging)
+                    renderer.SetDirectShaders(vertex, fragment);
+            }
+            return true;
+        }
+    }
+
     int Run(runner::Context& core, Options options, mods::Manifest manifest)
     {
         return Run(core, LaunchOptions{ options }, std::move(manifest));
@@ -129,18 +174,6 @@ namespace foundry::host
         {
             runner::LogLine("graphics: native renderer, {} playback", threaded ? "threaded" : "synchronous");
             surface = std::make_unique<render::FrameSurface>(*renderer);
-            if (renderer->GetCapabilities().Backend != render::BackendKind::Null)
-            {
-                const auto shaders = startup.Package.Directory / "assets" / "shaders";
-                const auto vertex = graphics::LoadShader(*renderer, render::ShaderStage::Vertex, shaders / "Display.vert.spv");
-                const auto fragment = graphics::LoadShader(*renderer, render::ShaderStage::Fragment, shaders / "Display.frag.spv");
-                if (!vertex || !fragment)
-                {
-                    runner::LogLine("graphics: missing native output shaders");
-                    return EXIT_FAILURE;
-                }
-                renderer->SetColourFilter(vertex, fragment);
-            }
         }
         else
         {
@@ -149,6 +182,11 @@ namespace foundry::host
             gpuThread = std::make_unique<nv2a::GPUThread>(*gpu, options.GPUThreads >= 1);
             session.GPU = gpu.get();
             session.GPUThread = gpuThread.get();
+        }
+        if (renderer->GetCapabilities().Backend != render::BackendKind::Null &&
+            !InstallOutputShaders(*renderer, surface.get(), startup.Package.Directory / "assets" / "shaders", machine.GetDebugger() != nullptr))
+        {
+            return EXIT_FAILURE;
         }
         // The output opens first: the console's audio setting reports its speakers.
         apu::Mixer mixer;
