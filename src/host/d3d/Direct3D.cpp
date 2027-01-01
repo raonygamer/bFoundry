@@ -25,9 +25,9 @@ namespace foundry::host::d3d
         bound.push_back(address);
     }
 
-    Direct3D::Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
+    Direct3D::Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, Output output, bool paced) :
         machine(guestMachine),
-        device(kernel, gpu, paced)
+        device(kernel, output, paced)
     {
         Bind(symbols::Direct3DCreateDevice, CallingConvention::Stdcall, 6, [this](CallFrame& frame)
         {

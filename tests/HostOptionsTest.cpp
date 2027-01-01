@@ -14,8 +14,11 @@ namespace
         using foundry::host::Options;
         using namespace std::string_view_literals;
         const auto desktop = LaunchOptions::Parse(std::array{ "--gpu-threads=2"sv });
-        if (!desktop || desktop->Headless || desktop->Cheats || desktop->GPUThreads != 2)
+        if (!desktop || desktop->Headless || desktop->NativeRenderer || desktop->Cheats || desktop->GPUThreads != 2)
             throw std::runtime_error("Unexpected desktop policy");
+        const auto native = LaunchOptions::Parse(std::array{ "--native-renderer"sv, "--gpu-threads=0"sv });
+        if (!native || !native->NativeRenderer || native->GPUThreads || native->Headless || native->Cheats)
+            throw std::runtime_error("Native renderer selection changed independent launch policies");
         const auto interactive = LaunchOptions::Parse(std::array{ "--cheats"sv });
         if (!interactive || !interactive->Cheats || interactive->DebugHTTP || interactive->DebugWrite)
             throw std::runtime_error("F7 permission should enable only the local menu");

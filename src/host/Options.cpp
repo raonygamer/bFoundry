@@ -15,6 +15,7 @@ namespace foundry::host
         std::span<const Entry> GetOptions()
         {
             static const Entry Entries[] = {
+                { "native-renderer", "", "Use the experimental native renderer. Incomplete scene and menu coverage.", Entry::SwitchOf(&LaunchOptions::NativeRenderer) },
                 { "headless", "", "Run without a window, graphics device, controllers or audio device.", Entry::SwitchOf(&Options::Headless) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", Entry::SwitchOf(&Options::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", Entry::SwitchOf(&Options::Uncapped) },

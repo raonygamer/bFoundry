@@ -24,12 +24,34 @@ namespace foundry::host::d3d
     public:
         /// Binds the XDK entry points and draw submission sites to a shared device.
         ///
-        /// @note The machine, kernel and GPU thread must outlive these bindings.
+        /// @note The machine, kernel and graphics output must outlive these bindings.
         /// @param guestMachine Machine executing the title's library.
         /// @param kernel Kernel providing device memory and display events.
-        /// @param gpu Queue receiving the title's NV2A methods.
+        /// @param output Session graphics destination.
         /// @param paced Whether swaps wait for the display interval.
-        Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
+        Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, Output output, bool paced);
+
+        /// @return Native target for setting output policy, null in legacy mode.
+        /// @note Use RecordFrame for work that touches the recording stream.
+        render::FrameSurface* GetFrameSurface() const noexcept
+        {
+            return device.GetFrameSurface();
+        }
+
+        /// Serialize a whole native run against swaps and resource updates from other threads.
+        /// @tparam Record Callable accepting the native frame surface.
+        /// @param record Work that consumes its guest inputs before returning.
+        /// @note The callback cannot reenter the device or run title code under this lock.
+        template <typename Record>
+        void RecordFrame(Record&& record)
+        {
+            if (auto* surface = GetFrameSurface())
+            {
+                const std::lock_guard lock(mutex);
+                record(*surface);
+            }
+        }
+
         /// Stops the title and waits for all replacement calls to exit before removing the bindings.
         ~Direct3D();
         /// Prevents duplicating bindings that capture the original device.

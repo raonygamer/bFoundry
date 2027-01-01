@@ -4,6 +4,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/ContentHashTest.cpp
         tests/host/TextureProviderTest.cpp
         tests/host/DrawFrameTest.cpp
+        tests/host/FrameSurfaceTest.cpp
         tests/host/IndexBoundsTest.cpp
         tests/host/VertexPackingTest.cpp
         tests/host/MethodDecoderTest.cpp

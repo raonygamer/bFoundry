@@ -16,6 +16,7 @@
 #include <foundry/host/platform/Gamepads.hpp>
 #include <foundry/host/platform/Paths.hpp>
 #include <foundry/host/platform/Window.hpp>
+#include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/RendererFactory.hpp>
 #include <foundry/host/xinput/XInput.hpp>
 
@@ -112,31 +113,30 @@ namespace foundry::host
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = options.Headless ? nullptr : platform::Window::Create("bRunner", { 1280, 960 });
         session.Window = window.get();
-        // The NV2A layer and the renderer's backend work apart from the title, each on a
-        // thread of its own where the processor has the threads for it, or else sharing
-        // one; with none, on the title's threads.
-        const std::uint32_t gpuThreads = options.GPUThreads;
-        std::string_view placement = "NV2A and renderer on title threads";
-        if (gpuThreads == 2)
-        {
-            placement = "NV2A and renderer threads separate";
-        }
-        else if (gpuThreads == 1)
-        {
-            placement = "NV2A and renderer on one thread";
-        }
-        runner::LogLine("graphics: {}", placement);
+        const bool threaded = options.GPUThreads >= (options.NativeRenderer ? 1u : 2u);
         if (options.Headless)
             runner::LogLine("headless: null renderer, silent mixer, no local input devices");
         const auto renderer = options.Headless ? std::make_unique<render::Renderer>(render::CreateNullBackend(), false)
-                                               : render::CreateRenderer(window.get(), paced, gpuThreads == 2);
+                                               : render::CreateRenderer(window.get(), paced, threaded);
         session.Renderer = renderer.get();
-        nv2a::GPU gpu(*renderer, platform::GetCacheDirectory());
-        session.GPU = &gpu;
-        // Declared before the Direct3D replacement, so that the title stops before the
-        // layer's last work is done.
-        nv2a::GPUThread gpuThread(gpu, gpuThreads >= 1);
-        session.GPUThread = &gpuThread;
+        // Choose one owner for every frame before initializing any XDK bindings. The recorder
+        // outlives the title, its graphics producers and their last queued resources.
+        std::unique_ptr<render::FrameSurface> surface;
+        std::unique_ptr<nv2a::GPU> gpu;
+        std::unique_ptr<nv2a::GPUThread> gpuThread;
+        if (options.NativeRenderer)
+        {
+            runner::LogLine("graphics: native renderer, {} playback", threaded ? "threaded" : "synchronous");
+            surface = std::make_unique<render::FrameSurface>(*renderer);
+        }
+        else
+        {
+            runner::LogLine("graphics: NV2A, {} graphics threads", options.GPUThreads);
+            gpu = std::make_unique<nv2a::GPU>(*renderer, platform::GetCacheDirectory());
+            gpuThread = std::make_unique<nv2a::GPUThread>(*gpu, options.GPUThreads >= 1);
+            session.GPU = gpu.get();
+            session.GPUThread = gpuThread.get();
+        }
         // The output opens first: the console's audio setting reports its speakers.
         apu::Mixer mixer;
         session.Mixer = &mixer;
@@ -157,12 +157,13 @@ namespace foundry::host
         }
         // Once the kernel has laid out the console's memory. Untracked, textures are
         // checked by their contents and vertices streamed, as hosts without tracking do.
-        if (options.WriteTracking)
+        if (gpu && options.WriteTracking)
         {
-            gpu.WatchWrites(machine);
+            gpu->WatchWrites(machine);
         }
         // Declared after the kernel, so that it stops the title before the kernel goes.
-        d3d::Direct3D direct3D(machine, kernel, gpuThread, paced);
+        const auto output = surface ? d3d::Output(*surface) : d3d::Output(*gpuThread);
+        d3d::Direct3D direct3D(machine, kernel, output, paced);
         session.Direct3D = &direct3D;
         dsound::DirectSound directSound(machine, kernel, mixer);
         session.DirectSound = &directSound;
@@ -172,7 +173,7 @@ namespace foundry::host
         session.Input = &input;
         SoundControl sound(mixer, *audio, kernel);
         session.Sound = &sound;
-        PresentationControl presentation(machine, window.get(), *renderer, gpu, *audio, direct3D, !paced, options.Headless);
+        PresentationControl presentation(machine, window.get(), *renderer, gpu.get(), *audio, direct3D, !paced, options.Headless);
         session.Presentation = &presentation;
         // Mods and callbacks stop while the services they borrow are still alive.
         Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest), options.Cheats);

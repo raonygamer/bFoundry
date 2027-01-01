@@ -7,7 +7,7 @@
 
 namespace foundry::host::d3d
 {
-    PushBuffer::PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread) :
+    PushBuffer::PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread* gpuThread) :
         kernel(guestKernel),
         gpu(gpuThread)
     {
@@ -47,14 +47,16 @@ namespace foundry::host::d3d
             read = push;
             return;
         }
-        gpu.Execute(std::span(bjit::guest::ToPointer<const std::uint32_t>(read), (push - read) / 4));
+        if (gpu)
+            gpu->Execute(std::span(bjit::guest::ToPointer<const std::uint32_t>(read), (push - read) / 4));
         read = push;
     }
 
     bjit::guest::Address PushBuffer::MakeSpace(bjit::guest::Address push, std::uint32_t bytes)
     {
         Execute(push);
-        gpu.Restart();
+        if (gpu)
+            gpu->Restart();
         if (bytes > size - Slack && !Allocate(bytes + Slack))
         {
             runner::LogLine("d3d: push buffer allocation failed, {} bytes", bytes + Slack);

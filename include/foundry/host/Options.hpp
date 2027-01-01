@@ -33,7 +33,8 @@ namespace foundry::host
     /// Launch choices that need not live in the shared host context.
     struct FOUNDRY_API LaunchOptions : Options
     {
-        bool Cheats = false; ///< Allow the F7 workspace when no mod restricts it.
+        bool NativeRenderer = false; ///< Use the experimental native scene instead of GPU method decoding.
+        bool Cheats = false;         ///< Allow the F7 workspace when no mod restricts it.
 
         /// @param arguments Runtime flags passed by bRunner.
         /// @return Host and launch options, or the first invalid argument.

@@ -47,12 +47,12 @@ namespace foundry::host
         /// @param guestMachine Machine receiving stop and restart requests.
         /// @param hostWindow Window to observe or null for offscreen runs.
         /// @param hostRenderer Backend applying colour grading and synchronization.
-        /// @param emulatedGPU Device receiving draw and resolution changes.
+        /// @param emulatedGPU Legacy device receiving resolution changes, null for native frames.
         /// @param audioOutput Sound output paused during a stall.
         /// @param d3dReplacement Source of swap counts and frame pacing.
         /// @param unlimited Bypass pacing and synchronization for measurements.
         /// @param headless Use the native campaign tick rate independently of display preferences.
-        PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless);
+        PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU* emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless);
         /// Joins the monitor before releasing any pause it imposed.
         ~PresentationControl();
         /// Prevents copying the live service and its registrations.
@@ -135,7 +135,7 @@ namespace foundry::host
         bjit::guest::Machine& machine;                ///< Receives requests to terminate the run.
         platform::Window* window;                     ///< Source of focus, output size and display changes, absent offscreen.
         render::Renderer& renderer;                   ///< Applies presentation transforms and vertical synchronization.
-        nv2a::GPU& gpu;                               ///< Receives native drawing and surface scaling commands.
+        nv2a::GPU* gpu;                               ///< Receives native drawing and surface scaling commands.
         platform::AudioOutput& audio;                 ///< Suspends playback when the title stops feeding frames.
         d3d::Direct3D& direct3D;                      ///< Provides swap statistics and title pacing.
         const bool simulation;                        ///< No display clock or player-selected frame budget.

@@ -35,7 +35,7 @@ namespace foundry::host
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless) :
+    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU* emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless) :
         machine(guestMachine),
         window(hostWindow),
         renderer(hostRenderer),
@@ -57,11 +57,14 @@ namespace foundry::host
         {
             renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
         }
-        if (machine.GetDebugger())
+        if (machine.GetDebugger() || direct3D.GetFrameSurface())
         {
             const auto vertex = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteNativeVertexShader());
             const auto fragment = renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteNativeFragmentShader());
-            renderer.SetDirectShaders(vertex, fragment);
+            if (machine.GetDebugger())
+                renderer.SetDirectShaders(vertex, fragment);
+            if (auto* surface = direct3D.GetFrameSurface())
+                surface->SetImageShaders(vertex, fragment);
         }
     }
 
@@ -241,22 +244,25 @@ namespace foundry::host
 
     void PresentationControl::SetTargetResampling(nv2a::TargetResampling policy) noexcept
     {
-        gpu.SetTargetResampling(policy);
+        if (gpu)
+            gpu->SetTargetResampling(policy);
     }
 
     std::uint32_t PresentationControl::AttachTextureMaterial(nv2a::TextureMaterial material)
     {
-        return gpu.AttachMaterial(std::move(material));
+        return gpu ? gpu->AttachMaterial(std::move(material)) : 0;
     }
 
     void PresentationControl::DetachTextureMaterial(std::uint32_t material)
     {
-        gpu.DetachMaterial(material);
+        if (gpu)
+            gpu->DetachMaterial(material);
     }
 
     void PresentationControl::SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters)
     {
-        gpu.SetMaterialParameters(material, parameters);
+        if (gpu)
+            gpu->SetMaterialParameters(material, parameters);
     }
 
     void PresentationControl::ApplyHDROutput() noexcept
@@ -302,20 +308,18 @@ namespace foundry::host
     {
         const std::uint32_t percent = renderPercent.load(std::memory_order_relaxed);
         const auto [width, height] = GetOutputSize();
-        // The interface at the picture's size in the window, as presentation fits it.
-        if (const auto [shownWidth, shownHeight] = GetFittedPicture(); shownWidth != 0 && shownHeight != 0)
+        if (gpu)
         {
-            gpu.SetInterfaceSize({ shownWidth, shownHeight });
+            if (const auto [shownWidth, shownHeight] = GetFittedPicture(); shownWidth && shownHeight)
+                gpu->SetInterfaceSize({ shownWidth, shownHeight });
         }
-        if (percent == 0)
-        {
-            gpu.SetRenderHeight(0);
-        }
-        else if (height != 0)
-        {
-            // While minimized, the last height stays.
-            gpu.SetRenderHeight(static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100));
-        }
+        if (percent && !height)
+            return;
+        const auto rows = static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100);
+        if (gpu)
+            gpu->SetRenderHeight(rows);
+        else if (auto* surface = direct3D.GetFrameSurface())
+            surface->SetHeight(rows);
     }
 
     void PresentationControl::Release() noexcept

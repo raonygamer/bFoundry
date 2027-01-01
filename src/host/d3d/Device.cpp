@@ -156,10 +156,11 @@ namespace foundry::host::d3d
         }
     }
 
-    Device::Device(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread, bool pacing) :
+    Device::Device(bkrnl::Kernel& guestKernel, Output output, bool pacing) :
         kernel(guestKernel),
-        gpu(gpuThread),
-        push(guestKernel, gpuThread),
+        native(output.native),
+        gpu(output.gpu),
+        push(guestKernel, gpu),
         paced(pacing),
         verticalBlank(guestKernel)
     {
@@ -268,9 +269,12 @@ namespace foundry::host::d3d
             }
         }
 
-        const nv2a::ColorSurface backSurface = ColorSurface(back);
-        gpu.SetBackBuffer(backSurface.Memory.Address, { backSurface.Memory.Width, backSurface.Memory.Height });
-        gpu.SetSurfaces(backSurface, ZetaSurface(depth));
+        if (gpu)
+        {
+            const auto backSurface = ColorSurface(back);
+            gpu->SetBackBuffer(backSurface.Memory.Address, { backSurface.Memory.Width, backSurface.Memory.Height });
+            gpu->SetSurfaces(backSurface, ZetaSurface(depth));
+        }
         InitializeEvents();
         // D3DPRESENT_INTERVAL_DEFAULT is one vertical blank.
         // The swaps read it from the render state, which the title may change.
@@ -306,7 +310,10 @@ namespace foundry::host::d3d
         if (!created)
             return;
         push.Execute(GetState().Push);
-        gpu.MarkPass(observer, data);
+        if (gpu)
+            gpu->MarkPass(observer, data);
+        else
+            native->GetRenderer().MarkPass(observer, data);
     }
 
     void Device::SetInterface(bool drawing)
@@ -316,7 +323,8 @@ namespace foundry::host::d3d
             return;
         }
         push.Execute(GetState().Push);
-        gpu.SetInterface(drawing);
+        if (gpu)
+            gpu->SetInterface(drawing);
     }
 
     void Device::RepeatFrame()
@@ -326,7 +334,10 @@ namespace foundry::host::d3d
             return;
         }
         push.Execute(GetState().Push);
-        gpu.RepeatFrame();
+        if (gpu)
+            gpu->RepeatFrame();
+        else
+            native->RepeatFrame();
     }
 
     std::uint32_t Device::CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding)
@@ -335,8 +346,10 @@ namespace foundry::host::d3d
         {
             return 0;
         }
+        if (native)
+            return native->CreateImage(size);
         const std::uint32_t image = nextNativeImage++;
-        gpu.CreateNativeImage(image, size, encoding);
+        gpu->CreateNativeImage(image, size, encoding);
         return image;
     }
 
@@ -344,7 +357,10 @@ namespace foundry::host::d3d
     {
         if (created)
         {
-            gpu.UpdateNativeImage(image, texels, rowPitch);
+            if (gpu)
+                gpu->UpdateNativeImage(image, texels, rowPitch);
+            else
+                native->UpdateImage(image, texels, rowPitch);
         }
     }
 
@@ -352,7 +368,10 @@ namespace foundry::host::d3d
     {
         if (created)
         {
-            gpu.DestroyNativeImage(image);
+            if (gpu)
+                gpu->DestroyNativeImage(image);
+            else
+                native->DestroyImage(image);
         }
     }
 
@@ -363,27 +382,32 @@ namespace foundry::host::d3d
             return;
         }
         push.Execute(GetState().Push);
-        gpu.DrawNative(image, vertices, clip, depthMode);
+        if (gpu)
+            gpu->DrawNative(image, vertices, clip, depthMode);
+        else
+            native->DrawImage(image, vertices, clip, depthMode);
     }
 
     void Device::BlockOnTime(std::uint32_t time)
     {
         KickOff();
-        gpu.WaitFor(time);
+        if (gpu)
+            gpu->WaitFor(time);
     }
 
     void Device::DrawVertices(std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
     {
         push.Execute(GetState().Push);
-        gpu.DrawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
+        if (gpu)
+            gpu->DrawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
     }
 
     void Device::DrawIndexedVertices(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address indices)
     {
         push.Execute(GetState().Push);
-        if (indices && count)
+        if (gpu && indices && count)
         {
-            gpu.DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
+            gpu->DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
         }
         FinishDraw(frame);
     }
@@ -392,6 +416,11 @@ namespace foundry::host::d3d
     {
         layout::Device& device = GetState();
         push.Execute(device.Push);
+        if (!gpu)
+        {
+            FinishDraw(frame);
+            return;
+        }
         const std::uint32_t spans = std::min(device.UPSpanCount, layout::UPSpan::Limit);
         std::uint32_t words = 0;
         for (std::uint32_t span = 0; span < spans; span++)
@@ -406,13 +435,13 @@ namespace foundry::host::d3d
             if (spans == 1 && device.UPSpans[0].Skip == 0)
             {
                 // The title's vertices are packed already.
-                gpu.DrawInline(static_cast<nv2a::Primitive>(primitive), std::span(source, bytes));
+                gpu->DrawInline(static_cast<nv2a::Primitive>(primitive), std::span(source, bytes));
             }
             else
             {
                 packedVertices.resize(bytes / 4);
                 PackVertices(std::span(device.UPSpans).first(spans), count, source, reinterpret_cast<std::byte*>(packedVertices.data()));
-                gpu.DrawInline(static_cast<nv2a::Primitive>(primitive), std::as_bytes(std::span(packedVertices)));
+                gpu->DrawInline(static_cast<nv2a::Primitive>(primitive), std::as_bytes(std::span(packedVertices)));
             }
         }
         FinishDraw(frame);
@@ -439,7 +468,7 @@ namespace foundry::host::d3d
         // The GPU time of recent frames, stretched so that the GPU idles for the rest; none until measured.
         if (budget)
         {
-            period = std::max(period, gpu.GetFrameTime() * 100 / budget);
+            period = std::max(period, (gpu ? gpu->GetFrameTime() : native->GetRenderer().GetFrameTime()) * 100 / budget);
         }
         if (period.count() == 0)
         {
@@ -488,11 +517,15 @@ namespace foundry::host::d3d
             if (device.GammaRampPending[parity])
             {
                 const layout::GammaRamp& ramp = device.GammaRamps[parity];
-                gpu.SetGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
+                if (gpu)
+                    gpu->SetGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
                 device.GammaRampPending[parity] = 0;
             }
             // One back buffer, drawn into again once shown: the renderer has copied it by then.
-            gpu.Present(ColorSurface(device.BackBuffer));
+            if (gpu)
+                gpu->Present(ColorSurface(device.BackBuffer));
+            else
+                native->Present();
             device.SwapCount++;
             device.FlipCount = device.SwapCount;
             shownAt = verticalBlank.GetCount();
@@ -505,7 +538,14 @@ namespace foundry::host::d3d
 
     void Device::CompleteWork()
     {
-        gpu.Reach(gpuTime, GetState().Time);
+        if (gpu)
+            gpu->Reach(gpuTime, GetState().Time);
+        else if (gpuTime)
+        {
+            // Native draws own their snapshots by the time the guest regains control.
+            std::atomic_ref(*bjit::guest::ToPointer<std::uint32_t>(gpuTime)).store(GetState().Time, std::memory_order_release);
+            bjit::guest::WriteMarks::Note(gpuTime, sizeof(std::uint32_t));
+        }
     }
 
     bjit::guest::Address Device::CreateSurface(std::uint32_t width, std::uint32_t height, Format format)
@@ -613,7 +653,8 @@ namespace foundry::host::d3d
         {
             return;
         }
-        gpu.SetSurfaces(ColorSurface(target), ZetaSurface(depth));
+        if (gpu)
+            gpu->SetSurfaces(ColorSurface(target), ZetaSurface(depth));
     }
 
     void Device::AddInternalReference(bjit::guest::Address resource)

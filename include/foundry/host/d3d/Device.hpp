@@ -7,6 +7,7 @@
 #include <foundry/host/d3d/PushBuffer.hpp>
 #include <foundry/host/d3d/VerticalBlank.hpp>
 #include <foundry/host/nv2a/GPUThread.hpp>
+#include <foundry/host/render/FrameSurface.hpp>
 
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Memory.hpp>
@@ -21,6 +22,28 @@
 
 namespace foundry::host::d3d
 {
+    /// Exactly one graphics destination for the lifetime of a title session.
+    class Output
+    {
+    public:
+        /// @param queue Legacy method consumer.
+        explicit Output(nv2a::GPUThread& queue) noexcept :
+            gpu(&queue)
+        {
+        }
+
+        /// @param surface Native application frame.
+        explicit Output(render::FrameSurface& surface) noexcept :
+            native(&surface)
+        {
+        }
+
+    private:
+        friend class Device;
+        nv2a::GPUThread* gpu = nullptr;         ///< Legacy queue for XDK commands.
+        render::FrameSurface* native = nullptr; ///< Native target when there is no method queue.
+    };
+
     /// Maintains the static CDevice shared by the title and the remaining library functions, its frame buffers
     /// and the push buffer.
     ///
@@ -29,12 +52,19 @@ namespace foundry::host::d3d
     class FOUNDRY_API Device
     {
     public:
-        /// Attaches the device to the guest kernel and the NV2A queue without allocating title memory.
+        /// Attaches the device to the guest kernel and selected output without allocating title memory.
         ///
         /// @param guestKernel Kernel providing storage and events for the lifetime of the device.
-        /// @param gpuThread Queue receiving recorded commands, borrowed for the device's lifetime.
+        /// @param output Graphics destination, borrowed for the device's lifetime.
         /// @param pacing Whether swaps wait for the presentation interval.
-        Device(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread, bool pacing);
+        Device(bkrnl::Kernel& guestKernel, Output output, bool pacing);
+
+        /// @return Native target, or null when the legacy queue owns presentation.
+        render::FrameSurface* GetFrameSurface() const noexcept
+        {
+            return native;
+        }
+
         /// Releases frame surfaces and GPU time storage once the title has stopped using them.
         ~Device();
         /// Prevents sharing ownership of the frame buffers and clock.
@@ -263,7 +293,8 @@ namespace foundry::host::d3d
         void InitializeEvents();
 
         bkrnl::Kernel& kernel;                      ///< Allocates the device's frame buffers and fence storage.
-        nv2a::GPUThread& gpu;                       ///< Queue receiving recorded methods, draws and fence updates.
+        render::FrameSurface* native;               ///< Native target for application draws and swap.
+        nv2a::GPUThread* gpu;                       ///< Queue receiving recorded methods, draws and fence updates.
         PushBuffer push;                            ///< Contiguous title storage for methods from inlined calls.
         bjit::guest::Address gpuTime = 0;           ///< Address at which the GPU publishes completed fence times.
         std::vector<bjit::guest::Address> surfaces; ///< Device-owned frame buffer headers to free at shutdown.

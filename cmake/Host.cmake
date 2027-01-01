@@ -61,6 +61,7 @@ target_sources(bFoundry PRIVATE
     src/host/platform/SDLSession.cpp
     src/host/platform/Window.cpp
     src/host/render/DirectOutput.cpp
+    src/host/render/FrameSurface.cpp
     src/host/render/Renderer.cpp
     src/host/render/RendererFactory.cpp
     src/host/render/null/NullRenderer.cpp
