@@ -5,8 +5,11 @@
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
+#include <chrono>
 #include <cstring>
 #include <memory>
+#include <semaphore>
+#include <thread>
 #include <vector>
 
 namespace foundry::host::tests
@@ -67,6 +70,81 @@ namespace foundry::host::tests
                 Frames.push_back(frame);
             }
         };
+
+        /// Hold an actual playback call until the title has tried to submit another frame.
+        struct SlowOutput final : render::NullRenderer
+        {
+            std::binary_semaphore Entered{ 0 };
+            std::binary_semaphore Release{ 0 };
+            unsigned Presents = 0;
+            unsigned Clears = 0;
+            unsigned Uploads = 0;
+            std::byte Last{};
+            bool TimedOut = false;
+
+            void UpdateTexture(render::TextureHandle, std::uint32_t, std::uint32_t, std::span<const std::byte> texels, std::uint32_t) override
+            {
+                ++Uploads;
+                Last = texels[4];
+            }
+
+            std::thread::id Worker;
+
+            void Present(const render::PresentInfo&) override
+            {
+                if (Presents++ == 0)
+                {
+                    Worker = std::this_thread::get_id();
+                    Entered.release();
+                    TimedOut = !Release.try_acquire_for(std::chrono::seconds(3));
+                }
+            }
+
+            void Clear(const render::PassInfo&, const render::ClearValues&) override
+            {
+                ++Clears;
+            }
+        };
+
+        const TestCase FrameAdmission("A stalled worker bounds native recording and resumes on a whole picture", []
+        {
+            auto backend = std::make_unique<SlowOutput>();
+            auto* output = backend.get();
+            render::Renderer renderer(std::move(backend), true);
+            render::FrameSurface surface(renderer);
+            surface.Present();
+            RUNNER_CHECK(output->Entered.try_acquire_for(std::chrono::seconds(2)));
+            RUNNER_CHECK(output->Worker != std::this_thread::get_id());
+            surface.Present();
+            const auto before = std::chrono::steady_clock::now();
+            const auto dropped = surface.Begin();
+            const auto elapsed = std::chrono::steady_clock::now() - before;
+            const bool refused = !renderer.TryBeginFrame(std::chrono::nanoseconds::zero());
+            const auto image = surface.CreateImage({ 1, 2 });
+            std::byte pixels[16] = {};
+            for (unsigned i = 1; i < 100; ++i)
+            {
+                pixels[8] = static_cast<std::byte>(i);
+                surface.UpdateImage(image, pixels, 8);
+            }
+            pixels[8] = std::byte{};
+            output->Release.release();
+            renderer.Finish();
+            RUNNER_CHECK(!output->TimedOut && refused);
+            RUNNER_CHECK(elapsed < std::chrono::seconds(1));
+            RUNNER_CHECK(dropped.Width == 0 && surface.Begin().Width == 0);
+            surface.Present();
+            RUNNER_CHECK(surface.GetSkippedFrames() == 1 && renderer.GetFrameIndex() == 2);
+            RUNNER_CHECK(surface.Begin().Width != 0);
+            surface.SetImageShaders({ 1 }, { 2 });
+            const render::NativeVertex vertices[3] = {};
+            surface.DrawImage(image, vertices, { 0, 0, 640, 480 }, render::NativeDepth::Overlay);
+            surface.Present();
+            renderer.Finish();
+            RUNNER_CHECK(output->Clears == 3 && output->Presents == 3);
+            RUNNER_CHECK(output->Uploads == 1 && output->Last == static_cast<std::byte>(99));
+            RUNNER_CHECK(surface.GetSubmittedFrames() == 4);
+        });
 
         /// Colour grading and the accessibility matrix share one pass per presented frame.
         const TestCase DisplayResponse("Display grading snapshots title inputs, runs once and elides identity", []

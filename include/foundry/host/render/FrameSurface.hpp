@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <unordered_map>
+#include <vector>
 
 namespace foundry::host::render
 {
@@ -36,7 +37,8 @@ namespace foundry::host::render
         }
 
         /// Begin the main pass or resume it without clearing when an observer ended it.
-        /// @return Actual render extent, fixed until presentation.
+        /// @return Actual render extent, or zero if playback has no slot for this picture.
+        /// @note A rejected picture remains rejected until the next Present, including overlay draws.
         Extent Begin();
 
         /// Suppress the next display update while allowing pending commands to retire.
@@ -50,6 +52,12 @@ namespace foundry::host::render
         std::uint32_t GetSubmittedFrames() const noexcept
         {
             return submitted.load(std::memory_order_acquire);
+        }
+
+        /// @return Pictures omitted at admission because earlier frames were still in flight.
+        std::uint32_t GetSkippedFrames() const noexcept
+        {
+            return skipped.load(std::memory_order_relaxed);
         }
 
         /// Set output grading for this and subsequent presents until changed.
@@ -84,17 +92,33 @@ namespace foundry::host::render
         void DrawImage(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode);
 
     private:
-        Renderer& renderer;                               ///< Recording destination.
-        std::atomic<std::uint32_t> height = 0;            ///< Requested height sampled once per frame.
-        std::atomic<std::uint32_t> submitted = 0;         ///< Frame boundaries published to title pool owners.
-        DisplayCurve curve;                               ///< Current display settings on the recording thread.
-        TargetHandle color;                               ///< Current scene colour target.
-        TargetHandle depth;                               ///< Depth and stencil at the same extent.
-        Extent size;                                      ///< Allocated size of both attachments.
-        ShaderHandle imageVertex;                         ///< Native canvas vertex shader.
-        ShaderHandle imageFragment;                       ///< Native canvas fragment shader.
-        std::unordered_map<std::uint32_t, Extent> images; ///< Live overlay textures keyed by renderer handle.
-        bool active = false;                              ///< Attachments have been cleared for this frame.
-        bool repeat = false;                              ///< Keep the preceding image on screen.
+        /// Decide once per title picture, including repeats and pictures without draws.
+        /// @return True when the recorder reserved space for this frame.
+        bool Admit();
+        Renderer& renderer;                       ///< Recording destination.
+        std::atomic<std::uint32_t> height = 0;    ///< Requested height sampled once per frame.
+        std::atomic<std::uint32_t> submitted = 0; ///< Frame boundaries published to title pool owners.
+        DisplayCurve curve;                       ///< Current display settings on the recording thread.
+        TargetHandle color;                       ///< Current scene colour target.
+        TargetHandle depth;                       ///< Depth and stencil at the same extent.
+        Extent size;                              ///< Allocated size of both attachments.
+        ShaderHandle imageVertex;                 ///< Native canvas vertex shader.
+        ShaderHandle imageFragment;               ///< Native canvas fragment shader.
+
+        /// A live overlay occupies a device texture only after an admitted update.
+        struct Image
+        {
+            Extent Size;                    ///< Logical texture extent.
+            TextureHandle Texture;          ///< Allocated on first upload.
+            std::vector<std::byte> Pending; ///< Latest tightly packed update while playback is saturated.
+        };
+
+        std::uint32_t nextImage = 1;                     ///< Image IDs are independent of backend resources.
+        std::unordered_map<std::uint32_t, Image> images; ///< Live overlays keyed by session ID.
+        bool reserved = false;                           ///< Uploads can reserve the frame before its first pass.
+        std::atomic<std::uint32_t> skipped = 0;          ///< Rejected pictures since startup.
+        bool rejected = false;                           ///< Keep the admission decision until the title closes the picture.
+        bool active = false;                             ///< Attachments have been cleared for this frame.
+        bool repeat = false;                             ///< Keep the preceding image on screen.
     };
 }

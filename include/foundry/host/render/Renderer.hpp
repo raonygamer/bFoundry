@@ -46,11 +46,11 @@ namespace foundry::host::render
     /// The vector holds PaperWhite, Peak, a highlight flag of zero or one, and padding.
     constexpr std::uint32_t HDROutputConstants = 1;
 
-    /// Records NV2A work as frames and passes and dispatches it to the selected backend in order.
+    /// Records frames and passes and dispatches them to the selected backend in order.
     ///
-    /// Threaded playback copies transient data into batches. This lets the NV2A layer decode the next frame while
-    /// the backend submits the last one. Present() bounds the lead to one frame. With synchronous playback each
-    /// call completes before returning and can borrow the caller's data.
+    /// Threaded playback owns snapshots of transient inputs. TryBeginFrame bounds the recording lead
+    /// before allocating a picture. Implicit frames use presentation backpressure instead.
+    /// Synchronous playback borrows the caller's data and completes each call before returning.
     ///
     /// @note Record on one thread at a time. Callbacks run on the playback thread, which is the recording thread
     ///       for synchronous playback.
@@ -68,6 +68,12 @@ namespace foundry::host::render
         Renderer(const Renderer&) = delete;
         /// Prevents replacement of a renderer with live commands and observers.
         Renderer& operator=(const Renderer&) = delete;
+
+        /// Reserve a frame before recording its first pass. On failure skip the entire picture.
+        /// @param budget Longest wait for room, zero for a nonblocking attempt.
+        /// @return True when recording may start. Present closes the reservation without waiting.
+        /// @note One producer owns the recording stream. Resource commands outside a frame remain ordered.
+        bool TryBeginFrame(std::chrono::nanoseconds budget);
 
         /// Reports the backend's fixed capabilities.
         ///
@@ -238,8 +244,8 @@ namespace foundry::host::render
 
         /// Ends the pass and frame, optionally keeping the previous image visible.
         ///
-        /// With threaded playback, submits the current batch and throttles recording to at most one outstanding
-        /// present.
+        /// With threaded playback, submits the batch. Implicit frames throttle recording to one outstanding
+        /// present. An explicit frame already reserved its slot with TryBeginFrame.
         ///
         /// @param source Target containing the completed image.
         /// @param size Extent in target pixels.
@@ -600,6 +606,7 @@ namespace foundry::host::render
         std::unique_ptr<Batch> batch;              ///< Current recording batch owned by the title side.
         FrameInfo frame;                           ///< Frame number assigned to new commands.
         bool sceneSent = false;                    ///< The current frame has reached its first interface draw.
+        bool admitted = false;                     ///< Backpressure was handled before the first pass of this frame.
         bool frameOpen = false;                    ///< Whether recording has started the current frame.
         float displayAspect = 0.f;                 ///< Width divided by height copied into future presents, zero for native proportions.
         std::atomic<bool> verticalSync = { true }; ///< Pacing request sampled when recording a presentation.

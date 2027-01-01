@@ -178,11 +178,14 @@ namespace foundry::display
         /// @param display Active camera and first-person list.
         void Render(render::FrameSurface& surface, const black::Display& display)
         {
-            const auto frame = Recorder.GetFrameIndex();
+            const auto frame = surface.GetSubmittedFrames();
             if (frame == LastFrame)
                 return;
             const auto& list = display.Viewmodel;
-            auto view = SceneView(display, graphics::Viewmodel.Value, surface.Begin(), frame != LastFrame + 1);
+            const auto size = surface.Begin();
+            if (!size.Width || !size.Height)
+                return;
+            auto view = SceneView(display, graphics::Viewmodel.Value, size, frame != LastFrame + 1);
             LastFrame = frame;
             if (list.Entries && list.Count <= list.Capacity && !list.Order)
                 Entries = { list.Entries.Get(), list.Count };

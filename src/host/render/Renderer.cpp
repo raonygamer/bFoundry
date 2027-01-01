@@ -15,7 +15,11 @@ namespace foundry::host::render
         constexpr std::size_t BatchCommands = 1024;
         /// Transient byte threshold for submitting a partially recorded frame.
         constexpr std::size_t BatchBytes = 4 << 20;
-        /// Maximum unfinished presentations allowed when recording resumes after Present().
+        /// Maximum presentations in flight, including the one executing on the worker.
+        constexpr std::uint32_t FrameSlots = 2;
+        /// Stop admitting new frames when earlier resource uploads still fill the queue.
+        constexpr std::size_t BatchSlots = 4;
+        /// Maximum unfinished presentations allowed when recording resumes after an implicit frame.
         constexpr std::uint32_t FramesAhead = 1;
 
         /// Combines the command handlers into a visitor for one variant dispatch.
@@ -212,6 +216,25 @@ namespace foundry::host::render
         Finish();
     }
 
+    bool Renderer::TryBeginFrame(std::chrono::nanoseconds budget)
+    {
+        if (frameOpen)
+            return false;
+        if (threaded)
+        {
+            std::unique_lock lock(mutex);
+            const auto ready = [this]
+            {
+                return queuedPresents < FrameSlots && queue.size() < BatchSlots;
+            };
+            if (!ready() && (budget.count() <= 0 || !queueChanged.wait_for(lock, budget, ready)))
+                return false;
+        }
+        admitted = true;
+        BeginFrame();
+        return true;
+    }
+
     void Renderer::BeginFrame()
     {
         frameOpen = true;
@@ -362,8 +385,10 @@ namespace foundry::host::render
         if (threaded)
         {
             Submit();
-            WaitForQueue(FramesAhead);
+            if (!admitted)
+                WaitForQueue(FramesAhead);
         }
+        admitted = false;
     }
 
     void Renderer::SetColourFilter(ShaderHandle vertex, ShaderHandle fragment)

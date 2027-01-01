@@ -4,7 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
+#include <cstring>
 
 namespace foundry::host::render
 {
@@ -24,13 +24,27 @@ namespace foundry::host::render
         if (active)
             renderer.EndPass();
         for (const auto& image : images)
-            renderer.DestroyTexture({ image.first });
+            renderer.DestroyTexture(image.second.Texture);
         renderer.DestroyTarget(depth);
         renderer.DestroyTarget(color);
     }
 
+    bool FrameSurface::Admit()
+    {
+        if (reserved || rejected)
+            return reserved;
+        // Allow one simulation tick of backpressure when the two frame slots are occupied.
+        // Keep the title clock and input responsive even if the display stops accepting frames.
+        constexpr auto Budget = std::chrono::seconds(1) / 30.0;
+        rejected = !renderer.TryBeginFrame(std::chrono::duration_cast<std::chrono::nanoseconds>(Budget));
+        reserved = !rejected;
+        return reserved;
+    }
+
     Extent FrameSurface::Begin()
     {
+        if (!Admit())
+            return {};
         if (!active)
         {
             const auto limit = std::max(1u, renderer.GetCapabilities().MaxTargetSize);
@@ -64,8 +78,14 @@ namespace foundry::host::render
     {
         if (!active && (!repeat || !color))
             Begin();
-        renderer.Present(color, size, Format::BGRA8, !std::exchange(repeat, false), {}, curve);
+        if (Admit())
+            renderer.Present(color, size, Format::BGRA8, !repeat, {}, curve);
+        else
+            skipped.fetch_add(1, std::memory_order_relaxed);
         active = false;
+        repeat = false;
+        rejected = false;
+        reserved = false;
         submitted.fetch_add(1, std::memory_order_release);
     }
 
@@ -80,30 +100,58 @@ namespace foundry::host::render
         const auto limit = renderer.GetCapabilities().MaxTargetSize;
         if (!extent.Width || !extent.Height || extent.Width > limit || extent.Height > limit)
             return 0;
-        const auto texture = renderer.CreateTexture({ .Size = extent });
-        if (texture)
-            images.emplace(texture.Value, extent);
-        return texture.Value;
+        const auto id = nextImage++;
+        images.emplace(id, Image{ extent, {}, {} });
+        return id;
     }
 
     void FrameSurface::UpdateImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t pitch)
     {
         const auto it = images.find(image);
-        if (it != images.end() && pitch && pitch / 4 >= it->second.Width && texels.size() / pitch >= it->second.Height)
-            renderer.UpdateTexture({ image }, 0, 0, texels, pitch);
+        if (it == images.end())
+            return;
+        auto& entry = it->second;
+        const auto extent = entry.Size;
+        if (!pitch || pitch / 4 < extent.Width || texels.size() / pitch < extent.Height)
+            return;
+        if (!Admit())
+        {
+            // A persistent update survives a skipped picture. Supersede it in place so a stalled
+            // compositor cannot enqueue another frame's worth of uploads on every simulation tick.
+            const std::size_t row = std::size_t(extent.Width) * 4;
+            entry.Pending.resize(row * extent.Height);
+            for (std::size_t y = 0; y < extent.Height; ++y)
+                std::memcpy(entry.Pending.data() + y * row, texels.data() + y * pitch, row);
+            return;
+        }
+        if (!entry.Texture)
+            entry.Texture = renderer.CreateTexture({ .Size = extent });
+        renderer.UpdateTexture(entry.Texture, 0, 0, texels.first(std::size_t(pitch) * extent.Height), pitch);
+        entry.Pending.clear();
     }
 
     void FrameSurface::DestroyImage(std::uint32_t image)
     {
-        if (images.erase(image))
-            renderer.DestroyTexture({ image });
+        if (const auto it = images.find(image); it != images.end())
+        {
+            renderer.DestroyTexture(it->second.Texture);
+            images.erase(it);
+        }
     }
 
     void FrameSurface::DrawImage(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
     {
-        if (!imageVertex || !imageFragment || triangles.size() < 3 || !images.contains(image))
+        const auto it = images.find(image);
+        if (!imageVertex || !imageFragment || triangles.size() < 3 || it == images.end())
             return;
         const auto target = Begin();
+        if (!target.Width)
+            return;
+        auto& entry = it->second;
+        if (!entry.Pending.empty())
+            UpdateImage(image, entry.Pending, entry.Size.Width * 4);
+        if (!entry.Texture)
+            return;
         const auto edge = [](float position, std::uint32_t logical, std::uint32_t pixels)
         {
             return std::isfinite(position) ? static_cast<std::int32_t>(std::round(std::clamp(position / logical, 0.f, 1.f) * pixels)) : 0;
@@ -117,7 +165,7 @@ namespace foundry::host::render
         const Rect scissor = { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, { image });
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, entry.Texture);
         call.State.DepthTest = depthMode != NativeDepth::Overlay;
         call.State.DepthWrite = depthMode == NativeDepth::Write;
         renderer.Draw(call);
