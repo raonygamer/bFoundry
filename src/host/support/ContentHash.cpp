@@ -1,10 +1,10 @@
-#include <foundry/host/nv2a/ContentHash.hpp>
+#include <foundry/host/support/ContentHash.hpp>
 
-#include <foundry/host/nv2a/ContentHashing.hpp>
+#include <foundry/host/support/ContentHashing.hpp>
 
 #include <initializer_list>
 
-namespace foundry::host::nv2a
+namespace foundry::host::support
 {
     using hashing::HashFunction;
 

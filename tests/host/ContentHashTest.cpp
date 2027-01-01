@@ -1,7 +1,7 @@
 #include "Check.hpp"
 
-#include <foundry/host/nv2a/ContentHash.hpp>
-#include <foundry/host/nv2a/MemoryWatch.hpp>
+#include <foundry/host/support/ContentHash.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +15,7 @@ namespace foundry::host::tests
         /// Exercise page sharing with the same write marks as translated title stores.
         const TestCase SharedPages("Resource boundaries ignore adjacent writes and detect changes to any covered byte", []
         {
-            using nv2a::MemoryWatch;
+            using support::MemoryWatch;
             bjit::guest::Machine machine;
             constexpr auto Base = MemoryWatch::PhysicalWindow;
             constexpr auto Size = MemoryWatch::PhysicalSize;
@@ -77,29 +77,29 @@ namespace foundry::host::tests
             {
                 sizes.push_back(size);
             }
-            for (const nv2a::HashPath path : { nv2a::HashPath::AVX2, nv2a::HashPath::AVX512 })
+            for (const support::HashPath path : { support::HashPath::AVX2, support::HashPath::AVX512 })
             {
-                if (!nv2a::HashPathSupported(path))
+                if (!support::HashPathSupported(path))
                 {
                     continue;
                 }
                 for (const std::size_t size : sizes)
                 {
-                    RUNNER_CHECK(nv2a::HashContents(bytes.data() + 3, size, path) == nv2a::HashContents(bytes.data() + 3, size, nv2a::HashPath::Scalar));
+                    RUNNER_CHECK(support::HashContents(bytes.data() + 3, size, path) == support::HashContents(bytes.data() + 3, size, support::HashPath::Scalar));
                 }
             }
-            RUNNER_CHECK(nv2a::HashContents(bytes.data(), 4096) == nv2a::HashContents(bytes.data(), 4096, nv2a::HashPath::Scalar));
+            RUNNER_CHECK(support::HashContents(bytes.data(), 4096) == support::HashContents(bytes.data(), 4096, support::HashPath::Scalar));
             // A changed bit, anywhere in a page, changes the hash.
-            const std::uint64_t original = nv2a::HashContents(bytes.data(), 4096);
+            const std::uint64_t original = support::HashContents(bytes.data(), 4096);
             for (std::size_t i = 0; i < 4096; i += 61)
             {
                 bytes[i] ^= std::byte{ 0x10 };
-                RUNNER_CHECK(nv2a::HashContents(bytes.data(), 4096) != original);
+                RUNNER_CHECK(support::HashContents(bytes.data(), 4096) != original);
                 bytes[i] ^= std::byte{ 0x10 };
             }
             // So does swapping two words a stripe apart, which the same lane takes.
             std::swap(bytes[8], bytes[8 + 256]);
-            RUNNER_CHECK(nv2a::HashContents(bytes.data(), 4096) != original);
+            RUNNER_CHECK(support::HashContents(bytes.data(), 4096) != original);
         });
     }
 }

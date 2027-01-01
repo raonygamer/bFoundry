@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/host/nv2a/ContentHash.hpp>
+#include <foundry/host/support/ContentHash.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +19,7 @@
 ///
 /// The prime is 2^40 + 0x1B3, so the vector paths multiply by it exactly with a shift and two
 /// 32-bit multiplies, which AVX2 and AVX-512F have, and all paths agree.
-namespace foundry::host::nv2a::hashing
+namespace foundry::host::support::hashing
 {
     /// FNV-1a's 64-bit offset basis: lane i starts at Basis + i, and the fold at Basis ^ size.
     inline constexpr std::uint64_t Basis = 0xCBF29CE484222325ull;

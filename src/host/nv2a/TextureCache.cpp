@@ -1,6 +1,6 @@
 #include <foundry/host/nv2a/TextureCache.hpp>
 
-#include <foundry/host/nv2a/ContentHash.hpp>
+#include <foundry/host/support/ContentHash.hpp>
 #include <runner/Log.hpp>
 
 #include <algorithm>
@@ -39,7 +39,7 @@ namespace foundry::host::nv2a
         return static_cast<std::size_t>(Mix(hash, stage.Palette));
     }
 
-    TextureCache::TextureCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch) :
+    TextureCache::TextureCache(render::Renderer& hostRenderer, support::MemoryWatch& writeWatch) :
         renderer(hostRenderer),
         watch(writeWatch)
     {
@@ -134,7 +134,7 @@ namespace foundry::host::nv2a
 
     std::uint64_t TextureCache::Fingerprint(std::span<const std::byte> bytes, std::span<const std::uint32_t> colors) noexcept
     {
-        auto hash = nv2a::HashContents(bytes.data(), bytes.size());
+        auto hash = support::HashContents(bytes.data(), bytes.size());
         for (const auto color : colors)
             hash = Mix(hash, color);
         return hash;

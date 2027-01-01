@@ -28,14 +28,14 @@ namespace foundry::host::tests
         const TestCase Overrides("Texture providers follow content, registration and mip lifetimes", []
         {
             bjit::guest::Machine machine;
-            constexpr auto Base = nv2a::MemoryWatch::PhysicalWindow;
-            constexpr auto Size = nv2a::MemoryWatch::PhysicalSize;
+            constexpr auto Base = support::MemoryWatch::PhysicalWindow;
+            constexpr auto Size = support::MemoryWatch::PhysicalSize;
             if (machine.ReserveMemory(Base, Base + Size, Size) != Base || !machine.CommitMemory(Base, 4096))
             {
                 RUNNER_CHECK(false);
                 return;
             }
-            nv2a::MemoryWatch watch;
+            support::MemoryWatch watch;
             RUNNER_CHECK(watch.Attach(machine));
             render::Renderer renderer(render::CreateNullBackend(), false);
             nv2a::TextureCache cache(renderer, watch);

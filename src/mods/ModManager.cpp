@@ -1,5 +1,6 @@
 #include <foundry/mods/ModManager.hpp>
 
+#include <foundry/graphics/Composition.hpp>
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <runner/platform/SharedLibrary.hpp>
@@ -22,11 +23,12 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable) :
+    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, graphics::Composition* composition) :
         hostContext(session),
         mods(std::move(modsFolder)),
         runtime(std::move(ownManifest)),
-        symbols(symbolTable)
+        symbols(symbolTable),
+        graphicsScene(composition)
     {
     }
 
@@ -49,6 +51,8 @@ namespace foundry::mods
         unloads.clear();
         for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
+            if (mod->Producer)
+                graphicsScene->Detach(*mod->Producer);
             mod->Module->Stop();
             mod->Hooks.reset();
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
@@ -488,6 +492,8 @@ namespace foundry::mods
         started.erase(started.begin() + static_cast<std::ptrdiff_t>(index));
         const InstalledMod& package = mod->Package;
         loaded.erase(package.Info.UUID);
+        if (mod->Producer)
+            graphicsScene->Detach(*mod->Producer);
         mod->Module->Stop();
         mod->Hooks.reset();
         Logger::Info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
@@ -632,6 +638,13 @@ namespace foundry::mods
                 return false;
             }
             return false;
+        }
+        if (graphicsScene && starting->Context->Graphics)
+        {
+            if (graphicsScene->Attach(*starting->Context->Graphics, starting->Context->DrawOrder))
+                starting->Producer = starting->Context->Graphics;
+            else
+                Logger::Warn("mods: {} graphics producer already registered", name);
         }
         const auto took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
         Logger::Info("mods: started {} {}{}, {} hooks, {:.1f} ms", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "", starting->Hooks->GetCount(), took);

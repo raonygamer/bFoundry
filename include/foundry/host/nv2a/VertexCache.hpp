@@ -2,8 +2,8 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/host/nv2a/MemoryWatch.hpp>
 #include <foundry/host/render/Renderer.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -24,7 +24,7 @@ namespace foundry::host::nv2a
         ///
         /// @param hostRenderer Renderer that owns buffers and outlives this cache.
         /// @param writeWatch Serialized write tracker that outlives this cache.
-        VertexCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch);
+        VertexCache(render::Renderer& hostRenderer, support::MemoryWatch& writeWatch);
         /// Releases every renderer buffer retained by the cache.
         ~VertexCache();
         /// Keeps a single owner for cached vertex buffers.
@@ -57,7 +57,7 @@ namespace foundry::host::nv2a
             std::size_t Size = 0;
             std::size_t BufferSize = 0; ///< Capacity of the current renderer buffer in bytes.
             /// Write observations for the full covered range.
-            MemoryWatch::RangeState Memory;
+            support::MemoryWatch::RangeState Memory;
             /// Whether the buffer matches the last observed memory.
             bool Current = false;
             std::uint64_t ChangedFrame = 0; ///< Most recent frame in which the source changed.
@@ -73,8 +73,8 @@ namespace foundry::host::nv2a
         /// @param entry Entry whose renderer storage is being retired.
         void Release(Entry& entry);
 
-        render::Renderer& renderer; ///< Borrowed renderer allocating and updating stable copies.
-        MemoryWatch& watch;         ///< Shared write tracker consulted for stable arrays.
+        render::Renderer& renderer;  ///< Borrowed renderer allocating and updating stable copies.
+        support::MemoryWatch& watch; ///< Shared write tracker consulted for stable arrays.
         /// Array base addresses mapped to independent copy histories.
         std::unordered_map<bjit::guest::Address, Entry> entries;
         /// Cleared on buffer creation failure to stream all subsequent draws.

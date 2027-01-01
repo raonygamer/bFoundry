@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace foundry::host::nv2a
+namespace foundry::host::support
 {
     /// The ways HashContents runs. All give the same hash.
     enum class HashPath

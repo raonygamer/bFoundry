@@ -985,7 +985,7 @@ namespace foundry::host::nv2a
             if (change.Attach)
             {
                 TextureMaterial& material = *change.Attach;
-                const bjit::guest::Address address = MemoryWatch::PhysicalWindow + (material.Texture & 0x7FFFFFFF);
+                const bjit::guest::Address address = support::MemoryWatch::PhysicalWindow + (material.Texture & 0x7FFFFFFF);
                 if (const auto it = materials.find(address); it != materials.end())
                 {
                     drop(it);

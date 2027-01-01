@@ -26,6 +26,11 @@
 #include <memory>
 #include <optional>
 
+namespace foundry::display
+{
+    class ViewmodelRenderer;
+}
+
 namespace foundry::debug
 {
     class MissionTools;
@@ -236,6 +241,8 @@ namespace foundry
         ui::scene::SceneManager scenes;
         /// Replacement pages removed before the scene stack is destroyed, available for mods to extend.
         ui::FrontEndPageRegistry pages;
+        std::unique_ptr<graphics::Composition> composition;    ///< Native scene shared by title and mod producers.
+        std::unique_ptr<display::ViewmodelRenderer> viewmodel; ///< First-person display list producer.
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
         std::unique_ptr<debug::Performance> performance; ///< Counter sampler shared by the panels and automation.

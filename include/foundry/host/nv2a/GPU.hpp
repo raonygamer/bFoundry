@@ -5,7 +5,6 @@
 #include <foundry/host/nv2a/GammaTable.hpp>
 #include <foundry/host/nv2a/IndexBounds.hpp>
 #include <foundry/host/nv2a/Kelvin.hpp>
-#include <foundry/host/nv2a/MemoryWatch.hpp>
 #include <foundry/host/nv2a/MethodDecoder.hpp>
 #include <foundry/host/nv2a/NativeDraw.hpp>
 #include <foundry/host/nv2a/PrimitiveAssembly.hpp>
@@ -17,6 +16,7 @@
 #include <foundry/host/nv2a/VertexCache.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/host/shader/nv2a/ShaderInterface.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
 
 #include <array>
 #include <atomic>
@@ -541,7 +541,7 @@ namespace foundry::host::nv2a
         render::Format colorFormat;
         Kelvin kelvin;                       ///< Current NV2A 3D state, updated in method order.
         ShaderCache shaders;                 ///< Specialized and fallback shaders for the current renderer.
-        MemoryWatch watch;                   ///< Tracks changes to the title pages copied into resource caches.
+        support::MemoryWatch watch;          ///< Tracks changes to the title pages copied into resource caches.
         TextureCache textures;               ///< Sampled images cached from title memory.
         VertexCache vertices;                ///< Cached copies of vertex streams read by draws.
         ColorSurface color;                  ///< Color surface selected for subsequent drawing and clearing.

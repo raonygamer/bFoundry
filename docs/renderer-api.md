@@ -32,7 +32,15 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
 4. Call `Scene::EndFrame` after the last view. Release an instance with `Destroy` during editing. Destroying a provider withdraws all its remaining instances while previously recorded draws retain their snapshots.
 
-This path has offscreen coverage for the shader layout and pose history. Wiring it to the title and mod loader, scheduling passes and producing velocity images remain outstanding. The examples below describe the intended higher-level interface.
+### Registering a producer (mod ABI 74)
+
+Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod. The stock path ignores this registration.
+
+The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/ViewmodelRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
+
+Both callbacks execute synchronously on the recording thread under the device lock. Do not call title code, reenter Direct3D or change registrations. Keep per-frame references local to callbacks. The loader withdraws a producer and releases its instance slots before calling `Stop`, including during live disable. The mod owns its buffers and shaders. A callback exception disables that producer until reload.
+
+The higher-level examples below cover proposed pass scheduling, velocity images and future assets.
 
 ### First-person skin input
 
@@ -42,7 +50,16 @@ The input shader takes the existing 36-byte stream. Joint references count matri
 
 A local USA Veblensk debugger capture at the first-person list call (0x1EE97C) and the first strip submission (0x173279) supplied two strips with 5,905 and 2,927 indices and a 44-joint palette. All 528 affine components matched the title's palette. An offline side projection of the captured geometry at 256 × 256 covered the same 12,172 pixels in the independent CPU reference and in both Vulkan playback modes on an RX 7600. This checks stream layout, skinning and triangle assembly. The test used a diagnostic projection and solid colour. The capture remains local.
 
-[SceneView](../src/display/SceneView.cpp) snapshots the active display projection at the start of each view. The title stores row-vector matrices. Using their memory order as columns and inverting clip Y reproduces the camera's top-left viewport fractions. For first-person sections sharing a parent, call `view.RelativeTo(parent)` and supply poses relative to that parent. Give this view its own stable ID. A second Veblensk capture compared the projection and weapon transform from before list submission with BLACK's combined matrix immediately before the first indexed draw. With a 1920 × 1080 target the two Vulkan recording modes matched the combined-matrix replay on all pixels, including 76,592 covered pixels. Applying the world and projection transforms separately per vertex changed seven edge pixels on this capture. Shading and in-game dispatch remain open.
+[SceneView](../src/display/SceneView.cpp) snapshots the active display projection at the start of each view. The title stores row-vector matrices. Using their memory order as columns and inverting clip Y reproduces the camera's top-left viewport fractions. For first-person sections sharing a parent, call `view.RelativeTo(parent)` and supply poses relative to that parent. Give this view its own stable ID. A second Veblensk capture compared the projection and weapon transform from before list submission with BLACK's combined matrix immediately before the first indexed draw. With a 1920 × 1080 target the two Vulkan recording modes matched the combined-matrix replay on all pixels, including 76,592 covered pixels. Applying the world and projection transforms separately per vertex changed seven edge pixels on this capture. The native runtime now replaces the unsorted first-person list and shares a single palette between entries with identical pose inputs. The vertex and index buffers track changes in physical memory, falling back to hashes without write tracking. The fragment shader supplies diagnostic lighting. Texture and lighting reconstruction remain open.
+
+The package contains precompiled SPIR-V. Regenerate and check the two modules from the repository root after changing the GLSL or its includes.
+
+```sh
+for source in assets/shaders/Skin.vert assets/shaders/Skin.frag
+do
+    glslangValidator -Iinclude -V "$source" -o "$source.spv" && spirv-val "$source.spv"
+done
+```
 
 ## What a caller writes
 

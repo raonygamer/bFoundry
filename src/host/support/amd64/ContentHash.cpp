@@ -1,10 +1,10 @@
-#include <foundry/host/nv2a/ContentHashing.hpp>
+#include <foundry/host/support/ContentHashing.hpp>
 
 #include <foundry/host/platform/CPUFeatures.hpp>
 
 #include <immintrin.h>
 
-namespace foundry::host::nv2a::hashing
+namespace foundry::host::support::hashing
 {
     namespace
     {

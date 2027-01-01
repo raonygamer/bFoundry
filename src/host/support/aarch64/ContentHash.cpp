@@ -1,6 +1,6 @@
-#include <foundry/host/nv2a/ContentHashing.hpp>
+#include <foundry/host/support/ContentHashing.hpp>
 
-namespace foundry::host::nv2a::hashing
+namespace foundry::host::support::hashing
 {
     HashFunction ArchitectureHash(HashPath) noexcept
     {

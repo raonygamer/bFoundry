@@ -15,6 +15,11 @@
 #include <memory>
 #include <string_view>
 
+namespace foundry::graphics
+{
+    class Producer;
+}
+
 /// Exports the module query function with C linkage for the platform loader.
 #if defined(_WIN32)
 #define FOUNDRY_EXPORT extern "C" __declspec(dllexport)
@@ -41,7 +46,7 @@
 namespace foundry
 {
     /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 73;
+    inline constexpr std::uint32_t ModABIVersion = 74;
 
     /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
@@ -60,6 +65,9 @@ namespace foundry
         /// Registrations owned by this mod and removed after Stop returns.
         HookGroup& Hooks;
         const ModIdentity Self; ///< Identity supplied by the loader, borrowed for registrations until Stop.
+        /// Optional rendering callbacks assigned by the mod during Start. Borrowed until Stop begins.
+        graphics::Producer* Graphics = nullptr;
+        std::int32_t DrawOrder = 0; ///< Order relative to the title, which uses zero. Equal values use startup order.
     };
 
     /// Lifecycle callbacks returned by a mod's FoundryQueryMod entry point.

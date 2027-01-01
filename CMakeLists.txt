@@ -81,6 +81,10 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
+foreach(shader IN ITEMS Skin.vert.spv Skin.frag.spv)
+    configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
+endforeach()
+
 # The prompts' artwork, and the licences it is under.
 foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${FOUNDRY_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
@@ -150,6 +154,7 @@ add_library(bFoundry SHARED
     src/display/RenderResolution.cpp
     src/display/SceneView.cpp
     src/display/Skinning.cpp
+    src/display/ViewmodelRenderer.cpp
     src/events/EventBus.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
@@ -178,6 +183,7 @@ add_library(bFoundry SHARED
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
+    src/graphics/Composition.cpp
     src/graphics/Scene.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp

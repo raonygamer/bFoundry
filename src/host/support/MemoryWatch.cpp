@@ -1,18 +1,18 @@
-#include <foundry/host/nv2a/MemoryWatch.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
 
-#include <foundry/host/nv2a/ContentHash.hpp>
+#include <foundry/host/support/ContentHash.hpp>
 #include <runner/Log.hpp>
 
 #include <algorithm>
 #include <cstring>
 
-namespace foundry::host::nv2a
+namespace foundry::host::support
 {
     bool MemoryWatch::Attach(bjit::guest::Machine& guestMachine)
     {
         if (auto tracked = guestMachine.TrackWrites(PhysicalWindow, PhysicalSize); !tracked)
         {
-            runner::LogLine("nv2a: write watch unavailable, hashing contents: {}", tracked.error().Message);
+            runner::LogLine("memory: write watch unavailable, hashing contents: {}", tracked.error().Message);
             return false;
         }
         machine = &guestMachine;

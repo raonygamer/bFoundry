@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace foundry::host::nv2a
+namespace foundry::host::support
 {
     /// Tracks bJIT writes to physical memory so overlapping cached resources can check for changes independently.
     ///
@@ -17,7 +17,7 @@ namespace foundry::host::nv2a
     /// data updated every frame, so only the resource bytes on those pages are compared. Interior writes count as
     /// changes regardless of content.
     ///
-    /// @note Serialize all access on the GPU thread. Each resource keeps its own range state.
+    /// @note Serialize observations on the resource owner’s thread. Each resource keeps its own range state.
     class FOUNDRY_API MemoryWatch
     {
     public:

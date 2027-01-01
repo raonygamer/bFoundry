@@ -2,6 +2,7 @@
 brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
     SOURCES
         tests/host/ContentHashTest.cpp
+        tests/host/CompositionTest.cpp
         tests/host/TextureProviderTest.cpp
         tests/host/DrawFrameTest.cpp
         tests/host/FrameSurfaceTest.cpp

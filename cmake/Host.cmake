@@ -39,14 +39,14 @@ target_sources(bFoundry PRIVATE
     src/host/dsound/Streams.cpp
     src/host/game/Address.cpp
     src/host/game/Revision.cpp
-    src/host/nv2a/ContentHash.cpp
+    src/host/support/ContentHash.cpp
     src/host/nv2a/GPU.cpp
     src/host/nv2a/GPUDraw.cpp
     src/host/nv2a/GPUNative.cpp
     src/host/nv2a/GPUThread.cpp
     src/host/nv2a/IndexBounds.cpp
     src/host/nv2a/Kelvin.cpp
-    src/host/nv2a/MemoryWatch.cpp
+    src/host/support/MemoryWatch.cpp
     src/host/nv2a/MethodDecoder.cpp
     src/host/nv2a/PrimitiveAssembly.cpp
     src/host/nv2a/ShaderCache.cpp
@@ -85,7 +85,7 @@ target_sources(bFoundry PRIVATE
 
     src/host/platform/${FOUNDRY_PLATFORM}/VulkanLibrary.cpp
     src/host/platform/${BJIT_HOST_ARCHITECTURE}/CPUFeatures.cpp
-    src/host/nv2a/${BJIT_HOST_ARCHITECTURE}/ContentHash.cpp
+    src/host/support/${BJIT_HOST_ARCHITECTURE}/ContentHash.cpp
     src/host/nv2a/${BJIT_HOST_ARCHITECTURE}/IndexBounds.cpp
 )
 if(ANDROID)

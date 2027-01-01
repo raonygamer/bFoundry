@@ -3,10 +3,10 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/host/nv2a/Kelvin.hpp>
-#include <foundry/host/nv2a/MemoryWatch.hpp>
 #include <foundry/host/nv2a/TextureFormat.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/host/shader/nv2a/FragmentShaderTranslator.hpp>
+#include <foundry/host/support/MemoryWatch.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -38,7 +38,7 @@ namespace foundry::host::nv2a
             using namespace kelvin;
             const auto base = stage * TextureStride;
             return {
-                .Address = MemoryWatch::PhysicalWindow + (registers.Value(SetTextureOffset + base) & 0x7FFFFFFF),
+                .Address = support::MemoryWatch::PhysicalWindow + (registers.Value(SetTextureOffset + base) & 0x7FFFFFFF),
                 .Format = registers.Value(SetTextureFormat + base),
                 .Control1 = registers.Value(SetTextureControl1 + base),
                 .ImageRect = registers.Value(SetTextureImageRect + base),
@@ -138,7 +138,7 @@ namespace foundry::host::nv2a
         ///
         /// @param hostRenderer Renderer kept alive through cache destruction.
         /// @param writeWatch Shared write observer that outlives the cache.
-        TextureCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch);
+        TextureCache(render::Renderer& hostRenderer, support::MemoryWatch& writeWatch);
         /// Releases every resident texture through the renderer.
         ~TextureCache();
         /// Keeps one owner for each cached texture.
@@ -204,8 +204,8 @@ namespace foundry::host::nv2a
             std::uint64_t Override = 0; ///< Active replacement, zero when sampling the title.
             CachedTexture Result;       ///< Sampling metadata retained even when creation fails.
             /// Write observations for the texture data across all faces and levels.
-            MemoryWatch::RangeState Texels;
-            MemoryWatch::RangeState Palette;                  ///< Independent write history for the indexed color table.
+            support::MemoryWatch::RangeState Texels;
+            support::MemoryWatch::RangeState Palette;         ///< Independent write history for the indexed color table.
             std::uint64_t ContentHash = 0;                    ///< Last hash of the texels and any palette, used to detect redundant writes.
             std::uint64_t CheckedFrame = ~std::uint64_t{ 0 }; ///< Last frame that checked for changed content.
             std::uint64_t UsedFrame = 0;                      ///< Last frame in which a draw requested the texture.
@@ -266,7 +266,7 @@ namespace foundry::host::nv2a
         TextureProvider* providerSource = nullptr; ///< Borrowed until RemoveProvider.
         std::atomic<std::uint64_t> revision = 0;   ///< Published lookup invalidations.
         render::Renderer& renderer;                ///< Borrowed renderer owning the uploaded resources.
-        MemoryWatch& watch;                        ///< Shared tracker of writes to title memory.
+        support::MemoryWatch& watch;               ///< Shared tracker of writes to title memory.
         /// Texture identity mapped to its resident copy and observation history.
         std::unordered_map<TextureStageState, Entry, StageHash> entries;
         std::vector<std::uint32_t> decoded; ///< Reusable BGRA8 staging words for one decoded level.

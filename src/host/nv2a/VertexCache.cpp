@@ -15,7 +15,7 @@ namespace foundry::host::nv2a
         constexpr std::uint64_t Lifetime = 600;
     }
 
-    VertexCache::VertexCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch) :
+    VertexCache::VertexCache(render::Renderer& hostRenderer, support::MemoryWatch& writeWatch) :
         renderer(hostRenderer),
         watch(writeWatch)
     {
