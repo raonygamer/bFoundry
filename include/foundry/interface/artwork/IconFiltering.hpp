@@ -1,15 +1,11 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/display/CanvasFilters.hpp>
 
 #include <cstdint>
 #include <future>
 #include <mutex>
-
-namespace foundry::host
-{
-    class Presentation;
-}
 
 namespace foundry::interface
 {
@@ -36,8 +32,9 @@ namespace foundry::interface
         ///
         /// @note Both services must outlive this object.
         /// @param promptAtlas Atlas supplying the texture address and source masks.
-        /// @param display Presentation service responsible for the texture material.
-        IconFiltering(PromptAtlas& promptAtlas, foundry::host::Presentation& display);
+        /// @param registry Recorder-owned canvas materials.
+        /// @param program Icon sampling shader retained by the registry.
+        IconFiltering(PromptAtlas& promptAtlas, display::CanvasFilters& registry, host::render::ShaderHandle program);
         /// Removes the atlas callback, waits for outstanding level generation and detaches the material.
         ~IconFiltering();
         /// Keeps the worker and its material registration under one owner.
@@ -95,7 +92,8 @@ namespace foundry::interface
         void ApplyParameters();
 
         PromptAtlas& atlas;                          ///< Source of the texture notification and mip data, borrowed by the worker.
-        foundry::host::Presentation& presentation;   ///< Borrowed owner of attached texture materials.
+        display::CanvasFilters& filters;             ///< Canvas image registrations.
+        host::render::ShaderHandle shader;           ///< Static footprint filter.
         mutable std::mutex mutex;                    ///< Protects settings, worker state and material attachment.
         bool enabled = true;                         ///< Whether the user requests the filtered material.
         std::int32_t aaStrength = DefaultAAStrength; ///< Pixel footprint width in percent.

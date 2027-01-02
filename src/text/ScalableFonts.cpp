@@ -3,7 +3,6 @@
 #include <foundry/black/Draw2D.hpp>
 #include <foundry/black/Game.hpp>
 
-#include <foundry/text/CurveCoverage.hpp>
 #include <foundry/text/FontAtlas.hpp>
 #include <foundry/text/FontCache.hpp>
 #include <foundry/text/FontFace.hpp>
@@ -71,8 +70,10 @@ namespace foundry::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, std::filesystem::path fontFolder) :
+    ScalableFonts::ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, display::CanvasFilters& registry, host::render::ShaderHandle program, std::filesystem::path fontFolder) :
         presentation(display),
+        filters(registry),
+        shader(program),
         folder(std::move(fontFolder)),
         hooks(machine)
     {
@@ -128,11 +129,7 @@ namespace foundry::text
     void ScalableFonts::Flush(const std::function<void()>& original)
     {
         Tick();
-        // The batch's draw binds the texture the 2D drawing asks for first, where it differs
-        // from the one it last bound, and keeps the bound one otherwise.
-        const bjit::guest::Address asked = *black::Draw2D::Material;
-        using foundry::host::d3d::layout::Device;
-        const bjit::guest::Address texture = asked != *black::Draw2D::AppliedTextures ? asked : GPointer<const Device>(Device::Instance)->Textures[0];
+        const bjit::guest::Address texture = *black::Draw2D::Material;
         const Active* font = nullptr;
         for (std::size_t i = 0; i < active.size(); ++i)
         {
@@ -236,18 +233,18 @@ namespace foundry::text
             if (enabled && slot.Material == 0)
             {
                 const FontAtlas& atlas = *slot.Atlas;
-                slot.Material = presentation.AttachTextureMaterial({
+                slot.Material = filters.Attach({
                     .Texture = slot.Source->Texels,
-                    .Writer = &WriteCurveCoverage,
+                    .Fragment = shader,
                     .Size = { atlas.GetWidth(), atlas.GetHeight() },
                     .Levels = atlas.GetLevels(),
-                    .Texels = atlas.GetTexels(),
+                    .Texels = { slot.Atlas, &atlas.GetTexels() },
+                    .Parameters = { static_cast<float>(aaStrength) * 0.01f, static_cast<float>(sharpness) * 0.01f, 0.f, 0.f },
                 });
-                ApplyParameters(slot);
             }
             else if (!enabled && slot.Material != 0)
             {
-                presentation.DetachTextureMaterial(slot.Material);
+                filters.Detach(slot.Material);
                 slot.Material = 0;
             }
             else if (parametersChanged)
@@ -328,7 +325,7 @@ namespace foundry::text
         }
         if (slot.Material != 0)
         {
-            presentation.DetachTextureMaterial(slot.Material);
+            filters.Detach(slot.Material);
         }
         slot = {};
     }
@@ -337,7 +334,7 @@ namespace foundry::text
     {
         if (slot.Material != 0)
         {
-            presentation.SetTextureMaterialParameters(slot.Material, { static_cast<float>(aaStrength) * 0.01f - 1.0f, static_cast<float>(sharpness) * 0.01f, 0.0f, 0.0f });
+            filters.SetParameters(slot.Material, { static_cast<float>(aaStrength) * 0.01f, static_cast<float>(sharpness) * 0.01f, 0.0f, 0.0f });
         }
     }
 

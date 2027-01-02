@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/DrawTexture.hpp>
+#include <foundry/display/CanvasFilters.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/host/support/MemoryWatch.hpp>
 #include <foundry/host/texture/Shape.hpp>
@@ -20,6 +21,16 @@ namespace foundry::display
         ~MaterialImages();
         MaterialImages(const MaterialImages&) = delete;
         MaterialImages& operator=(const MaterialImages&) = delete;
+
+        /// @return Canvas overrides shared by the title and the overlay recorder.
+        CanvasFilters& GetFilters() noexcept
+        {
+            return filters;
+        }
+
+        /// @param texture Title texture selected by a 2D batch.
+        /// @return Filtered material if registered, otherwise the ordinary title bitmap.
+        host::render::CanvasMaterial ResolveCanvas(GPointer<const host::d3d::layout::Texture> texture);
 
         /// Resolve an immutable texture from a material during list preparation.
         /// @param image Title texture valid for this list.
@@ -64,6 +75,7 @@ namespace foundry::display
             std::uint64_t Frame = 0;                        ///< Last frame that used this allocation.
         };
 
+        CanvasFilters filters;                           ///< Material programs and immutable replacement images.
         host::render::Renderer& renderer;                ///< Owner of the recording stream.
         host::support::MemoryWatch& watch;               ///< Shared across title resource types.
         std::array<black::DrawPalette, 4> palettes = {}; ///< Raw draw selections, independent of scene materials.

@@ -22,11 +22,6 @@ namespace foundry::host
         class Direct3D;
     }
 
-    namespace nv2a
-    {
-        class GPU;
-    }
-
     namespace platform
     {
         class AudioOutput;
@@ -47,12 +42,11 @@ namespace foundry::host
         /// @param guestMachine Machine receiving stop and restart requests.
         /// @param hostWindow Window to observe or null for offscreen runs.
         /// @param hostRenderer Backend applying colour grading and synchronization.
-        /// @param emulatedGPU Legacy device receiving resolution changes, null for native frames.
         /// @param audioOutput Sound output paused during a stall.
         /// @param d3dReplacement Source of swap counts and frame pacing.
         /// @param unlimited Bypass pacing and synchronization for measurements.
         /// @param headless Use the native campaign tick rate independently of display preferences.
-        PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU* emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless);
+        PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless);
         /// Joins the monitor before releasing any pause it imposed.
         ~PresentationControl();
         /// Prevents copying the live service and its registrations.
@@ -100,15 +94,6 @@ namespace foundry::host
         bool IsHDRAvailable() const noexcept override;
         /// @copydoc Presentation::SetHDROutput
         void SetHDROutput(bool on, HDRGrading grading) noexcept override;
-        /// @copydoc Presentation::SetTargetResampling
-        void SetTargetResampling(nv2a::TargetResampling policy) noexcept override;
-        /// @copydoc Presentation::AttachTextureMaterial
-        std::uint32_t AttachTextureMaterial(nv2a::TextureMaterial material) override;
-        /// @copydoc Presentation::DetachTextureMaterial
-        void DetachTextureMaterial(std::uint32_t material) override;
-        /// @copydoc Presentation::SetTextureMaterialParameters
-        void SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) override;
-
         /// Lets the title run and the sound play, for good: before the title is stopped.
         void Release() noexcept;
 
@@ -128,10 +113,10 @@ namespace foundry::host
         /// Hands the renderer the HDR output asked for, at the display's luminances, where the display shows HDR.
         void ApplyHDROutput() noexcept;
 
-        bjit::guest::Machine& machine;                ///< Receives requests to terminate the run.
-        platform::Window* window;                     ///< Source of focus, output size and display changes, absent offscreen.
-        render::Renderer& renderer;                   ///< Applies presentation transforms and vertical synchronization.
-        nv2a::GPU* gpu;                               ///< Receives native drawing and surface scaling commands.
+        bjit::guest::Machine& machine; ///< Receives requests to terminate the run.
+        platform::Window* window;      ///< Source of focus, output size and display changes, absent offscreen.
+        render::Renderer& renderer;    ///< Applies presentation transforms and vertical synchronization.
+
         platform::AudioOutput& audio;                 ///< Suspends playback when the title stops feeding frames.
         d3d::Direct3D& direct3D;                      ///< Provides swap statistics and title pacing.
         const bool simulation;                        ///< No display clock or player-selected frame budget.

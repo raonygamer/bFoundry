@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/display/CanvasFilters.hpp>
 
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
@@ -51,8 +52,10 @@ namespace foundry::text
         ///
         /// @param machine Machine whose hook manager outlives this object.
         /// @param display Presentation service retained through teardown.
+        /// @param registry Recorder-owned canvas materials.
+        /// @param program Glyph sampling shader retained by the registry.
         /// @param fontFolder Cache directory for reconstructed faces.
-        ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, std::filesystem::path fontFolder);
+        ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, display::CanvasFilters& registry, host::render::ShaderHandle program, std::filesystem::path fontFolder);
         /// Waits for the worker and detaches all active materials and spacing.
         ~ScalableFonts();
         /// Keeps hooks and worker references bound to a single owner.
@@ -149,7 +152,7 @@ namespace foundry::text
         struct Active
         {
             std::shared_ptr<FontSource> Source; ///< Bitmap snapshot kept alive by the active slot.
-            std::unique_ptr<FontAtlas> Atlas;   ///< Packed curves, coverage and spacing adjustments.
+            std::shared_ptr<FontAtlas> Atlas;   ///< Packed curves, coverage and spacing adjustments.
             std::uint32_t Scale = 0;            ///< Requested scale, even when the atlas fit only a lower one.
             std::uint32_t Material = 0;         ///< Presentation attachment identifier, zero if detached.
         };
@@ -182,7 +185,9 @@ namespace foundry::text
         /// @param spacing Whether to install or restore the adjusted bearings.
         void ApplySpacing(Active& slot, bool spacing);
 
-        foundry::host::Presentation& presentation;            ///< Host service owning texture attachments.
+        foundry::host::Presentation& presentation;            ///< Reports the fitted picture size.
+        display::CanvasFilters& filters;                      ///< Canvas image registrations.
+        host::render::ShaderHandle shader;                    ///< Static coverage program.
         std::filesystem::path folder;                         ///< Cache directory for reconstructed TrueType files.
         bool available = false;                               ///< Whether the batch hook was installed.
         bool enabled = true;                                  ///< User request for scalable rendering.

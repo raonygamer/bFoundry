@@ -35,27 +35,9 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 
 **Colour precision.** The game's colour surfaces render with sixteen bits per channel where the device blends them as it does eight, so that blends and lighting do not round at each pass. They clamp as the console's do, and every eight-bit value is exact in them. The colour filter reduces the frame to eight bits once, with a fine dither, unless HDR10 encodes it.At zero the title keeps its original surface sizes.
 
-**Interface.** Whether the game is drawing its interface now, as it begins and ends its HUD and menus in order with its drawing.
+**Interface.** The [frame surface](../include/foundry/host/render/FrameSurface.hpp) resolves the scene to the fitted picture on the first foreground draw. A later depth-tested draw can request a depth attachment at that resolution. Use `RepeatFrame()` to keep the last completed picture on screen during a menu transition.
 
-- While it is, what it draws into the back buffer without stencil is drawn into a target at the size the picture is shown at, so that text and icons stay sharp at any render scale, as Blackout Legacy drew its interface.
-- That target has a depth of its own at that size, which takes the scene's depth, stretched, where the scene wrote it since, so that what the interface masks with depth stays sharp.
-- The scene beneath is stretched into it, as presentation would have stretched it.
-
-**Unshown frames.** A frame can be left unshown, the display keeping the one before, as the menus do between two pages.
-
-**Sampling high-resolution targets.** A policy for draws that sample a target rendered above the title's resolution. The NV2A layer asks it whether each tap averages a box of the target. The step and tap count go in the fragment shader's uniforms, and the specialized shaders are keyed only on which stages take a box.
-
-**Texture materials.** Draws that sample one of the title's textures can read a module's data texture instead:
-
-- of one level, or a chain of them sampled linearly between levels;
-- with fragment code the module writes through bFoundry's public `ShaderWriter`, given the coordinates and the material's parameters;
-- with the specialized shader keyed on the material's number, its key kept out of the shader cache's file, and no general shader standing in for it.
-
-**Native drawing.** The runtime draws what it renders itself, such as text in its own fonts, with the host renderer:
-
-- images of its own, BGRA8, and triangles textured with them, coloured and cut to a rectangle;
-- drawn into the title's pass in order with its draws, the title's push buffer executed first;
-- at the interface's resolution while the title draws its interface.
+**Canvas materials.** BLACK and overlays can use the same [static fragment programs](renderer-api.md). The recording thread can draw an image through `FrameSurface::DrawMaterial` with a shader and four float parameters. An empty shader selects ordinary linear sampling. Positions and clipping use the logical 640 by 480 canvas.
 
 **Colour matrix.** Each frame is shown through a colour matrix, applied on the renderer's thread as it presents.
 

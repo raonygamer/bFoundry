@@ -475,4 +475,29 @@ namespace foundry::host::render
         /// Extra bytes appended to fragment uniforms only for the fallback.
         std::span<const std::byte> FallbackFragmentData;
     };
+
+    /// Shared material for title batches and native overlays. Fragments receive UV and colour at locations 0 and 1.
+    struct CanvasMaterial
+    {
+        TextureHandle Texture;                ///< Sampled two-dimensional image.
+        ShaderHandle Fragment;                ///< Optional replacement for the ordinary sampling program.
+        std::array<float, 4> Parameters = {}; ///< Fragment constants for the replacement program.
+
+        /// @param call Canvas draw that borrows the parameters through the next Draw call.
+        void Bind(DrawCall& call) const& noexcept
+        {
+            auto& image = call.Textures[0];
+            image.Texture = Texture;
+            if (Fragment)
+            {
+                call.Pipeline.FragmentShader = Fragment;
+                call.FragmentUniforms = { std::as_bytes(std::span(Parameters)) };
+                image.Sampler.Mipmap = MipmapMode::Linear;
+                image.Sampler.U = image.Sampler.V = AddressMode::ClampToEdge;
+            }
+        }
+
+        /// Prevent dangling parameter spans.
+        void Bind(DrawCall&) const&& = delete;
+    };
 }

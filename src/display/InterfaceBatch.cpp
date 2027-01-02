@@ -236,24 +236,29 @@ namespace foundry::display
         const bool sampled = mode.Textured && texture && state.ColourWrite;
         float u = 1.f;
         float v = 1.f;
+        CanvasMaterial material;
         if (sampled)
         {
             const GPointer<const host::d3d::layout::Texture> header(texture);
             auto& image = call.Textures[0];
-            image.Texture = images.BindCanvas(header);
+            material = images.ResolveCanvas(header);
+            material.Bind(call);
             if (!image.Texture)
                 return false;
-            if (header->Size)
+            if (!material.Fragment && header->Size)
             {
                 // Linear textures use pixel coordinates. Ignore any row padding when normalizing.
                 const auto shape = host::d3d::SurfaceShape::Linear(header->Size);
                 u = 1.f / static_cast<float>(shape.Width);
                 v = 1.f / static_cast<float>(shape.Height);
             }
-            image.Sampler.U = state.Addressing & 1 ? AddressMode::Repeat : AddressMode::ClampToEdge;
-            image.Sampler.V = state.Addressing & 2 ? AddressMode::Repeat : AddressMode::ClampToEdge;
-            if (state.Filtering)
-                image.Sampler.Minify = image.Sampler.Magnify = Filter::Nearest;
+            if (!material.Fragment)
+            {
+                image.Sampler.U = state.Addressing & 1 ? AddressMode::Repeat : AddressMode::ClampToEdge;
+                image.Sampler.V = state.Addressing & 2 ? AddressMode::Repeat : AddressMode::ClampToEdge;
+                if (state.Filtering)
+                    image.Sampler.Minify = image.Sampler.Magnify = Filter::Nearest;
+            }
         }
         const auto& main = *recorder.GetCurrentPass();
         if (state.DepthWrite || state.DepthTest)

@@ -294,7 +294,12 @@ namespace foundry::host::render
 
     void FrameSurface::DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
     {
-        if (!texture || !imageVertex || !imageFragment || triangles.size() < 3)
+        DrawMaterial({ texture, {} }, triangles, clip, depthMode);
+    }
+
+    void FrameSurface::DrawMaterial(const CanvasMaterial& material, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
+    {
+        if (!material.Texture || !imageVertex || (!material.Fragment && !imageFragment) || triangles.size() < 3)
             return;
         const auto target = depthMode == NativeDepth::Overlay ? BeginInterface() : Begin();
         if (!target.Width)
@@ -304,7 +309,8 @@ namespace foundry::host::render
             return;
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, colorFormat, depth ? Format::Depth24Stencil8 : Format::Unknown, target, Canvas, scissor, triangles, texture);
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, colorFormat, depth ? Format::Depth24Stencil8 : Format::Unknown, target, Canvas, scissor, triangles, material.Texture);
+        material.Bind(call);
         call.State.DepthTest = depthMode != NativeDepth::Overlay;
         call.State.DepthWrite = depthMode == NativeDepth::Write;
         renderer.Draw(call);

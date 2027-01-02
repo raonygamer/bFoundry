@@ -202,7 +202,7 @@ namespace foundry::host
         session.Input = &input;
         SoundControl sound(mixer, *audio, kernel);
         session.Sound = &sound;
-        PresentationControl presentation(machine, window.get(), *renderer, nullptr, *audio, direct3D, !paced, options.Headless);
+        PresentationControl presentation(machine, window.get(), *renderer, *audio, direct3D, !paced, options.Headless);
         session.Presentation = &presentation;
         // Mods and callbacks stop while the services they borrow are still alive.
         Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest), options.Cheats);

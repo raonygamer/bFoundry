@@ -4,8 +4,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/display/CanvasFilters.hpp>
 #include <foundry/display/DisplaySettings.hpp>
-#include <foundry/display/PostProcessSampling.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/i18n/LanguageSetting.hpp>
 #include <foundry/input/Controls.hpp>
@@ -81,7 +81,8 @@ namespace foundry
         /// @param settingsPath Runtime settings file to load and update.
         /// @param assets Assets directory of the runtime package.
         /// @param options Catalog receiving pages and callbacks for the available features.
-        Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options);
+        /// @param filters Native material registry, absent without a scene.
+        Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options, display::CanvasFilters* filters);
         /// Detaches the language selection before dismantling hooks and feature state.
         ~Features();
 
@@ -188,8 +189,6 @@ namespace foundry
         foundry::host::SpeakerMode speakerMode = foundry::host::SpeakerMode::Automatic;
         /// Monitor, window and rendering settings for the active presenter.
         std::optional<display::DisplaySettings> display;
-        /// Sampling adjustments for the title's post-processing passes.
-        std::optional<display::PostProcessSampling> sampling;
         std::optional<text::ScalableFonts> fonts; ///< Scalable replacement fonts and their rendering controls.
         bool pauseUnfocused = true;               ///< Player's focus-loss preference, also while activities are running.
         std::uint32_t backgroundActivities = 0;   ///< Live services that require frames while unfocused.

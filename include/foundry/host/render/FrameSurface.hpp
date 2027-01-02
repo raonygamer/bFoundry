@@ -164,6 +164,13 @@ namespace foundry::host::render
         /// @param depthMode Depth access relative to the scene.
         void DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
 
+        /// Draw an overlay with a custom fragment program and an immutable parameter snapshot.
+        /// @param material Borrowed sampled image, program and constants.
+        /// @param triangles Vertices in the logical canvas.
+        /// @param clip Visible canvas rectangle.
+        /// @param depthMode Depth access relative to the scene.
+        void DrawMaterial(const CanvasMaterial& material, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
+
     private:
         /// Reusable targets for one raster density.
         struct Attachments

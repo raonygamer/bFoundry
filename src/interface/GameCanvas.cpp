@@ -808,8 +808,8 @@ namespace foundry::interface
                     {
                         if (surface.BeginInterface().Width)
                         {
-                            const auto image = nativeImages->BindCanvas(GPointer<const host::d3d::layout::Texture>(batchTexture));
-                            surface.DrawTexture(image, figureBatch, clip);
+                            const auto image = nativeImages->ResolveCanvas(GPointer<const host::d3d::layout::Texture>(batchTexture));
+                            surface.DrawMaterial(image, figureBatch, clip);
                         }
                     });
                 }

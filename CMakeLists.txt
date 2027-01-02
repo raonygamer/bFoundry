@@ -81,7 +81,7 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
-foreach(shader IN ITEMS CameraBlur.vert.spv CameraReduce.frag.spv CameraComposite.frag.spv Interface.vert.spv Interface.frag.spv ScaleDepth.frag.spv GlowBlur.frag.spv GlowScale.frag.spv Tint.frag.spv Particle.vert.spv Particle.frag.spv LightVolume.vert.spv LightVolume.frag.spv Glass.vert.spv Glass.frag.spv Muzzle.vert.spv Tracer.vert.spv Tracer.frag.spv Decal.vert.spv Decal.frag.spv Shadow.vert.spv Shadow.frag.spv Sky.vert.spv Sky.frag.spv Sparks.vert.spv Sparks.frag.spv GroundCover.vert.spv GroundCover.frag.spv Color.vert.spv Color.frag.spv Surface.vert.spv Surface.frag.spv Character.vert.spv Skin.vert.spv Reflect.vert.spv Reflect.frag.spv Display.vert.spv Display.frag.spv World.vert.spv World.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
+foreach(shader IN ITEMS CameraBlur.vert.spv CameraReduce.frag.spv CameraComposite.frag.spv Interface.vert.spv Interface.frag.spv Icon.frag.spv Glyph.frag.spv ScaleDepth.frag.spv GlowBlur.frag.spv GlowScale.frag.spv Tint.frag.spv Particle.vert.spv Particle.frag.spv LightVolume.vert.spv LightVolume.frag.spv Glass.vert.spv Glass.frag.spv Muzzle.vert.spv Tracer.vert.spv Tracer.frag.spv Decal.vert.spv Decal.frag.spv Shadow.vert.spv Shadow.frag.spv Sky.vert.spv Sky.frag.spv Sparks.vert.spv Sparks.frag.spv GroundCover.vert.spv GroundCover.frag.spv Color.vert.spv Color.frag.spv Surface.vert.spv Surface.frag.spv Character.vert.spv Skin.vert.spv Reflect.vert.spv Reflect.frag.spv Display.vert.spv Display.frag.spv World.vert.spv World.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
     configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
 endforeach()
 
@@ -150,7 +150,6 @@ add_library(bFoundry SHARED
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
     src/display/GameBrightness.cpp
-    src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/display/SceneView.cpp
     src/display/FrameSetup.cpp
@@ -167,6 +166,7 @@ add_library(bFoundry SHARED
     src/display/MuzzleSprite.cpp
     src/display/TracerBatch.cpp
     src/display/TintFilter.cpp
+    src/display/CanvasFilters.cpp
     src/display/MaterialImages.cpp
     src/display/MaterialState.cpp
     src/display/Skinning.cpp
@@ -274,7 +274,6 @@ add_library(bFoundry SHARED
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
     src/text/CoverageRaster.cpp
-    src/text/CurveCoverage.cpp
     src/text/FontAtlas.cpp
     src/text/FontCache.cpp
     src/text/FontFace.cpp

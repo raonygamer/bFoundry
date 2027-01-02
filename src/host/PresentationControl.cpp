@@ -3,7 +3,6 @@
 #include <runner/platform/Restart.hpp>
 
 #include <foundry/host/d3d/Direct3D.hpp>
-#include <foundry/host/nv2a/GPU.hpp>
 #include <foundry/host/platform/AudioOutput.hpp>
 #include <foundry/host/platform/Window.hpp>
 #include <foundry/host/render/Renderer.hpp>
@@ -33,11 +32,10 @@ namespace foundry::host
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU* emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless) :
+    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless) :
         machine(guestMachine),
         window(hostWindow),
         renderer(hostRenderer),
-        gpu(emulatedGPU),
         audio(audioOutput),
         direct3D(d3dReplacement),
         simulation(headless),
@@ -214,29 +212,6 @@ namespace foundry::host
         ApplyHDROutput();
     }
 
-    void PresentationControl::SetTargetResampling(nv2a::TargetResampling policy) noexcept
-    {
-        if (gpu)
-            gpu->SetTargetResampling(policy);
-    }
-
-    std::uint32_t PresentationControl::AttachTextureMaterial(nv2a::TextureMaterial material)
-    {
-        return gpu ? gpu->AttachMaterial(std::move(material)) : 0;
-    }
-
-    void PresentationControl::DetachTextureMaterial(std::uint32_t material)
-    {
-        if (gpu)
-            gpu->DetachMaterial(material);
-    }
-
-    void PresentationControl::SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters)
-    {
-        if (gpu)
-            gpu->SetMaterialParameters(material, parameters);
-    }
-
     void PresentationControl::ApplyHDROutput() noexcept
     {
         // Where the system does not say: an SDR white and a peak most HDR displays show.
@@ -280,22 +255,12 @@ namespace foundry::host
     {
         const std::uint32_t percent = renderPercent.load(std::memory_order_relaxed);
         const auto [width, height] = GetOutputSize();
-        if (gpu)
-        {
-            if (const auto [shownWidth, shownHeight] = GetFittedPicture(); shownWidth && shownHeight)
-                gpu->SetInterfaceSize({ shownWidth, shownHeight });
-        }
         if (percent && !height)
             return;
         const auto rows = static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100);
-        if (gpu)
-            gpu->SetRenderHeight(rows);
-        else
-        {
-            auto& surface = direct3D.GetFrameSurface();
-            surface.SetOutputSize({ width, height });
-            surface.SetHeight(rows);
-        }
+        auto& surface = direct3D.GetFrameSurface();
+        surface.SetOutputSize({ width, height });
+        surface.SetHeight(rows);
     }
 
     void PresentationControl::Release() noexcept

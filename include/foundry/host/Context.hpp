@@ -30,14 +30,6 @@ namespace foundry::host
         class DirectSound;
     }
 
-    /// Decoding and drawing of the title's GPU state.
-    namespace nv2a
-    {
-        class GPU;
-        class GPUThread;
-    }
-
-    /// Host window, input and audio services.
     namespace platform
     {
         class AudioOutput;
@@ -109,8 +101,6 @@ namespace foundry::host
         Revision Release;                             ///< Revision selected from the loaded executable.
         platform::Window* Window = nullptr;           ///< The window the title is shown in.
         render::Renderer* Renderer = nullptr;         ///< What draws the title's frames.
-        nv2a::GPU* GPU = nullptr;                     ///< The NV2A layer, over Renderer.
-        nv2a::GPUThread* GPUThread = nullptr;         ///< Hands the NV2A layer its work.
         apu::Mixer* Mixer = nullptr;                  ///< The console's audio processor.
         platform::AudioOutput* AudioOutput = nullptr; ///< Where Mixer's sound plays.
         platform::Gamepads* Gamepads = nullptr;       ///< The system's game controllers.

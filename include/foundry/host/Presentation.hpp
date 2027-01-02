@@ -1,7 +1,5 @@
 #pragma once
 
-#include <foundry/host/nv2a/TargetResampling.hpp>
-#include <foundry/host/nv2a/TextureMaterial.hpp>
 #include <foundry/host/render/NativeImage.hpp>
 
 #include <array>
@@ -57,10 +55,8 @@ namespace foundry::host
         ExpandHighlights
     };
 
-    /// How bRunner shows the title, as far as the runtime and mods change it: whether the title pauses while its
-    /// window is in the background, the colours its frames are shown in, the resolution it renders at, how its
-    /// targets are resampled and its textures' materials, the window's display and mode, the frames' pacing, and
-    /// the run's end. bRunner's own; modules call it from any thread.
+    /// Presentation settings, output sizing, frame pacing and overlay images.
+    /// Modules may change display settings from any thread. Record draws on the drawing thread.
     class Presentation
     {
     public:
@@ -167,30 +163,6 @@ namespace foundry::host
         /// @param on Whether to request HDR where supported.
         /// @param grading Highlight treatment when converting SDR to HDR.
         virtual void SetHDROutput(bool on, HDRGrading grading) noexcept = 0;
-
-        /// Decides, for each draw that samples a color target the title drew, rendered above the title's
-        /// resolution, whether each of its taps averages a box of the target, so that passes that shrink or blur
-        /// it keep what the title's taps would cover; none samples once, as bRunner does by default. From the
-        /// next draw on; the policy stays loaded while it is set.
-        ///
-        /// @param policy Per-draw decision or null for single samples.
-        virtual void SetTargetResampling(nv2a::TargetResampling policy) noexcept = 0;
-
-        /// Installs a material for draws sampling a title texture.
-        ///
-        /// @note The writer must remain loaded for the rest of the run.
-        /// @param material Source texture and shader writer.
-        /// @return Material handle or zero if the writer or texels are missing.
-        virtual std::uint32_t AttachTextureMaterial(nv2a::TextureMaterial material) = 0;
-        /// Restores the texture's normal sampling path.
-        ///
-        /// @param material Handle returned by AttachTextureMaterial.
-        virtual void DetachTextureMaterial(std::uint32_t material) = 0;
-        /// Changes the parameters consumed on subsequent draws.
-        ///
-        /// @param material Handle returned by AttachTextureMaterial.
-        /// @param parameters New parameters for the installed writer.
-        virtual void SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) = 0;
 
         /// Leaves the frame the title is drawing unshown, the display keeping the one shown before, as while a
         /// menu has nothing to draw between two of its pages. Once for each frame; on the thread that draws, as

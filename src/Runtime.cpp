@@ -1,5 +1,6 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/display/FrameSetup.hpp>
+#include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneRenderer.hpp>
 #include <foundry/graphics/Composition.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
@@ -89,7 +90,7 @@ namespace foundry
         frameSetup(display::InstallFrameSetup(session)),
         composition(session.Direct3D ? std::make_unique<graphics::Composition>(*session.Renderer, 4096) : nullptr),
         sceneRenderer(composition ? std::make_unique<display::SceneRenderer>(session, *composition, own / "assets" / "shaders") : nullptr),
-        features(*session.Runner.Machine, session.Presentation, session.Sound, session.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
+        features(*session.Runner.Machine, session.Presentation, session.Sound, session.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options, sceneRenderer ? &sceneRenderer->GetImages().GetFilters() : nullptr),
         scenes(frameEnd, &features.GetInterface().GetCanvas(), session.Presentation, session.Input, features.GetControls()),
         pages(*session.Runner.Machine, frontEnd, frameEnd, scenes, events),
         missionTools(std::make_unique<debug::MissionTools>(*session.Runner.Machine, frameEnd, session.Input, features.GetControls(), [this]

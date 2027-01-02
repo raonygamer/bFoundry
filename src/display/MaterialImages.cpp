@@ -24,6 +24,7 @@ namespace foundry::display
     }
 
     MaterialImages::MaterialImages(host::render::Renderer& recorder, host::support::MemoryWatch& tracker) noexcept :
+        filters(recorder),
         renderer(recorder),
         watch(tracker)
     {
@@ -65,6 +66,17 @@ namespace foundry::display
     {
         if (stage < palettes.size())
             palettes[stage] = palette ? *palette : black::DrawPalette{};
+    }
+
+    host::render::CanvasMaterial MaterialImages::ResolveCanvas(GPointer<const host::d3d::layout::Texture> texture)
+    {
+        if (texture)
+        {
+            const auto material = filters.Resolve(texture->Data);
+            if (material.Texture)
+                return material;
+        }
+        return { BindCanvas(texture), {} };
     }
 
     host::render::TextureHandle MaterialImages::BindCanvas(GPointer<const host::d3d::layout::Texture> texture, std::uint32_t stage)

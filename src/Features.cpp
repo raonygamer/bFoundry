@@ -97,7 +97,7 @@ namespace foundry
         static_assert(StepReticle(100, -1) == 95 && StepReticle(30, -1) == 25 && StepReticle(25, 1) == 30 && StepReticle(62, 1) == 65 && StepReticle(62, -1) == 60);
     }
 
-    Features::Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options, display::CanvasFilters* filters) :
         settings(settingsPath),
         texts(localization),
         language(localization.GetCatalog(), settings, &localization.GetGameLanguage()),
@@ -126,22 +126,27 @@ namespace foundry
             {
                 display->UpdateFrameLimit();
             });
-            sampling.emplace(*presenter);
         }
-        // These two filters install legacy texture material writers. Native batches sample
-        // bitmap glyphs and alpha artwork directly through the packaged interface shaders.
-        if (presenter && GetHost().GPU)
+        if (presenter && filters)
         {
-            fonts.emplace(machine, *presenter, settingsPath.parent_path() / "fonts");
-            fonts->SetEnabled(settings.Flag(TextSection, "scalable_fonts", true));
-            fonts->SetAAStrength(static_cast<std::int32_t>(settings.Integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
-            fonts->SetSharpness(static_cast<std::int32_t>(settings.Integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
-            fonts->SetGlyphSpacing(settings.Flag(TextSection, "font_glyph_spacing", true));
-            using interface::IconFiltering;
-            icons.emplace(atlas, *presenter);
-            icons->SetAAStrength(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_aa_strength", IconFiltering::DefaultAAStrength, 0, IconFiltering::MostAAStrength)));
-            icons->SetSharpness(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_sharpness_strength", IconFiltering::DefaultSharpness, 0, IconFiltering::MostSharpness)));
-            icons->SetEnabled(settings.Flag(IconSection, "smooth_icons", true));
+            const auto glyph = filters->Load(assets / "shaders" / "Glyph.frag.spv");
+            if (glyph)
+            {
+                fonts.emplace(machine, *presenter, *filters, glyph, settingsPath.parent_path() / "fonts");
+                fonts->SetEnabled(settings.Flag(TextSection, "scalable_fonts", true));
+                fonts->SetAAStrength(static_cast<std::int32_t>(settings.Integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
+                fonts->SetSharpness(static_cast<std::int32_t>(settings.Integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
+                fonts->SetGlyphSpacing(settings.Flag(TextSection, "font_glyph_spacing", true));
+            }
+            const auto icon = filters->Load(assets / "shaders" / "Icon.frag.spv");
+            if (icon)
+            {
+                using interface::IconFiltering;
+                icons.emplace(atlas, *filters, icon);
+                icons->SetAAStrength(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_aa_strength", IconFiltering::DefaultAAStrength, 0, IconFiltering::MostAAStrength)));
+                icons->SetSharpness(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_sharpness_strength", IconFiltering::DefaultSharpness, 0, IconFiltering::MostSharpness)));
+                icons->SetEnabled(settings.Flag(IconSection, "smooth_icons", true));
+            }
         }
         MenuTiming::SetAnimations(settings.Flag("interface", "menu_animations", true));
         MenuTiming::SetSpeed(static_cast<std::int32_t>(settings.Integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
