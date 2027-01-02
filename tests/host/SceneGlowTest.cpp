@@ -69,7 +69,8 @@ namespace foundry::host::tests
                     display::SceneGlow glow(renderer);
                     surface.SetFilterVertex({ 1 });
                     RUNNER_CHECK(!glow.Begin(surface).Width);
-                    glow.SetShaders({ 2 }, { 3 }, { 4 });
+                    surface.SetDepthShader({ 2 });
+                    glow.SetShaders({ 3 }, { 4 });
                     for (unsigned i = 0; i < 4; ++i)
                     {
                         if (i == 3)

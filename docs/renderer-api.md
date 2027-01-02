@@ -83,7 +83,7 @@ The main scene submits glass, sparks, tracers and emission layers together at US
 
 [ParticleBatch](../src/display/ParticleBatch.cpp) returns the submitted lists to the simulation even on skipped frames. The renderer copies 48 bytes per live seed into pages of up to 320 instances and reuses one indexed quad across all materials. [Particle.vert](../assets/shaders/Particle.vert) evaluates travel, spin, size, distance fade and the eight billboard lighting and orientation modes. [Particle.frag](../assets/shaders/Particle.frag) samples the material sprite and rejects transparent fragments.
 
-[SceneGlow](../src/display/SceneGlow.cpp) samples scene depth directly in [GlowDepth.frag](../assets/shaders/GlowDepth.frag), avoiding the original depth reinterpretation at USA 0x1728F0. [GlowBlur.frag](../assets/shaders/GlowBlur.frag) samples three points 7/6 texel apart per axis. The second quarter-resolution pass also upsamples the halo and accumulates 60% new light with 40% history. A resolution change, a gap in scene submissions or a transition between early and deferred weapon drawing replaces the previous history. [GlowScale.frag](../assets/shaders/GlowScale.frag) adds the result over the full scene. Modes other than zero and four can reuse the quarter-resolution buffers for the subsequent screen blur.
+[SceneGlow](../src/display/SceneGlow.cpp) samples scene depth directly in [ScaleDepth.frag](../assets/shaders/ScaleDepth.frag), avoiding the original depth reinterpretation at USA 0x1728F0. [GlowBlur.frag](../assets/shaders/GlowBlur.frag) samples three points 7/6 texel apart per axis. The second quarter-resolution pass also upsamples the halo and accumulates 60% new light with 40% history. A resolution change, a gap in scene submissions or a transition between early and deferred weapon drawing replaces the previous history. [GlowScale.frag](../assets/shaders/GlowScale.frag) adds the result over the full scene. Modes other than zero and four can reuse the quarter-resolution buffers for the subsequent screen blur.
 
 For custom offscreen passes, `FrameSurface::GetFilterVertex()` returns the session’s borrowed triangle shader. Bind your own target through the recorder, use a count of three and compute UVs from the fragment coordinates and destination extent. Resume the main scene with `FrameSurface::Begin()` before drawing into it. Keep reduced-view submissions on the supplied attachment.
 
@@ -113,11 +113,17 @@ For a device texture already owned by a mod, use `FrameSurface::DrawTexture` und
 
 ### Title interface (mod ABI 80)
 
-Rebuild mods with `api_version` 80. The runtime now constructs the scene renderer before HUD placement and artwork so those hooks wrap the native [interface batch](../src/display/InterfaceBatch.cpp). The scene texture cache outlives the canvas and its consumers.
+The runtime constructs the scene renderer before HUD placement and artwork so those hooks wrap the native [interface batch](../src/display/InterfaceBatch.cpp). The scene texture cache outlives the canvas and its consumers.
 
 BLACK queues its original 24-byte vertices. The [vertex shader](../assets/shaders/Interface.vert) transforms the logical position and converts packed tint to RGBA. The [fragment shader](../assets/shaders/Interface.frag) modulates the image or emits the solid tint. Quad runs share 384 indices for up to 64 rectangles. Strips, triangle lists and lines use the recorded vertex stream directly. Scissors and runtime overlays use the same logical pixels. Depth masks have a separate attachment allocated on demand so they cannot overwrite scene depth.
 
 A raw palette selection at USA 0x26B530 copies the descriptor for the selected stage. Indexed images share a cached upload when the texture, physical palette offset and palette length agree. The worker receives no guest pointers. The stock scalable-font and icon-filter writers use NV2A texture materials and remain confined to stock sessions. Native mode samples the original bitmap glyphs and alpha atlas. Runtime fonts continue to use their own atlas.
+
+### Foreground resolution (mod ABI 81)
+
+Rebuild with `api_version` 81 for the new [FrameSurface](../include/foundry/host/render/FrameSurface.hpp) layout. The first draw samples the render scale and drawable size. The scene uses the render scale. The title interface and canvas call `BeginInterface()` when drawing starts. A menu can start directly at the fitted display size. An existing scene at or above that size keeps its attachments.
+
+For a smaller scene, the recorder publishes `BeforeInterface` and offers the colour transfer to `PassObserver::ResolveScene`. An observer that fills the destination returns true. Otherwise a bilinear draw fills the foreground. The interface always follows in a separate pass. Colour filters operate on the active picture. Call `BeginInterface()` to resume foreground drawing after a custom pass. A subsequent `Begin()` requests depth at that resolution. The first depth-aware draw resamples scene depth once with nearest filtering, or clears depth on interface-only pictures. Presentation applies the display curve to the composite.
 
 ### Measured guest writes
 

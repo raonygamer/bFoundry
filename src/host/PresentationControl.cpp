@@ -301,7 +301,10 @@ namespace foundry::host
         if (gpu)
             gpu->SetRenderHeight(rows);
         else if (auto* surface = direct3D.GetFrameSurface())
+        {
+            surface->SetOutputSize({ width, height });
             surface->SetHeight(rows);
+        }
     }
 
     void PresentationControl::Release() noexcept

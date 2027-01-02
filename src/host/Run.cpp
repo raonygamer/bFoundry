@@ -110,7 +110,16 @@ namespace foundry::host
             }
             renderer.SetColourFilter(display, filter);
             if (surface)
+            {
+                const auto depth = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "ScaleDepth.frag.spv");
+                if (!depth)
+                {
+                    runner::LogLine("graphics: missing depth resampling shader");
+                    return false;
+                }
+                surface->SetDepthShader(depth);
                 surface->SetFilterVertex(display);
+            }
             if (renderer.GetCapabilities().HDROutput)
             {
                 const auto encoder = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "HDR10.frag.spv");

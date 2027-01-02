@@ -1,6 +1,7 @@
 #include <foundry/host/render/FrameSurface.hpp>
 
 #include <foundry/host/render/NativeDraw.hpp>
+#include <foundry/host/render/Picture.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -19,9 +20,28 @@ namespace foundry::host::render
             renderer.EndPass();
         for (const auto& image : images)
             renderer.DestroyTexture(image.second.Texture);
-        renderer.DestroyTarget(alternate);
-        renderer.DestroyTarget(depth);
-        renderer.DestroyTarget(color);
+        Release(foreground);
+        Release(scene);
+    }
+
+    void FrameSurface::Release(Attachments& targets)
+    {
+        renderer.DestroyTarget(targets.Alternate);
+        renderer.DestroyTarget(targets.Depth);
+        renderer.DestroyTarget(targets.Color);
+        targets = {};
+    }
+
+    bool FrameSurface::Prepare(Attachments& targets, Extent requested)
+    {
+        if (targets.Size != requested)
+        {
+            Release(targets);
+            targets.Size = requested;
+        }
+        if (!targets.Color)
+            targets.Color = renderer.CreateTarget({ requested, Format::BGRA8 });
+        return bool(targets.Color);
     }
 
     bool FrameSurface::Admit()
@@ -36,39 +56,101 @@ namespace foundry::host::render
         return reserved;
     }
 
-    Extent FrameSurface::Begin()
+    Extent FrameSurface::Start(bool overlay)
     {
         if (!Admit())
             return {};
-        if (!active)
+        const auto limit = std::max(1u, renderer.GetCapabilities().MaxTargetSize);
+        const auto wanted = height.load(std::memory_order_relaxed);
+        const auto ratio = renderer.GetDisplayAspect();
+        const float aspect = std::isfinite(ratio) && ratio > 0 ? ratio : float(Canvas.Width) / Canvas.Height;
+        const auto maximum = static_cast<std::uint32_t>(limit / std::max(1.f, aspect));
+        const auto rows = std::clamp(wanted ? wanted : Canvas.Height, 1u, std::max(1u, maximum));
+        const auto columns = std::clamp(std::round(rows * aspect), 1.f, static_cast<float>(limit));
+        const Extent requested = { static_cast<std::uint32_t>(columns), rows };
+        auto drawable = output.load(std::memory_order_relaxed);
+        drawable.Width = std::min(drawable.Width, limit);
+        drawable.Height = std::min(drawable.Height, limit);
+        fitted = FitPicture(drawable, aspect);
+        sourceDepth = {};
+        depth = {};
+        if (overlay && fitted.Width && Prepare(foreground, fitted))
+            current = &foreground;
+        else
         {
-            const auto limit = std::max(1u, renderer.GetCapabilities().MaxTargetSize);
-            const auto wanted = height.load(std::memory_order_relaxed);
-            const auto ratio = renderer.GetDisplayAspect();
-            const float aspect = std::isfinite(ratio) && ratio > 0 ? ratio : float(Canvas.Width) / Canvas.Height;
-            const auto maximum = static_cast<std::uint32_t>(limit / std::max(1.f, aspect));
-            const auto rows = std::clamp(wanted ? wanted : Canvas.Height, 1u, std::max(1u, maximum));
-            const auto columns = std::clamp(std::round(rows * aspect), 1.f, static_cast<float>(limit));
-            const Extent requested = { static_cast<std::uint32_t>(columns), rows };
-            if (requested != size)
-            {
-                renderer.DestroyTarget(alternate);
-                alternate = {};
-                renderer.DestroyTarget(depth);
-                renderer.DestroyTarget(color);
-                size = requested;
-                color = renderer.CreateTarget({ size, Format::BGRA8 });
-                depth = renderer.CreateTarget({ size, Format::Depth24Stencil8 });
-            }
-            renderer.BeginPass(color, depth, size, true);
-            renderer.Clear({ .Color = true, .Depth = true, .Stencil = true, .ColorValue = { 0, 0, 0, 1 }, .Area = { 0, 0, size.Width, size.Height } });
-            active = true;
+            if (!Prepare(scene, requested))
+                return {};
+            if (!scene.Depth)
+                scene.Depth = renderer.CreateTarget({ requested, Format::Depth24Stencil8 });
+            if (!scene.Depth)
+                return {};
+            current = &scene;
+            depth = scene.Depth;
         }
-        else if (const auto* pass = renderer.GetCurrentPass(); !pass || pass->Color != color || pass->Depth != depth)
-        {
-            renderer.BeginPass(color, depth, size, true);
-        }
+        const auto size = current->Size;
+        renderer.BeginPass(current->Color, depth, size, true);
+        renderer.Clear({ .Color = true, .Depth = bool(depth), .Stencil = bool(depth), .ColorValue = { 0, 0, 0, 1 }, .Area = { 0, 0, size.Width, size.Height } });
+        active = true;
         return size;
+    }
+
+    void FrameSurface::Resume()
+    {
+        const auto* pass = renderer.GetCurrentPass();
+        if (!pass || pass->Color != current->Color || pass->Depth != depth)
+            renderer.BeginPass(current->Color, depth, current->Size, true);
+    }
+
+    Extent FrameSurface::Begin()
+    {
+        if (!active)
+            return Start(false);
+        const auto size = current->Size;
+        if (!depth)
+        {
+            // Foreground-only pictures and ordinary HUD draws need no depth attachment.
+            if (!current->Depth)
+                current->Depth = renderer.CreateTarget({ size, Format::Depth24Stencil8 });
+            if (!current->Depth)
+                return {};
+            depth = current->Depth;
+            renderer.BeginPass(current->Color, depth, size, true);
+            renderer.Clear({ .Depth = !sourceDepth, .Stencil = true, .Area = { 0, 0, size.Width, size.Height } });
+            if (sourceDepth)
+                ScaleDepth(renderer, filterVertex, depthShader, sourceDepth, size, false);
+        }
+        else
+            Resume();
+        return size;
+    }
+
+    void FrameSurface::Resolve()
+    {
+        const auto resolve = renderer.BeforeInterface(scene.Color, scene.Size);
+        renderer.BeginPass(foreground.Color, {}, fitted, true, resolve);
+        constexpr std::array<NativeVertex, 3> Triangle = { { { 0, 0, 0, 0 }, { 2.f * Canvas.Width, 0, 2, 0 }, { 0, 2.f * Canvas.Height, 0, 2 } } };
+        DrawCall call;
+        std::array<float, 4> mapping;
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Unknown, fitted, Canvas, { 0, 0, fitted.Width, fitted.Height }, Triangle, {});
+        call.Pipeline.Blend = {};
+        call.Textures[0].Target = scene.Color;
+        renderer.Draw(call);
+        // Observers may replace this entire pass. Always submit the interface in its own pass.
+        renderer.EndPass();
+        sourceDepth = scene.Depth;
+        depth = {};
+        current = &foreground;
+    }
+
+    Extent FrameSurface::BeginInterface()
+    {
+        if (!active)
+            return Start(true);
+        if (current == &scene && (fitted.Width > scene.Size.Width || fitted.Height > scene.Size.Height) &&
+            imageVertex && imageFragment && filterVertex && depthShader && Prepare(foreground, fitted))
+            Resolve();
+        Resume();
+        return current->Size;
     }
 
     bool FrameSurface::ApplyFilter(ShaderHandle fragment, UniformData parameters, std::span<const TextureBinding> inputs)
@@ -78,6 +160,7 @@ namespace foundry::host::render
             return false;
         if (!active && !Begin().Width)
             return false;
+        auto& [size, color, storedDepth, alternate] = *current;
         for (const auto& input : inputs)
             if (input.Target && (input.Target == depth || input.Target == alternate))
                 return false;
@@ -91,7 +174,7 @@ namespace foundry::host::render
         call.Pipeline.VertexShader = filterVertex;
         call.Pipeline.FragmentShader = fragment;
         call.Pipeline.ColorFormat = Format::BGRA8;
-        call.Pipeline.DepthFormat = Format::Depth24Stencil8;
+        call.Pipeline.DepthFormat = depth ? Format::Depth24Stencil8 : Format::Unknown;
         call.State.Viewport = call.State.Scissor = { 0, 0, size.Width, size.Height };
         call.FragmentUniforms = parameters;
         call.Textures[0].Target = color;
@@ -105,10 +188,10 @@ namespace foundry::host::render
 
     void FrameSurface::Present()
     {
-        if (!active && (!repeat || !color))
+        if (!active && (!repeat || !current->Color))
             Begin();
         if (Admit())
-            renderer.Present(color, size, Format::BGRA8, !repeat, {}, curve);
+            renderer.Present(current->Color, current->Size, Format::BGRA8, !repeat, {}, curve);
         else
             skipped.fetch_add(1, std::memory_order_relaxed);
         active = false;
@@ -200,7 +283,7 @@ namespace foundry::host::render
     {
         if (!texture || !imageVertex || !imageFragment || triangles.size() < 3)
             return;
-        const auto target = Begin();
+        const auto target = depthMode == NativeDepth::Overlay ? BeginInterface() : Begin();
         if (!target.Width)
             return;
         const auto scissor = CanvasScissor(clip, target);
@@ -208,7 +291,7 @@ namespace foundry::host::render
             return;
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, texture);
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, depth ? Format::Depth24Stencil8 : Format::Unknown, target, Canvas, scissor, triangles, texture);
         call.State.DepthTest = depthMode != NativeDepth::Overlay;
         call.State.DepthWrite = depthMode == NativeDepth::Write;
         renderer.Draw(call);

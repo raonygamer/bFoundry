@@ -1,7 +1,7 @@
 #pragma once
 
-#include <foundry/host/render/DrawTypes.hpp>
 #include <foundry/host/render/NativeVertex.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 namespace foundry::host::render
 {
@@ -58,5 +58,33 @@ namespace foundry::host::render
             .V = AddressMode::ClampToEdge,
             .W = AddressMode::ClampToEdge,
         };
+    }
+
+    /// Resample scene depth into the current depth attachment without interpolating silhouettes.
+    /// @param renderer Destination recorder.
+    /// @param vertex Full-screen triangle.
+    /// @param fragment Static depth resampling program.
+    /// @param source Scene depth at its original resolution.
+    /// @param target Destination extent.
+    /// @param clearColor Also write transparent black to the colour attachment.
+    inline void ScaleDepth(Renderer& renderer, ShaderHandle vertex, ShaderHandle fragment, TargetHandle source, Extent target, bool clearColor)
+    {
+        DrawCall call;
+        call.Pipeline.VertexShader = vertex;
+        call.Pipeline.FragmentShader = fragment;
+        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.DepthFormat = Format::Depth24Stencil8;
+        call.Pipeline.Blend.WriteMask = clearColor ? 0xF : 0;
+        call.State.Viewport = call.State.Scissor = { 0, 0, target.Width, target.Height };
+        call.State.DepthTest = call.State.DepthWrite = true;
+        call.State.DepthCompare = CompareOperation::Always;
+        auto& image = call.Textures[0];
+        image.Target = source;
+        image.Sampler.Minify = image.Sampler.Magnify = Filter::Nearest;
+        image.Sampler.U = image.Sampler.V = AddressMode::ClampToEdge;
+        const std::array parameters = { 1.f / target.Width, 1.f / target.Height, 0.f, 0.f };
+        call.FragmentUniforms = { std::as_bytes(std::span(parameters)) };
+        call.Count = 3;
+        renderer.Draw(call);
     }
 }

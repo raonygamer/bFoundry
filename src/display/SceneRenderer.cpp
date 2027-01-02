@@ -832,7 +832,7 @@ namespace foundry::display
         data.Interface.SetShaders(vertex("Interface.vert.spv"), fragment("Interface.frag.spv"));
         if (!data.Interface.Install(data.Hooks, *session.Direct3D))
             Logger::Warn("graphics: interface batches unavailable");
-        data.Glow.SetShaders(fragment("GlowDepth.frag.spv"), fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
+        data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));

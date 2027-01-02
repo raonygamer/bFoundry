@@ -20,16 +20,18 @@ namespace foundry::host::tests
         /// Observe commands at playback without any native graphics device.
         struct SurfaceRecorder final : render::NullRenderer
         {
-            std::vector<std::array<float, 8>> Tints;   ///< Filter uniforms at playback.
-            std::vector<render::TargetHandle> Sources; ///< Scene source for each filter.
-            std::vector<render::DisplayCurve> Curves;  ///< Transform captured by each output draw.
-            unsigned Created = 0;                      ///< Attachments created.
-            unsigned Retired = 0;                      ///< Attachments released.
-            unsigned Clears = 0;                       ///< Complete clears of both attachments.
-            unsigned Uploads = 0;                      ///< Accepted image uploads.
-            std::vector<render::TextureHandle> Images; ///< Image bound to the first sampling slot.
-            std::vector<render::DrawState> Draws;      ///< Native triangle batches.
-            std::vector<render::PresentInfo> Frames;   ///< One record per swap.
+            std::vector<std::array<float, 8>> Tints;        ///< Filter uniforms at playback.
+            std::vector<render::TargetHandle> Sources;      ///< Scene source for each filter.
+            std::vector<render::DisplayCurve> Curves;       ///< Transform captured by each output draw.
+            std::vector<render::TargetHandle> ScaledDepths; ///< Late depth transfers preserving foreground colour.
+            bool FormatMismatch = false;                    ///< Pipeline and attachment must agree.
+            unsigned Created = 0;                           ///< Attachments created.
+            unsigned Retired = 0;                           ///< Attachments released.
+            unsigned Clears = 0;                            ///< Complete clears of both attachments.
+            unsigned Uploads = 0;                           ///< Accepted image uploads.
+            std::vector<render::TextureHandle> Images;      ///< Image bound to the first sampling slot.
+            std::vector<render::DrawState> Draws;           ///< Native triangle batches.
+            std::vector<render::PresentInfo> Frames;        ///< One record per swap.
 
             /// Count allocations independently of pass restarts.
             void CreateTarget(render::TargetHandle, const render::TargetDescription&) override
@@ -57,8 +59,12 @@ namespace foundry::host::tests
             }
 
             /// @param call Shared native draw state.
-            void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch&) override
+            void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch&) override
             {
+                if (bool(pass.Depth) != (call.Pipeline.DepthFormat != render::Format::Unknown))
+                    FormatMismatch = true;
+                if (call.State.DepthWrite && call.Pipeline.Blend.WriteMask == 0 && call.Textures[0].Sampler.Minify == render::Filter::Nearest)
+                    ScaledDepths.push_back(call.Textures[0].Target);
                 if (call.FragmentUniforms.Bytes.size() == 8 * sizeof(float) && call.Count == 3 && !call.State.DepthWrite && !call.State.DepthTest)
                 {
                     std::memcpy(Tints.emplace_back().data(), call.FragmentUniforms.Bytes.data(), 8 * sizeof(float));
@@ -144,7 +150,7 @@ namespace foundry::host::tests
             renderer.Finish();
             RUNNER_CHECK(!output->TimedOut && refused);
             RUNNER_CHECK(elapsed < std::chrono::seconds(1));
-            RUNNER_CHECK(dropped.Width == 0 && surface.Begin().Width == 0);
+            RUNNER_CHECK(dropped.Width == 0 && surface.Begin().Width == 0 && surface.BeginInterface().Width == 0);
             surface.Present();
             RUNNER_CHECK(surface.GetSkippedFrames() == 1 && renderer.GetFrameIndex() == 2);
             RUNNER_CHECK(surface.Begin().Width != 0);
@@ -242,6 +248,93 @@ namespace foundry::host::tests
                 surface.Present();
                 renderer.Finish();
                 RUNNER_CHECK(log->Curves.size() == 3 && log->Draws.size() == 3);
+            }
+        });
+
+        /// Simulate a mod taking over only the second scene transfer.
+        struct Upscaler final : render::PassObserver
+        {
+            std::vector<render::SceneInfo> Scenes; ///< Published sources.
+            std::vector<render::PassInfo> Targets; ///< Offered transfers.
+
+            void BeforeInterface(render::Backend&, const render::SceneInfo& scene) override
+            {
+                Scenes.push_back(scene);
+            }
+
+            bool ResolveScene(render::Backend&, const render::SceneInfo&, const render::PassInfo& pass) override
+            {
+                Targets.push_back(pass);
+                return Targets.size() == 2;
+            }
+        };
+
+        const TestCase Foreground("Scaled scenes resolve once before HUD draws and transfer depth only when requested", []
+        {
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<SurfaceRecorder>();
+                const auto& log = *backend;
+                Upscaler upscaler;
+                render::Renderer renderer(std::move(backend), threaded);
+                renderer.AddObserver(upscaler);
+                renderer.SetDisplayAspect(16.f / 9.f);
+                constexpr render::Extent Scene = { 373, 210 };
+                constexpr render::Extent Output = { 800, 450 };
+                constexpr render::Extent Smaller = { 640, 360 };
+                render::TargetHandle sceneDepth;
+                {
+                    render::FrameSurface surface(renderer);
+                    surface.SetHeight(Scene.Height);
+                    surface.SetOutputSize({ 800, 600 });
+                    surface.SetImageShaders({ 1 }, { 2 });
+                    surface.SetFilterVertex({ 3 });
+                    surface.SetDepthShader({ 4 });
+                    const render::NativeVertex vertices[3] = {};
+                    const auto image = renderer.CreateTexture({ .Size = { 1, 1 } });
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        RUNNER_CHECK(surface.Begin() == Scene);
+                        sceneDepth = renderer.GetCurrentPass()->Depth;
+                        if (i == 1)
+                            surface.SetOutputSize(Smaller);
+                        surface.DrawTexture(image, vertices, { 0, 0, 320, 240 });
+                        RUNNER_CHECK(!renderer.GetCurrentPass()->Depth);
+                        renderer.EndPass();
+                        RUNNER_CHECK(surface.BeginInterface() == Output);
+                        if (!i)
+                        {
+                            surface.DrawTexture(image, vertices, { 0, 0, 640, 480 }, render::NativeDepth::Test);
+                            RUNNER_CHECK(renderer.GetCurrentPass()->Depth && renderer.GetCurrentPass()->Depth != sceneDepth);
+                            RUNNER_CHECK(surface.Begin() == Output);
+                        }
+                        surface.Present();
+                    }
+                    surface.RepeatFrame();
+                    surface.Present();
+                    RUNNER_CHECK(surface.BeginInterface() == Smaller);
+                    RUNNER_CHECK(surface.ApplyFilter({ 5 }) && !renderer.GetCurrentPass()->Depth);
+                    RUNNER_CHECK(surface.Begin() == Smaller && renderer.GetCurrentPass()->Depth);
+                    surface.Present();
+                    surface.SetHeight(Smaller.Height);
+                    RUNNER_CHECK(surface.Begin() == Smaller);
+                    const auto color = renderer.GetCurrentPass()->Color;
+                    RUNNER_CHECK(surface.BeginInterface() == Smaller && renderer.GetCurrentPass()->Color == color);
+                    surface.Present();
+                    renderer.DestroyTexture(image);
+                }
+                renderer.Finish();
+                renderer.RemoveObserver(upscaler);
+                RUNNER_CHECK(upscaler.Scenes.size() == 2 && upscaler.Targets.size() == 2);
+                RUNNER_CHECK(upscaler.Scenes.at(0).Size == Scene && upscaler.Targets.at(0).Size == Output);
+                RUNNER_CHECK(upscaler.Scenes.at(0).Source != upscaler.Targets.at(0).Color && !upscaler.Targets.at(0).Depth);
+                RUNNER_CHECK(upscaler.Targets.at(0).Color == upscaler.Targets.at(1).Color);
+                RUNNER_CHECK(log.Frames.size() == 5 && log.Frames.at(0).Size == Output);
+                RUNNER_CHECK(log.Frames.at(1).Source == log.Frames.at(2).Source && !log.Frames.at(2).Shown);
+                RUNNER_CHECK(log.Frames.at(3).Size == Smaller && log.Created == log.Retired);
+                RUNNER_CHECK(log.ScaledDepths == std::vector{ sceneDepth } && !log.FormatMismatch);
+                RUNNER_CHECK(log.Draws.size() == 6 && log.Images.at(1) && log.Images.at(4));
+                RUNNER_CHECK(log.Draws.at(4).Scissor.Width == 400 && log.Draws.at(4).Scissor.Height == 225);
             }
         });
 

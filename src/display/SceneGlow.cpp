@@ -1,5 +1,7 @@
 #include <foundry/display/SceneGlow.hpp>
 
+#include <foundry/host/render/NativeDraw.hpp>
+
 #include <algorithm>
 
 namespace foundry::display
@@ -16,15 +18,13 @@ namespace foundry::display
         Release(glow);
         Release(halo);
         recorder.DestroyTarget(history);
-        SetShaders({}, {}, {});
+        SetShaders({}, {});
     }
 
-    void SceneGlow::SetShaders(ShaderHandle depth, ShaderHandle blur, ShaderHandle scale) noexcept
+    void SceneGlow::SetShaders(ShaderHandle blur, ShaderHandle scale) noexcept
     {
-        recorder.DestroyShader(depthShader);
         recorder.DestroyShader(blurShader);
         recorder.DestroyShader(scaleShader);
-        depthShader = depth;
         blurShader = blur;
         scaleShader = scale;
     }
@@ -51,12 +51,6 @@ namespace foundry::display
         call.Textures[1].Target = extra;
         for (auto& texture : std::span(call.Textures).first(2))
             texture.Sampler.U = texture.Sampler.V = AddressMode::ClampToEdge;
-        if (shader == depthShader)
-        {
-            call.Textures[0].Sampler.Minify = call.Textures[0].Sampler.Magnify = Filter::Nearest;
-            call.State.DepthTest = call.State.DepthWrite = true;
-            call.State.DepthCompare = CompareOperation::Always;
-        }
         call.FragmentUniforms = { std::as_bytes(std::span(parameters)) };
         call.Count = 3;
         recorder.Draw(call);
@@ -77,13 +71,14 @@ namespace foundry::display
             }
         }
         recorder.BeginPass(layer.Color, layer.Depth, layer.Size, false);
-        Draw(depthShader, sceneDepth, { 1.f / layer.Size.Width, 1.f / layer.Size.Height });
+        ScaleDepth(recorder, vertex, depthShader, sceneDepth, layer.Size, true);
         return layer.Size;
     }
 
     Extent SceneGlow::Begin(FrameSurface& surface)
     {
         vertex = surface.GetFilterVertex();
+        depthShader = surface.GetDepthShader();
         if (!vertex || !depthShader || !blurShader || !scaleShader)
             return {};
         const auto requested = surface.Begin();

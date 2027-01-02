@@ -210,7 +210,7 @@ namespace foundry::display
         const auto mode = Primitives[primitive];
         if (vertices.size() < (mode.Type == Topology::Lines ? 2u : 3u) || (mode.Quads && vertices.size() % 4))
             return false;
-        const auto size = surface.Begin();
+        const auto size = surface.BeginInterface();
         if (!size.Width)
             return false;
         DrawCall call;
@@ -222,7 +222,6 @@ namespace foundry::display
         pipeline.VertexShader = vertexShader;
         pipeline.FragmentShader = fragmentShader;
         pipeline.ColorFormat = Format::BGRA8;
-        pipeline.DepthFormat = Format::Depth24Stencil8;
         pipeline.PrimitiveTopology = mode.Type;
         pipeline.Blend = Blend(state);
         pipeline.AttributeCount = 3;
@@ -269,6 +268,7 @@ namespace foundry::display
             call.State.DepthWrite = state.DepthWrite;
             call.State.DepthCompare = state.DepthTest ? CompareOperation::LessEqual : CompareOperation::Always;
         }
+        pipeline.DepthFormat = recorder.GetCurrentPass()->Depth ? Format::Depth24Stencil8 : Format::Unknown;
         constexpr auto Canvas = FrameSurface::Canvas;
         const std::array constants = { 2.f / Canvas.Width, 2.f / Canvas.Height, state.DepthTest || state.DepthWrite ? std::clamp(state.Depth / DepthRange, 0.f, 1.f) : 0.f, sampled ? 1.f : 0.f };
         call.VertexUniforms = { std::as_bytes(std::span(constants)) };

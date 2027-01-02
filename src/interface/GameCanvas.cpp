@@ -811,7 +811,7 @@ namespace foundry::interface
                 {
                     GetHost().Direct3D->RecordFrame([&](auto& surface)
                     {
-                        if (surface.Begin().Width)
+                        if (surface.BeginInterface().Width)
                         {
                             const auto image = nativeImages->BindCanvas(GPointer<const host::d3d::layout::Texture>(batchTexture));
                             surface.DrawTexture(image, figureBatch, clip);

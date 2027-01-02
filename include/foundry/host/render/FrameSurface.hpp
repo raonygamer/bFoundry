@@ -39,10 +39,34 @@ namespace foundry::host::render
             height.store(pixels, std::memory_order_relaxed);
         }
 
-        /// Begin the main pass or resume it without clearing when an observer ended it.
+        /// @param pixels Drawable window extent before fitting the picture. Zero keeps the scene resolution.
+        /// @note May be called by the window thread.
+        void SetOutputSize(Extent pixels) noexcept
+        {
+            output.store(pixels, std::memory_order_relaxed);
+        }
+
+        /// Begin or resume drawing with scene depth, at the current picture resolution.
         /// @return Actual render extent, or zero if playback has no slot for this picture.
         /// @note A rejected picture remains rejected until the next Present, including overlay draws.
         Extent Begin();
+
+        /// Start drawing the foreground. Only call this when the scene is complete.
+        /// @return Current picture size, at least the fitted output resolution when available, or zero on rejection.
+        /// @note Subsequent calls resume the same foreground until Present.
+        Extent BeginInterface();
+
+        /// @param fragment Borrowed depth resampling program.
+        void SetDepthShader(ShaderHandle fragment) noexcept
+        {
+            depthShader = fragment;
+        }
+
+        /// @return Borrowed nearest-depth fragment program shared with reduced views.
+        ShaderHandle GetDepthShader() const noexcept
+        {
+            return depthShader;
+        }
 
         /// Install the session's shared full-screen triangle program before recording starts.
         /// @param vertex Borrowed vertex module also used by presentation.
@@ -128,6 +152,28 @@ namespace foundry::host::render
         void DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
 
     private:
+        /// Reusable targets for one raster density.
+        struct Attachments
+        {
+            Extent Size;            ///< Allocated extent.
+            TargetHandle Color;     ///< Current colour.
+            TargetHandle Depth;     ///< Optional depth and stencil.
+            TargetHandle Alternate; ///< Allocated on first filter.
+        };
+
+        /// @param targets Attachments to retire in recording order.
+        void Release(Attachments& targets);
+        /// @param targets Reusable attachments for the requested pass.
+        /// @param requested Required dimensions.
+        /// @return Whether the colour target is available.
+        bool Prepare(Attachments& targets, Extent requested);
+        /// @param overlay Start directly at output resolution for interface-only pictures.
+        /// @return Actual dimensions, empty on rejection.
+        Extent Start(bool overlay);
+        /// Reopen the current attachments if another pass intervened.
+        void Resume();
+        /// Record the default scene upscale in a pass that an observer can replace.
+        void Resolve();
         /// Decide once per title picture, including repeats and pictures without draws.
         /// @return True when the recorder reserved space for this frame.
         bool Admit();
@@ -135,9 +181,14 @@ namespace foundry::host::render
         std::atomic<std::uint32_t> height = 0;    ///< Requested height sampled once per frame.
         std::atomic<std::uint32_t> submitted = 0; ///< Frame boundaries published to title pool owners.
         DisplayCurve curve;                       ///< Current display settings on the recording thread.
-        TargetHandle color;                       ///< Current scene colour target.
-        TargetHandle depth;                       ///< Depth and stencil at the same extent.
-        Extent size;                              ///< Allocated size of both attachments.
+        std::atomic<Extent> output = {};          ///< Drawable size on the window thread.
+        Extent fitted;                            ///< Picture size captured on the first draw.
+        Attachments scene;                        ///< World rendering at the configured render scale.
+        Attachments foreground;                   ///< Interface drawing at the fitted resolution.
+        Attachments* current = &scene;            ///< Output retained across repeats.
+        TargetHandle depth;                       ///< Bound only when initialized for this picture.
+        TargetHandle sourceDepth;                 ///< Scene depth available to late foreground draws.
+        ShaderHandle depthShader;                 ///< Shared depth resampling program.
         ShaderHandle imageVertex;                 ///< Native canvas vertex shader.
         ShaderHandle imageFragment;               ///< Native canvas fragment shader.
 
@@ -157,6 +208,5 @@ namespace foundry::host::render
         bool active = false;                             ///< Attachments have been cleared for this frame.
         bool repeat = false;                             ///< Keep the preceding image on screen.
         ShaderHandle filterVertex;                       ///< Shared triangle program.
-        TargetHandle alternate;                          ///< Second colour target, allocated on first filter and recycled on every exchange.
     };
 }

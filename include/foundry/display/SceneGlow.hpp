@@ -16,10 +16,9 @@ namespace foundry::display
         SceneGlow& operator=(const SceneGlow&) = delete;
 
         /// Install the offline fragment programs before the first picture. Transfers ownership.
-        /// @param depth Clear colour and sample the scene depth.
         /// @param blur Separable blur and accumulation.
         /// @param scale Full-screen texture sampling.
-        void SetShaders(host::render::ShaderHandle depth, host::render::ShaderHandle blur, host::render::ShaderHandle scale) noexcept;
+        void SetShaders(host::render::ShaderHandle blur, host::render::ShaderHandle scale) noexcept;
 
         /// Begin quarter-resolution rendering with scene depth and a black colour attachment.
         /// @param surface Admitted native picture.
@@ -68,7 +67,7 @@ namespace foundry::display
 
         host::render::Renderer& recorder;       ///< Shared recording device.
         host::render::ShaderHandle vertex;      ///< Borrowed full-screen triangle.
-        host::render::ShaderHandle depthShader; ///< Depth reduction.
+        host::render::ShaderHandle depthShader; ///< Borrowed depth resampling program.
         host::render::ShaderHandle blurShader;  ///< Three-tap filter.
         host::render::ShaderHandle scaleShader; ///< Composite and screen blur.
         host::render::Extent size;              ///< Scene resolution for this allocation.
