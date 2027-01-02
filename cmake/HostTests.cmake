@@ -5,6 +5,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/CameraTest.cpp
         tests/host/ContentHashTest.cpp
         tests/host/CompositionTest.cpp
+        tests/host/FilterGraphTest.cpp
         tests/host/TextureShapeTest.cpp
         tests/host/FrameSurfaceTest.cpp
         tests/host/InterfaceBatchTest.cpp

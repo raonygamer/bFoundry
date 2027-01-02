@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/host/render/FrameSurface.hpp>
+#include <foundry/graphics/FilterGraph.hpp>
 
 namespace foundry::display
 {
@@ -19,7 +19,7 @@ namespace foundry::display
         /// @param vertex Full-screen projection and tap generation.
         /// @param reduce Four-sample reduction.
         /// @param composite Three-sample composition.
-        void SetShaders(host::render::ShaderHandle vertex, host::render::ShaderHandle reduce, host::render::ShaderHandle composite) noexcept;
+        void SetShaders(host::render::ShaderHandle vertex, host::render::ShaderHandle reduce, host::render::ShaderHandle composite);
 
         /// Minimum visible weight in the title at USA 0x173C4E.
         static constexpr float Threshold = 1.f / 128.f;
@@ -33,12 +33,10 @@ namespace foundry::display
         bool Record(host::render::FrameSurface& surface, const std::array<float, 4>& projection, float intensity, std::array<float, 2> bounds = { 0, 1 });
 
     private:
-        host::render::Renderer& recorder;                                 ///< Owner of the device handles.
-        host::render::ShaderHandle coordinates;                           ///< Projection shader.
-        host::render::ShaderHandle reduction;                             ///< Half-resolution program.
-        host::render::ShaderHandle composition;                           ///< Return to the scene.
-        host::render::TargetHandle reduced;                               ///< Colour reused between passes.
-        host::render::Format colorFormat = host::render::Format::Unknown; ///< Storage shared with the scene.
-        host::render::Extent size;                                        ///< Allocated half-resolution dimensions.
+        host::render::Renderer& recorder;       ///< Owner of the device handles.
+        graphics::FilterGraph graph;            ///< Compiled colour passes and their temporary storage.
+        host::render::ShaderHandle coordinates; ///< Projection shader.
+        host::render::ShaderHandle reduction;   ///< Half-resolution program.
+        host::render::ShaderHandle composition; ///< Return to the scene.
     };
 }

@@ -204,6 +204,7 @@ add_library(bFoundry SHARED
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
     src/graphics/Composition.cpp
+    src/graphics/FilterGraph.cpp
     src/graphics/Shader.cpp
     src/graphics/Scene.cpp
     src/hooks/OwnedHookGroup.cpp

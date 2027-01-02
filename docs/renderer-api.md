@@ -15,6 +15,9 @@ flowchart TD
     Prepare --> Seal[Seal transforms and history]
     Seal --> Record[Record ordered batches]
     Record --> Recorder[Renderer]
+    Title --> Filters[FilterGraph]
+    Mods --> Filters
+    Filters -->|selected colour schedule| Recorder
     Canvas[Interface and overlay batches] --> Recorder
     Demand[Registered observers] -->|requested outputs| Surface[FrameSurface]
     Surface -->|scene targets and foreground| Recorder
@@ -23,7 +26,15 @@ flowchart TD
     Worker -->|pass and scene callbacks| Observers[Observer programs]
 ```
 
-BLACK chooses the view order, including when the weapon is drawn. [Composition](../src/graphics/Composition.cpp) orders producers within each view and seals once between their preparation and recording callbacks. [SceneRenderer](../src/display/SceneRenderer.cpp) also coordinates reflection, glow, blur and tint. The interface has its own canvas recorder. The worker runs inline for synchronous playback. The general graph operations described later are proposed APIs. The current renderer has no general pass scheduler or compiler for resource dependencies.
+BLACK chooses the view order, including when the weapon is drawn. [Composition](../src/graphics/Composition.cpp) orders producers within each view and seals once between their preparation and recording callbacks. [SceneRenderer](../src/display/SceneRenderer.cpp) also coordinates reflection, glow, blur and tint. The interface has its own canvas recorder. The worker runs inline for synchronous playback. The general graph operations described later remain proposals.
+
+### Compiled colour filters
+
+Mod ABI 88 exposes [FilterGraph](../include/foundry/graphics/FilterGraph.hpp). BLACK uses it for [camera blur](../src/display/CameraFilter.cpp), reflections, scene blur and [glow accumulation](../src/display/SceneGlow.cpp). Each graph belongs to its recorder. Declare external colour inputs, named full-screen fragment passes with up to four sampled images, and the outputs that callers can request. Compile when installing the programs. Dependencies determine execution order, with stable identifiers breaking ties. A failed edit keeps the previous plan. Keep its shader handles alive until replacement succeeds.
+
+Bind inputs and uniform blocks in declaration order. Record one selected result under the recording lock. Only its dependencies execute. A missing live input or an attempt to sample the final attachment in the terminal draw rejects the run. Use an explicit destination for persistent history or let the graph resume the scene with its depth and auxiliary targets. Input images are preserved by default. Supplying a reuse divisor allows the graph to overwrite a matching disposable image after its last read.
+
+For example, the narrow glow result schedules only the quarter-resolution blur and accumulation. The wide result also filters the eighth-resolution halo and binds it to the same accumulation shader. Its second axis can overwrite the original halo. The graph reserves scratch images for the selected schedule, reuses them across compatible non-overlapping lifetimes and retires them in command order on resize or colour format change. The recorder keeps responsibility for backend resource transitions. Simulation, scene geometry, presentation and persistent temporal state stay outside the filter graph.
 
 ### Startup and debugging
 

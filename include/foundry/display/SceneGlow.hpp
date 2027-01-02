@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/host/render/FrameSurface.hpp>
+#include <foundry/graphics/FilterGraph.hpp>
 
 namespace foundry::display
 {
@@ -18,7 +18,7 @@ namespace foundry::display
         /// Install the offline fragment programs before the first picture. Transfers ownership.
         /// @param blur Separable blur and accumulation.
         /// @param scale Full-screen texture sampling.
-        void SetShaders(host::render::ShaderHandle blur, host::render::ShaderHandle scale) noexcept;
+        void SetShaders(host::render::ShaderHandle blur, host::render::ShaderHandle scale);
 
         /// Begin quarter-resolution rendering with scene depth and a black colour attachment.
         /// @param surface Admitted native picture.
@@ -50,10 +50,9 @@ namespace foundry::display
         /// Persistent resources at one scale.
         struct Layer
         {
-            host::render::Extent Size;            ///< Raster dimensions.
-            host::render::TargetHandle Color;     ///< Emission and vertical blur destination.
-            host::render::TargetHandle Depth;     ///< Downsampled scene depth.
-            host::render::TargetHandle Temporary; ///< Horizontal blur destination.
+            host::render::Extent Size;        ///< Raster dimensions.
+            host::render::TargetHandle Color; ///< Emission and vertical blur destination.
+            host::render::TargetHandle Depth; ///< Downsampled scene depth.
         };
 
         /// @param surface Picture supplying size and colour precision.
@@ -67,19 +66,20 @@ namespace foundry::display
         /// @param divisor Linear reduction factor.
         /// @return Actual raster dimensions or zero.
         host::render::Extent Open(Layer& layer, unsigned divisor);
-        /// @param layer Source and temporary attachment.
-        /// @param output Destination of the vertical pass.
-        /// @param accumulate Whether to integrate with the previous glow.
-        void Blur(const Layer& layer, host::render::TargetHandle output, bool accumulate);
+        /// @param surface Admitted frame.
+        /// @param output Compiled blur result.
+        /// @param destination Quarter-resolution colour or temporal history.
+        /// @param blend History update rule.
+        /// @return Whether all required passes were submitted.
+        bool Filter(host::render::FrameSurface& surface, Identifier output, host::render::TargetHandle destination, host::render::BlendState blend = {});
         /// Draw a triangle in the current pass.
-        /// @param shader Fragment program.
         /// @param source Sampled image or depth.
         /// @param parameters Fragment uniforms.
         /// @param blend Blending rule for this destination.
-        /// @param extra Optional low-frequency halo.
-        void Draw(host::render::ShaderHandle shader, host::render::TargetHandle source, const std::array<float, 4>& parameters, host::render::BlendState blend = {}, host::render::TargetHandle extra = {});
+        void Draw(host::render::TargetHandle source, const std::array<float, 4>& parameters, host::render::BlendState blend = {});
 
         host::render::Renderer& recorder;                                 ///< Shared recording device.
+        graphics::FilterGraph graph;                                      ///< Compiled colour passes and their temporary storage.
         host::render::ShaderHandle vertex;                                ///< Borrowed full-screen triangle.
         host::render::ShaderHandle depthShader;                           ///< Borrowed depth resampling program.
         host::render::ShaderHandle blurShader;                            ///< Three-tap filter.
@@ -90,6 +90,7 @@ namespace foundry::display
         Layer glow;                                                       ///< Quarter-resolution light and particle target.
         Layer halo;                                                       ///< Optional eighth-resolution particle target.
         host::render::TargetHandle history;                               ///< Last accumulated picture.
+        bool resolved = false;                                            ///< History contains the current picture.
         bool fresh = true;                                                ///< Overwrite history on the next resolve.
         bool wide = false;                                                ///< This picture includes the halo layer.
     };

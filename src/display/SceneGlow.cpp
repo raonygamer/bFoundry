@@ -8,8 +8,36 @@ namespace foundry::display
 {
     using namespace host::render;
 
+    namespace
+    {
+        /// Quarter-resolution emission or reflected colour.
+        constexpr Identifier Light = Identifier("foundry:light");
+        /// Eighth-resolution emission.
+        constexpr Identifier Halo = Identifier("foundry:halo");
+        /// Shared first blur axis.
+        constexpr Identifier Horizontal = Identifier("foundry:light_horizontal");
+        /// First halo axis.
+        constexpr Identifier WideHorizontal = Identifier("foundry:halo_horizontal");
+        /// Filtered halo to mix with light.
+        constexpr Identifier WideVertical = Identifier("foundry:halo_vertical");
+        /// Filter result without temporal accumulation.
+        constexpr Identifier Blurred = Identifier("foundry:blurred");
+        /// History update without a halo.
+        constexpr Identifier Narrow = Identifier("foundry:glow");
+        /// History update with a halo.
+        constexpr Identifier Wide = Identifier("foundry:glow_halo");
+
+        /// @param values Three-tap direction, opacity and halo flag at USA 0x171C60.
+        /// @return Fragment block with static storage.
+        graphics::FilterParameters Blur(std::span<const float, 4> values)
+        {
+            return { .Fragment = { std::as_bytes(values) } };
+        }
+    }
+
     SceneGlow::SceneGlow(Renderer& renderer) noexcept :
-        recorder(renderer)
+        recorder(renderer),
+        graph(renderer)
     {
     }
 
@@ -21,8 +49,26 @@ namespace foundry::display
         SetShaders({}, {});
     }
 
-    void SceneGlow::SetShaders(ShaderHandle blur, ShaderHandle scale) noexcept
+    void SceneGlow::SetShaders(ShaderHandle blur, ShaderHandle scale)
     {
+        if (blur)
+        {
+            const std::array inputs = { graphics::FilterInput{ Light }, graphics::FilterInput{ Halo, 8 } };
+            const std::array passes = {
+                graphics::FilterPass{ Horizontal, { Light }, blur, 4 },
+                graphics::FilterPass{ WideHorizontal, { Halo }, blur, 8 },
+                graphics::FilterPass{ WideVertical, { WideHorizontal }, blur, 8 },
+                graphics::FilterPass{ Blurred, { Horizontal }, blur, 4 },
+                graphics::FilterPass{ Narrow, { Horizontal }, blur, 4 },
+                graphics::FilterPass{ Wide, { Horizontal, WideVertical }, blur, 4 }
+            };
+            if (!graph.Compile(inputs, passes, std::array{ Blurred, Narrow, Wide }))
+            {
+                recorder.DestroyShader(blur);
+                recorder.DestroyShader(scale);
+                return;
+            }
+        }
         recorder.DestroyShader(blurShader);
         recorder.DestroyShader(scaleShader);
         blurShader = blur;
@@ -31,26 +77,23 @@ namespace foundry::display
 
     void SceneGlow::Release(Layer& layer)
     {
-        recorder.DestroyTarget(layer.Temporary);
         recorder.DestroyTarget(layer.Depth);
         recorder.DestroyTarget(layer.Color);
         layer = {};
     }
 
-    void SceneGlow::Draw(ShaderHandle shader, TargetHandle source, const std::array<float, 4>& parameters, BlendState blend, TargetHandle extra)
+    void SceneGlow::Draw(TargetHandle source, const std::array<float, 4>& parameters, BlendState blend)
     {
         const auto& pass = *recorder.GetCurrentPass();
         DrawCall call;
         call.Pipeline.VertexShader = vertex;
-        call.Pipeline.FragmentShader = shader;
+        call.Pipeline.FragmentShader = scaleShader;
         call.Pipeline.ColorFormat = colorFormat;
         call.Pipeline.DepthFormat = pass.Depth ? Format::Depth24Stencil8 : Format::Unknown;
         call.Pipeline.Blend = blend;
         call.State.Viewport = call.State.Scissor = { 0, 0, pass.Size.Width, pass.Size.Height };
         call.Textures[0].Target = source;
-        call.Textures[1].Target = extra;
-        for (auto& texture : std::span(call.Textures).first(2))
-            texture.Sampler.U = texture.Sampler.V = AddressMode::ClampToEdge;
+        call.Textures[0].Sampler.U = call.Textures[0].Sampler.V = AddressMode::ClampToEdge;
         call.FragmentUniforms = { std::as_bytes(std::span(parameters)) };
         call.Count = 3;
         recorder.Draw(call);
@@ -63,8 +106,7 @@ namespace foundry::display
             layer.Size = { std::max(1u, size.Width / divisor), std::max(1u, size.Height / divisor) };
             layer.Color = recorder.CreateTarget({ layer.Size, colorFormat });
             layer.Depth = recorder.CreateTarget({ layer.Size, Format::Depth24Stencil8 });
-            layer.Temporary = recorder.CreateTarget({ layer.Size, colorFormat });
-            if (!layer.Color || !layer.Depth || !layer.Temporary)
+            if (!layer.Color || !layer.Depth)
             {
                 Release(layer);
                 return {};
@@ -93,9 +135,9 @@ namespace foundry::display
         const auto* pass = recorder.GetCurrentPass();
         if (!pass || !glow.Color || pass->Color != glow.Color || sceneDepth)
             return {};
-        Blur(glow, glow.Color, false);
+        const bool filtered = Filter(surface, Blurred, glow.Color);
         surface.Begin();
-        return glow.Color;
+        return filtered ? glow.Color : TargetHandle{};
     }
 
     Extent SceneGlow::Start(FrameSurface& surface, bool shareDepth)
@@ -118,6 +160,7 @@ namespace foundry::display
             colorFormat = surface.GetColorFormat();
         }
         sceneDepth = shareDepth ? recorder.GetCurrentPass()->Depth : TargetHandle{};
+        resolved = false;
         wide = false;
         const auto extent = Open(glow, 4);
         if (!extent.Width)
@@ -134,24 +177,16 @@ namespace foundry::display
         return extent;
     }
 
-    void SceneGlow::Blur(const Layer& layer, TargetHandle output, bool accumulate)
+    bool SceneGlow::Filter(FrameSurface& surface, Identifier output, TargetHandle destination, BlendState blend)
     {
-        // USA 0x171C60 samples three bilinear taps along each axis at offsets of 0 and +/-7/6 texels.
-        recorder.BeginPass(layer.Temporary, {}, layer.Size, false);
-        Draw(blurShader, layer.Color, { 1.f, 0.f, 1.f, 0.f });
-        recorder.BeginPass(output, {}, layer.Size, false);
-        if (!accumulate)
-        {
-            Draw(blurShader, layer.Temporary, { 0.f, 1.f, 1.f, 0.f });
-            return;
-        }
-        // Fuse the upsample and temporal blend at USA 0x177C13 and 0x177C42 into the final vertical pass.
-        BlendState blend;
-        blend.Enable = !fresh;
-        fresh = false;
-        blend.SourceColor = BlendFactor::SourceAlpha;
-        blend.DestinationColor = BlendFactor::InverseSourceAlpha;
-        Draw(blurShader, layer.Temporary, { 0.f, 1.f, 0.6f, wide ? 1.f : 0.f }, blend, wide ? halo.Color : TargetHandle{});
+        // USA 0x177C13 and 0x177C42 combine halo upsampling and temporal blending on the last axis.
+        static constexpr std::array Across = { 1.f, 0.f, 1.f, 0.f };
+        static constexpr std::array Down = { 0.f, 1.f, 1.f, 0.f };
+        static constexpr std::array Fade = { 0.f, 1.f, 0.6f, 0.f };
+        static constexpr std::array Mix = { 0.f, 1.f, 0.6f, 1.f };
+        static const std::array Blocks = { Blur(Across), Blur(Across), Blur(Down), Blur(Down), Blur(Fade), Blur(Mix) };
+        const std::array inputs = { glow.Color, halo.Color };
+        return graph.Record(surface, { output, vertex, inputs, Blocks, destination, size, blend });
     }
 
     Extent SceneGlow::Resolve(FrameSurface& surface, bool cut)
@@ -163,33 +198,37 @@ namespace foundry::display
             history = recorder.CreateTarget({ glow.Size, colorFormat });
         if (!history)
             return surface.Begin();
-        fresh |= cut;
-        if (wide)
-            Blur(halo, halo.Color, false);
-        Blur(glow, history, true);
+        BlendState blend;
+        blend.Enable = !fresh && !cut;
+        blend.SourceColor = BlendFactor::SourceAlpha;
+        blend.DestinationColor = BlendFactor::InverseSourceAlpha;
+        resolved = Filter(surface, wide ? Wide : Narrow, history, blend);
+        fresh = !resolved;
         return surface.Begin();
     }
 
     void SceneGlow::Composite(FrameSurface& surface, float blurAmount)
     {
-        if (!history || surface.Begin() != size || surface.GetColorFormat() != colorFormat)
+        if (!resolved || surface.Begin() != size || surface.GetColorFormat() != colorFormat)
             return;
         BlendState blend;
         blend.Enable = true;
         blend.DestinationColor = BlendFactor::One;
         blend.WriteMask = 7;
-        Draw(scaleShader, history, { 1.f / size.Width, 1.f / size.Height, 1.f }, blend);
+        Draw(history, { 1.f / size.Width, 1.f / size.Height, 1.f }, blend);
 
         if (!(blurAmount > 0.f))
             return;
         // USA 0x1772E0 reuses the first colour target once the glow has been consumed.
         const auto scene = recorder.GetCurrentPass()->Color;
         recorder.BeginPass(glow.Color, {}, glow.Size, false);
-        Draw(scaleShader, scene, { 1.f / glow.Size.Width, 1.f / glow.Size.Height, 1.f });
-        Blur(glow, glow.Color, false);
+        Draw(scene, { 1.f / glow.Size.Width, 1.f / glow.Size.Height, 1.f });
+        const bool filtered = Filter(surface, Blurred, glow.Color);
         surface.Begin();
+        if (!filtered)
+            return;
         blend.SourceColor = BlendFactor::SourceAlpha;
         blend.DestinationColor = BlendFactor::InverseSourceAlpha;
-        Draw(scaleShader, glow.Color, { 1.f / size.Width, 1.f / size.Height, std::min(1.f, blurAmount) }, blend);
+        Draw(glow.Color, { 1.f / size.Width, 1.f / size.Height, std::min(1.f, blurAmount) }, blend);
     }
 }
