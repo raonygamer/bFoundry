@@ -212,6 +212,13 @@ namespace foundry::graphics
                 replacement.Results = variant.Results;
                 if (!replacement.Compile(Layers, adding))
                     return false;
+                // Keep attachment points for downstream colour filters. An unavailable
+                // motion layer passes through colour and has no recording callbacks.
+                if (!Recorder.GetCapabilities().Velocity)
+                    std::erase_if(replacement.Order, [](const auto* layer)
+                    {
+                        return layer->Motion;
+                    });
             }
             Active = {};
             Size = {};
@@ -245,12 +252,15 @@ namespace foundry::graphics
                     layer->Record({ Picture, Size, layer->Output });
         }
 
-        /// Keep a worker only while there are dynamic providers.
+        /// Keep a worker only while a schedule can execute dynamic work.
         void Update()
         {
-            const bool dynamic = std::ranges::any_of(Layers, [](const auto& layer)
+            const bool dynamic = std::ranges::any_of(Variants, [](const auto& variant)
             {
-                return !layer->Blocks.empty();
+                return std::ranges::any_of(variant.Order, [](const auto* layer)
+                {
+                    return !layer->Blocks.empty();
+                });
             });
             if (!dynamic)
                 Stop();
@@ -435,12 +445,12 @@ namespace foundry::graphics
         if (found == state->Active.end() || !(*found)->Enabled)
             return;
         auto* layer = *found;
+        const auto* pass = state->Recorder.GetCurrentPass();
+        if (!pass || (layer->Motion && !pass->Velocity))
+            return;
         if (!layer->Ready.load(std::memory_order_acquire))
             layer->Ready.wait(false, std::memory_order_acquire);
         if (layer->Failed)
-            return;
-        const auto* pass = state->Recorder.GetCurrentPass();
-        if (!pass || (layer->Motion && !pass->Velocity))
             return;
         const std::array inputs = { pass->Color, pass->Depth, pass->Velocity };
         const bool submitted = layer->Blocks.empty() ? layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Parameters = {}, .Replace = true }) : layer->Graph.Submit(surface, inputs);

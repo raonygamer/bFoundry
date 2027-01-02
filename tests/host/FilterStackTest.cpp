@@ -152,10 +152,41 @@ namespace foundry::host::tests
             }
         });
 
+        /// A downstream colour pass remains runnable when its motion-dependent predecessor is unavailable.
+        const TestCase FilterCapabilities("Absent velocity skips callbacks and passes colour to the next filter", []
+        {
+            auto backend = std::make_unique<Capture>();
+            const auto& log = *backend;
+            render::Renderer renderer(std::move(backend), true);
+            render::FrameSurface surface(renderer);
+            Effect motion;
+            Effect color;
+            motion.Passes[0].Reads[1] = SceneVelocity;
+            color.Passes[0].Name = color.Layers[0].Output = Identifier("test:colour");
+            color.Layers[0].After = Final;
+            FilterStack stack(renderer);
+            RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { .Name = Anchor, .Writes = { SceneColor, SceneDepth, SceneVelocity } }, true } }));
+            RUNNER_CHECK(stack.Attach(motion) && stack.Attach(color));
+            RUNNER_CHECK(!stack.Admit(surface.GetPictureIndex(), 0));
+            stack.Begin(surface.Begin());
+            const auto original = renderer.GetCurrentPass()->Color;
+            for (auto id : stack.GetStage(0, 0))
+                if (id != Anchor)
+                    stack.Apply(id, surface);
+            surface.Present();
+            stack.Detach(color);
+            stack.Detach(motion);
+            renderer.Finish();
+            RUNNER_CHECK(motion.Calls == 0 && color.Calls == 1);
+            RUNNER_CHECK(log.Valid && log.Passes.size() == 2 && log.Passes.front().Reads[0] == original);
+        });
+
         const TestCase FilterDependencies("Combined scene graphs move with the weapon and prune unloaded dependencies", []
         {
             using Schedule = display::SceneSchedule;
-            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            auto backend = std::make_unique<Capture>();
+            backend->Features.Velocity = true;
+            render::Renderer renderer(std::move(backend), false);
             Effect first;
             Effect next;
             Effect sibling;
