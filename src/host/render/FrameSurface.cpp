@@ -19,6 +19,7 @@ namespace foundry::host::render
             renderer.EndPass();
         for (const auto& image : images)
             renderer.DestroyTexture(image.second.Texture);
+        renderer.DestroyTarget(alternate);
         renderer.DestroyTarget(depth);
         renderer.DestroyTarget(color);
     }
@@ -51,6 +52,8 @@ namespace foundry::host::render
             const Extent requested = { static_cast<std::uint32_t>(columns), rows };
             if (requested != size)
             {
+                renderer.DestroyTarget(alternate);
+                alternate = {};
                 renderer.DestroyTarget(depth);
                 renderer.DestroyTarget(color);
                 size = requested;
@@ -66,6 +69,38 @@ namespace foundry::host::render
             renderer.BeginPass(color, depth, size, true);
         }
         return size;
+    }
+
+    bool FrameSurface::ApplyFilter(ShaderHandle fragment, UniformData parameters, std::span<const TextureBinding> inputs)
+    {
+        DrawCall call;
+        if (!filterVertex || !fragment || inputs.size() >= call.Textures.size())
+            return false;
+        if (!active && !Begin().Width)
+            return false;
+        for (const auto& input : inputs)
+            if (input.Target && (input.Target == depth || input.Target == alternate))
+                return false;
+        if (!alternate)
+        {
+            alternate = renderer.CreateTarget({ size, Format::BGRA8 });
+            if (!alternate)
+                return false;
+        }
+
+        call.Pipeline.VertexShader = filterVertex;
+        call.Pipeline.FragmentShader = fragment;
+        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.DepthFormat = Format::Depth24Stencil8;
+        call.State.Viewport = call.State.Scissor = { 0, 0, size.Width, size.Height };
+        call.FragmentUniforms = parameters;
+        call.Textures[0].Target = color;
+        std::ranges::copy(inputs, call.Textures.begin() + 1);
+        call.Count = 3;
+        std::swap(color, alternate);
+        renderer.BeginPass(color, depth, size, true);
+        renderer.Draw(call);
+        return true;
     }
 
     void FrameSurface::Present()

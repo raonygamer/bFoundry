@@ -336,6 +336,8 @@ namespace black
     constinit decltype(ParticleQueues::Time) ParticleQueues::Time = { "ParticleQueues::time", 0x002D80E4 };
     constinit decltype(ParticleQueues::Current) ParticleQueues::Current = { "ParticleQueues::current", 0x002D9540 };
     constinit decltype(SparkSystem::Draw) SparkSystem::Draw = { "SparkSystem::draw", Cdecl, { 0x0016FC40, "56 6A 00 33 C9 E8 ? ? ? ? 33 F6 83 C4 04 66 39 B7 0C 60 00 00" } };
+    constinit decltype(FogSettings::Current) FogSettings::Current = { "FogSettings::current", 0x002D19C0 };
+    constinit decltype(ScreenTint::Draw) ScreenTint::Draw = { "ScreenTint::draw", Stdcall, { 0x0016FF20, "55 8B EC 83 E4 F0 83 EC 34 A1 ? ? ? ? 0F 28 40 50 53 8B 5D 08 56" } };
     constinit decltype(FogSettings::Apply) FogSettings::Apply = { "FogSettings::apply", Stdcall, { 0x0016FAB0, "55 8B EC 83 E4 F0 83 EC 1C F3 0F 10 43 10 D9 07" } };
     constinit decltype(Display::BeginFrame) Display::BeginFrame = { "Display::beginFrame", Cdecl, { 0x001762B0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F1 E8" } };
     constinit decltype(Display::SelectCamera) Display::SelectCamera = { "Display::selectCamera", Cdecl, { 0x00170580, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? F3 0F 58 C8" } };
@@ -1127,6 +1129,8 @@ namespace black
             &RenderCamera::Begin,
             &CameraState::Select,
             &Camera::Current,
+            &FogSettings::Current,
+            &ScreenTint::Draw,
             &FogSettings::Apply,
             &DecalList::Initialize,
             &DecalList::TextureName,

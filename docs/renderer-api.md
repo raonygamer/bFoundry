@@ -84,7 +84,17 @@ The [vertex shader](../assets/shaders/Tracer.vert) constructs crossed planes and
 
 Two Veblensk samples with live shots and a test mod in ten views showed zero cursor movement across 0x178C9E to 0x178CA9. The original 4,608-byte projectile vertex area remained zero. Replaying two captured projectile types under a diagnostic projection with a test texture matched all 67,111 covered pixels of the expanded reference in both Vulkan modes. Host tests cover the laser ranges and consumption. A live laser comparison is pending.
 
-The measured full frame still advanced 13,016 bytes. The first 1,844 came from 0x16FD60 before sparks. The largest interval was 4,428 bytes between 0x178CC9 and 0x178CDB, which includes 0x175B80 and 0x172D50. These counts measure guest writes in one frame and vary with active effects.
+### Screen filters
+
+Subscribe to `graphics::ScreenTint` for the picture after the viewmodel and before the HUD. BLACK records its [tint](../src/display/TintFilter.cpp) at order zero. A negative order filters the source first. A positive order receives the result. Use the native surface borrowed from `Host.Direct3D->GetFrameSurface()` during startup. In the producer’s `Record` callback, call `surface->ApplyFilter(fragment, parameters, inputs)` directly under the existing recording lock. A false return leaves the colour target unchanged.
+
+Supply an offline fragment module that writes every pixel. [Tint.frag](../assets/shaders/Tint.frag) shows how to read the scene with `texelFetch` at set 0 binding 2. Optional images start at binding 3. Fragment uniforms use set 1 binding 1. The shared [full-screen triangle](../assets/shaders/Display.vert) needs no vertex stream. The surface alternates two colour attachments, allocating the second only on the first filter. Subsequent draws retain scene depth. Do not retain either colour handle across filters or sample the active depth buffer.
+
+BLACK’s filter replaces USA 0x16FF20. It derives hue and saturation from the environment and applies the scripted override before frame admission. The shader uses the scene’s green channel to modulate both ordered layers, rounding once per layer in the original eight-bit colour space. Inactive layers require no additional passes.
+
+### Measured guest writes
+
+Two Veblensk frames with a test producer showed no command writes during the native particle and tint draws. The interval from 0x1EE836 to the next 0x1EE836 still advanced 6,084 bytes in one sample. Of those, 744 came from the reduced-resolution setup, 1,460 from compositing, 772 from post-processing, 308 from the following interface setup, 64 before 0x1EEF3B and 2,736 before the next scene. These are per-sample measurements, not a complete inventory of title paths. The native renderer does not consume those commands.
 
 ### Threaded playback (mod ABI 76)
 

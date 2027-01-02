@@ -44,6 +44,21 @@ namespace foundry::host::render
         /// @note A rejected picture remains rejected until the next Present, including overlay draws.
         Extent Begin();
 
+        /// Install the session's shared full-screen triangle program before recording starts.
+        /// @param vertex Borrowed vertex module also used by presentation.
+        void SetFilterVertex(ShaderHandle vertex) noexcept
+        {
+            filterVertex = vertex;
+        }
+
+        /// Replace scene colour with a full-screen pass, retaining scene depth for subsequent draws.
+        /// @param fragment Program writing every pixel. Set 0 binding 2 samples the previous scene colour.
+        /// @param parameters Fragment block at set 1 binding 1, copied during recording.
+        /// @param inputs Optional extra images starting at set 0 binding 3.
+        /// @return False on invalid inputs, missing shaders or a dropped frame.
+        /// @note Record under the same lock as Begin(). Do not sample the active depth attachment.
+        bool ApplyFilter(ShaderHandle fragment, UniformData parameters = {}, std::span<const TextureBinding> inputs = {});
+
         /// Suppress the next display update while allowing pending commands to retire.
         void RepeatFrame() noexcept
         {
@@ -123,5 +138,7 @@ namespace foundry::host::render
         bool rejected = false;                           ///< Keep the admission decision until the title closes the picture.
         bool active = false;                             ///< Attachments have been cleared for this frame.
         bool repeat = false;                             ///< Keep the preceding image on screen.
+        ShaderHandle filterVertex;                       ///< Shared triangle program.
+        TargetHandle alternate;                          ///< Second colour target, allocated on first filter and recycled on every exchange.
     };
 }

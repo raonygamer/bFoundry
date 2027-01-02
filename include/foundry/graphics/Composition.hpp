@@ -30,6 +30,9 @@ namespace foundry::graphics
     /// Impact marks on world geometry, rigid props and individual components.
     inline constexpr Identifier Decals = Identifier("foundry:decals");
 
+    /// Screen-space filters after the scene and before the interface.
+    inline constexpr Identifier ScreenTint = Identifier("foundry:screen_tint");
+
     /// World particles in the scene camera.
     inline constexpr Identifier Particles = Identifier("foundry:particles");
 

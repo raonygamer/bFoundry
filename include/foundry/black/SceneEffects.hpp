@@ -21,11 +21,44 @@ namespace black
         foundry::Padding<4> Unknown2C;           ///< Unused fourth lane.
         float Density;                           ///< Fraction of the fog colour at Distance.
 
+        foundry::Padding<0x50 - 0x34> Unknown34; ///< Before the scene tint.
+        std::array<float, 3> Tint;               ///< Environment colour at USA 0x16FF2E.
+
+        /// Shared environment at USA 0x1EE92D and 0x16FF29.
+        FOUNDRY_API static GPointer<GPointer<const FogSettings>>::Resolved Current;
+
+        /// @return Active environment or null outside a scene.
+        static const FogSettings* Get() noexcept
+        {
+            return Current->Get();
+        }
+
         /// Apply the active fog settings at USA 0x16FAB0. Returns with ret 4 at 0x16FC3C.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<const FogSettings>>, InRegister<bjit::guest::Register::EDI, GPointer<const std::array<float, 3>>>, float)>::Resolved Apply;
     };
 
-    static_assert(offsetof(FogSettings, Distance) == 0x10 && offsetof(FogSettings, Color) == 0x20 && offsetof(FogSettings, Density) == 0x30);
+    static_assert(offsetof(FogSettings, Distance) == 0x10 && offsetof(FogSettings, Color) == 0x20 && offsetof(FogSettings, Density) == 0x30 && offsetof(FogSettings, Tint) == 0x50);
+
+    /// The two colour layers applied after the viewmodel at USA 0x1EEB44.
+    struct ScreenTint
+    {
+        /// USA 0x16E28F rejects opacity under one percent. 0x16E451 selects the blend.
+        struct Layer
+        {
+            std::array<float, 4> Color;              ///< Tint and opacity.
+            std::uint8_t Additive;                   ///< One for additive, zero for source over.
+            foundry::Padding<0x30 - 0x11> Unknown11; ///< Interpolation state.
+        };
+
+        std::array<Layer, 2> Layers;      ///< Environment then transient tint.
+        foundry::Padding<0x20> Unknown60; ///< Animation state.
+        std::array<float, 4> Override;    ///< Authored colour and weight at USA 0x16FFED.
+
+        /// USA 0x16FF20 takes display + 0xD300 on the stack and returns with ret 4.
+        FOUNDRY_API static GFunction<void(GPointer<ScreenTint>)>::Resolved Draw;
+    };
+
+    static_assert(sizeof(ScreenTint::Layer) == 0x30 && offsetof(ScreenTint::Layer, Additive) == 0x10 && offsetof(ScreenTint, Override) == 0x80);
 
     struct DrawTexture;
 

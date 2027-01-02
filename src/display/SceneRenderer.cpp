@@ -20,6 +20,7 @@
 #include <foundry/display/SkyDome.hpp>
 #include <foundry/display/SparkTrails.hpp>
 #include <foundry/display/Surface.hpp>
+#include <foundry/display/TintFilter.hpp>
 #include <foundry/display/TracerBatch.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/host/Context.hpp>
@@ -258,6 +259,10 @@ namespace foundry::display
         const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
         bool TracersReported = false;                                                   ///< Logged the first group of beams.
         bool TracersFailed = false;                                                     ///< Logged the first unavailable view.
+        render::ShaderHandle TintShader;                                                ///< Full-screen colour filter.
+        render::FrameSurface* Picture = nullptr;                                        ///< Active picture during the filter callbacks.
+        const black::ScreenTint* Tint = nullptr;                                        ///< Scene colours borrowed during recording.
+        bool TintFailed = false;                                                        ///< Logged first unavailable pass.
         ParticleBatch Sprites;                                                          ///< Instanced scene and secondary view particles.
         render::DrawCall Particles;                                                     ///< Shared billboard shaders.
         bool ParticlesReported = false;                                                 ///< Logged first nonempty batch.
@@ -308,6 +313,38 @@ namespace foundry::display
         {
             if (session.Options.WriteTracking)
                 Watch.Attach(*session.Runner.Machine);
+        }
+
+        /// @param device Frame recorder synchronized with presentation.
+        /// @return Whether the environment and transient layers are bound.
+        bool BindTint(host::d3d::Direct3D& device)
+        {
+            if (!black::ScreenTint::Draw || !black::FogSettings::Current)
+                return false;
+            return Hooks.HookFunction(black::ScreenTint::Draw, [this, &device](auto&, GPointer<black::ScreenTint> tint)
+            {
+                const auto* environment = black::FogSettings::Get();
+                const auto* display = black::Display::Get();
+                if (!environment || !tint || !display)
+                    return;
+                TintFilter::Update(*tint, environment->Tint);
+                device.RecordFrame([&](auto& surface)
+                {
+                    const auto size = surface.Begin();
+                    if (!size.Width || !size.Height)
+                        return;
+                    Picture = &surface;
+                    Tint = tint.Get();
+                    const auto result = Composition.Render(SceneView(*display, graphics::ScreenTint.Value, size), false);
+                    Tint = nullptr;
+                    Picture = nullptr;
+                    if (!result && !TintFailed)
+                    {
+                        Logger::Warn("graphics: tint pass unavailable ({})", static_cast<unsigned>(result.error()));
+                        TintFailed = true;
+                    }
+                });
+            });
         }
 
         /// @param device Frame recorder synchronized with presentation.
@@ -486,6 +523,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
+            Recorder.DestroyShader(TintShader);
             for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
@@ -720,6 +758,7 @@ namespace foundry::display
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
+        data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
         data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
@@ -964,7 +1003,9 @@ namespace foundry::display
             Logger::Warn("graphics: tracer routines unavailable");
         if (!data.BindParticles(*session.Direct3D))
             Logger::Warn("graphics: particle routine unavailable");
-        constexpr std::array Views = { graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        if (!data.BindTint(*session.Direct3D))
+            Logger::Warn("graphics: tint routine unavailable");
+        constexpr std::array Views = { graphics::ScreenTint, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -981,7 +1022,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes)
@@ -1078,6 +1119,15 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::ScreenTint.Value)
+        {
+            if (data.Picture && data.Tint && !TintFilter::Record(*data.Picture, data.TintShader, *data.Tint) && !data.TintFailed)
+            {
+                Logger::Warn("graphics: tint shader unavailable");
+                data.TintFailed = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value)
         {
             using List = black::ParticleQueues;

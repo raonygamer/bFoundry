@@ -109,6 +109,8 @@ namespace foundry::host
                 return false;
             }
             renderer.SetColourFilter(display, filter);
+            if (surface)
+                surface->SetFilterVertex(display);
             if (renderer.GetCapabilities().HDROutput)
             {
                 const auto encoder = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "HDR10.frag.spv");

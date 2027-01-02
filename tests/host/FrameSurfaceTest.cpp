@@ -2,6 +2,7 @@
 
 #include <foundry/black/Display.hpp>
 #include <foundry/display/FrameSetup.hpp>
+#include <foundry/display/TintFilter.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
@@ -19,13 +20,15 @@ namespace foundry::host::tests
         /// Observe commands at playback without any native graphics device.
         struct SurfaceRecorder final : render::NullRenderer
         {
-            std::vector<render::DisplayCurve> Curves; ///< Transform captured by each output draw.
-            unsigned Created = 0;                     ///< Attachments created.
-            unsigned Retired = 0;                     ///< Attachments released.
-            unsigned Clears = 0;                      ///< Complete clears of both attachments.
-            unsigned Uploads = 0;                     ///< Accepted image uploads.
-            std::vector<render::DrawState> Draws;     ///< Native triangle batches.
-            std::vector<render::PresentInfo> Frames;  ///< One record per swap.
+            std::vector<std::array<float, 8>> Tints;   ///< Filter uniforms at playback.
+            std::vector<render::TargetHandle> Sources; ///< Scene source for each filter.
+            std::vector<render::DisplayCurve> Curves;  ///< Transform captured by each output draw.
+            unsigned Created = 0;                      ///< Attachments created.
+            unsigned Retired = 0;                      ///< Attachments released.
+            unsigned Clears = 0;                       ///< Complete clears of both attachments.
+            unsigned Uploads = 0;                      ///< Accepted image uploads.
+            std::vector<render::DrawState> Draws;      ///< Native triangle batches.
+            std::vector<render::PresentInfo> Frames;   ///< One record per swap.
 
             /// Count allocations independently of pass restarts.
             void CreateTarget(render::TargetHandle, const render::TargetDescription&) override
@@ -55,6 +58,11 @@ namespace foundry::host::tests
             /// @param call Shared native draw state.
             void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch&) override
             {
+                if (call.FragmentUniforms.Bytes.size() == 8 * sizeof(float) && call.Count == 3 && !call.State.DepthWrite && !call.State.DepthTest)
+                {
+                    std::memcpy(Tints.emplace_back().data(), call.FragmentUniforms.Bytes.data(), 8 * sizeof(float));
+                    Sources.push_back(call.Textures[0].Target);
+                }
                 if (call.FragmentUniforms.Bytes.size() == 16 * sizeof(float))
                 {
                     render::DisplayCurve curve;
@@ -118,6 +126,8 @@ namespace foundry::host::tests
             surface.Present();
             const auto before = std::chrono::steady_clock::now();
             const auto dropped = surface.Begin();
+            surface.SetFilterVertex({ 1 });
+            RUNNER_CHECK(!surface.ApplyFilter({ 2 }));
             const auto elapsed = std::chrono::steady_clock::now() - before;
             const bool refused = !renderer.TryBeginFrame(std::chrono::nanoseconds::zero());
             const auto image = surface.CreateImage({ 1, 2 });
@@ -144,6 +154,54 @@ namespace foundry::host::tests
             RUNNER_CHECK(output->Clears == 3 && output->Presents == 3);
             RUNNER_CHECK(output->Uploads == 1 && output->Last == static_cast<std::byte>(99));
             RUNNER_CHECK(surface.GetSubmittedFrames() == 4);
+        });
+
+        /// A filter exchanges the scene colour, preserving depth, contents and the original view size.
+        const TestCase Filter("Screen filters chain without feedback and retire both colours on resize", []
+        {
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<SurfaceRecorder>();
+                const auto& log = *backend;
+                render::Renderer renderer(std::move(backend), threaded);
+                {
+                    render::FrameSurface surface(renderer);
+                    RUNNER_CHECK(!surface.ApplyFilter({ 2 }));
+                    surface.SetFilterVertex({ 1 });
+                    const auto size = surface.Begin();
+                    const auto initial = *renderer.GetCurrentPass();
+                    black::ScreenTint tint{};
+                    display::TintFilter::Update(tint, { 1.f, 1.f, 1.f });
+                    RUNNER_CHECK(display::TintFilter::Record(surface, { 2 }, tint));
+                    RUNNER_CHECK(renderer.GetCurrentPass()->Color == initial.Color);
+                    display::TintFilter::Update(tint, { 1.f, 1.f, 210.f / 255.f });
+                    tint.Layers[1].Color = { 0, 0, 1, 0.4f };
+                    tint.Layers[1].Additive = 1;
+                    RUNNER_CHECK(display::TintFilter::Record(surface, { 2 }, tint));
+                    const auto filtered = *renderer.GetCurrentPass();
+                    RUNNER_CHECK(filtered.Color != initial.Color && filtered.Depth == initial.Depth && surface.Begin() == size);
+                    render::TextureBinding input;
+                    input.Target = initial.Color;
+                    RUNNER_CHECK(!surface.ApplyFilter({ 2 }, {}, std::span(&input, 1)));
+                    tint.Override = { 0.f, 1.f, 0.f, 1.f };
+                    display::TintFilter::Update(tint, { 1.f, 0.f, 0.f });
+                    RUNNER_CHECK(tint.Layers[0].Color == tint.Override);
+                    RUNNER_CHECK(display::TintFilter::Record(surface, { 2 }, tint));
+                    RUNNER_CHECK(renderer.GetCurrentPass()->Color == initial.Color && renderer.GetCurrentPass()->Depth == initial.Depth);
+                    surface.Present();
+                    surface.SetHeight(240);
+                    RUNNER_CHECK(surface.Begin().Height == 240);
+                    RUNNER_CHECK(surface.ApplyFilter({ 2 }));
+                    surface.Present();
+                }
+                renderer.Finish();
+                RUNNER_CHECK(log.Tints.size() == 2 && log.Sources.at(0) != log.Sources.at(1));
+                RUNNER_CHECK(log.Frames.at(0).Source == log.Sources.at(0));
+                const float opacity = 45.f / 255.f;
+                RUNNER_CHECK(log.Tints.at(0) == (std::array{ opacity, opacity, 0.f, 1.f - opacity, 0.f, 0.f, 0.4f, 1.f }));
+                RUNNER_CHECK(log.Tints.at(1)[0] == 0 && log.Tints.at(1)[1] == 1 && log.Tints.at(1)[3] == 0);
+                RUNNER_CHECK(log.Created == 6 && log.Retired == 6 && log.Clears == 2 && !log.Uploads);
+            }
         });
 
         /// Colour grading and the accessibility matrix share one pass per presented frame.
