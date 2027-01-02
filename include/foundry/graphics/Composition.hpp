@@ -9,6 +9,8 @@
 
 namespace foundry::graphics
 {
+    class FilterStack;
+
     /// Camera-centred sky before depth-tested world geometry.
     inline constexpr Identifier Sky = Identifier("foundry:sky");
 
@@ -109,6 +111,12 @@ namespace foundry::graphics
         /// Drop remaining registrations without calling the owners.
         ~Composition();
 
+        /// @return Ordered colour processing shared by all producers.
+        FilterStack& GetFilters() noexcept
+        {
+            return *filters;
+        }
+
         /// Publish a producer after successful startup. Equal priorities retain registration order.
         /// @param producer Borrowed until Detach returns.
         /// @param order Lower values draw first. The title uses zero.
@@ -132,6 +140,7 @@ namespace foundry::graphics
 
     private:
         struct Layer;
+        std::unique_ptr<FilterStack> filters;       ///< Passes at named scene boundaries.
         host::render::Renderer& renderer;           ///< Shared device, borrowed for all scenes.
         std::uint32_t capacity;                     ///< Matrices per scene.
         std::mutex mutex;                           ///< Serializes registration and withdrawal with an entire recording.

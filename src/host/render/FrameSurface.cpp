@@ -20,6 +20,8 @@ namespace foundry::host::render
             renderer.EndPass();
         for (const auto& image : images)
             renderer.DestroyTexture(image.second.Texture);
+        for (const auto& slot : transients)
+            renderer.DestroyTarget(slot.Image);
         renderer.DestroyTarget(motion);
         Release(foreground);
         Release(scene);
@@ -61,6 +63,14 @@ namespace foundry::host::render
     {
         if (!Admit())
             return {};
+        // Keep occasional effects warm, but release dormant resolution classes in command order.
+        std::erase_if(transients, [&](const auto& slot)
+        {
+            if (picture - slot.Last <= 60)
+                return false;
+            renderer.DestroyTarget(slot.Image);
+            return true;
+        });
         const auto& capabilities = renderer.GetCapabilities();
         const auto format = deepColor.load(std::memory_order_relaxed) ? capabilities.TitleColor : Format::BGRA8;
         if (colorFormat != format)
@@ -88,7 +98,7 @@ namespace foundry::host::render
         fitted = FitPicture(drawable, aspect);
         sourceDepth = {};
         depth = {};
-        const bool requestedMotion = !overlay && renderer.NeedsVelocity();
+        const bool requestedMotion = !overlay && (renderer.NeedsVelocity() || (filterVelocity && capabilities.Velocity));
         if (motion && (!requestedMotion || scene.Size != requested))
         {
             renderer.DestroyTarget(motion);
@@ -125,6 +135,40 @@ namespace foundry::host::render
         const auto* pass = renderer.GetCurrentPass();
         if (!pass || pass->Color != current->Color || pass->Depth != depth || pass->Velocity != velocity)
             renderer.BeginPass(current->Color, depth, current->Size, true, {}, {}, velocity);
+    }
+
+    TargetHandle FrameSurface::GetTransient(Extent size, std::uint32_t divisor, std::size_t index)
+    {
+        if (!active || !size.Width || !size.Height || !divisor)
+            return {};
+        auto slot = std::ranges::find_if(transients, [&](const auto& item)
+        {
+            return item.Divisor == divisor && item.Index == index;
+        });
+        if (slot == transients.end())
+            slot = transients.insert(slot, { size, colorFormat, divisor, index, {}, picture });
+        if (slot->Size != size || slot->Color != colorFormat)
+        {
+            renderer.DestroyTarget(slot->Image);
+            *slot = { size, colorFormat, divisor, index, {}, picture };
+        }
+        if (!slot->Image)
+            slot->Image = renderer.CreateTarget({ size, colorFormat });
+        slot->Last = picture;
+        return slot->Image;
+    }
+
+    bool FrameSurface::BeginReplacement(std::array<TargetHandle, binding::TextureSlots> reads)
+    {
+        if (!active || current != &scene)
+            return false;
+        if (!scene.Alternate)
+            scene.Alternate = renderer.CreateTarget({ scene.Size, colorFormat });
+        if (!scene.Alternate || std::ranges::contains(reads, scene.Alternate))
+            return false;
+        std::swap(scene.Color, scene.Alternate);
+        renderer.BeginPass(scene.Color, {}, scene.Size, false, {}, {}, {}, reads);
+        return true;
     }
 
     Extent FrameSurface::Begin()

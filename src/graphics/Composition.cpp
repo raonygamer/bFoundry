@@ -1,4 +1,5 @@
 #include <foundry/graphics/Composition.hpp>
+#include <foundry/graphics/FilterStack.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/host/render/Renderer.hpp>
@@ -44,6 +45,7 @@ namespace foundry::graphics
     };
 
     Composition::Composition(host::render::Renderer& recorder, std::uint32_t matrices) :
+        filters(std::make_unique<FilterStack>(recorder, std::array{ World, Translucent, LateWorld, ScreenTint })),
         renderer(recorder),
         capacity(matrices)
     {

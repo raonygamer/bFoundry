@@ -22,7 +22,8 @@ flowchart TD
     Seal --> Record[Record ordered batches]
     Record --> Recorder[Renderer]
     Title --> Filters[FilterGraph]
-    Mods --> Filters
+    Mods --> Stack[FilterStack]
+    Stack --> Filters
     Filters -->|selected colour schedule| Recorder
     Title -->|finish scene| Surface
     Surface --> Canvas[Interface and overlay batches]
@@ -59,13 +60,23 @@ flowchart TD
 
 In a USA Treneska run at 384 × 216, an external producer observed the weapon before characters normally and between muzzle flash and tint with screen effect one forced. Hiding it removed the view and restoring it returned the normal order. None of the eight instrumented original draw sites ran. The interface target was 1920 pixels wide at USA 0x1EEB49 in all four samples. The USA addresses in the conversion notes below identify the original operations, including sites the driver now skips.
 
+### Registering scene filters
+
+Mod ABI 89 changes the public context and pass layout. Rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one full-resolution result and an insertion point after `World`, `Translucent`, `LateWorld` or `ScreenTint`. Layers at a boundary run by ascending draw order and then registration order. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+
+A layer can import `SceneColor`, `SceneDepth` and `SceneVelocity`. Its selected result determines every intermediate draw and the required imports. Even a registered velocity reader incurs no motion cost if its result cannot reach the output. An unavailable required motion attachment skips that layer. Depth and motion stay out of the replacement colour pass so shaders can sample them directly. The renderer restores both before continuing the scene. Vulkan transitions declared reads before opening dynamic rendering. Draws with late bindings still use the backend's per-draw dependency tracking.
+
+For a dynamic layer, implement `Record` to populate the runtime-owned byte vectors of each reachable pass in dependency order. Return false to leave the colour unchanged. A single worker records constants concurrently with scene submission and publishes layers independently. Recording falls back to inline execution if worker creation fails. Static layers use no worker. Use the supplied picture snapshot and thread-safe application data. Device commands and title memory stay on their owning threads. A provider that throws during recording loses that layer until re-registration.
+
+In a USA Treneska test an external module toggled a dynamic red tint after `ScreenTint` while the original HUD retained its colours. The module's unused motion reader was absent from its recording callback. Host tests check the same dependency selection, sharing between successive graphs and withdrawal during recording in both playback modes.
+
 ### Compiled colour filters
 
 Mod ABI 88 exposes [FilterGraph](../include/foundry/graphics/FilterGraph.hpp). BLACK uses it for [camera blur](../src/display/CameraFilter.cpp), reflections, scene blur and [glow accumulation](../src/display/SceneGlow.cpp). Each graph belongs to its recorder. Declare external colour inputs, named full-screen fragment passes with up to four sampled images, and the outputs that callers can request. Compile when installing the programs. Dependencies determine execution order, with stable identifiers breaking ties. A failed edit keeps the previous plan. Keep its shader handles alive until replacement succeeds.
 
 Bind inputs and uniform blocks in declaration order. Record one selected result under the recording lock. Only its dependencies execute. A missing live input or an attempt to sample the final attachment in the terminal draw rejects the run. Use an explicit destination for persistent history or let the graph resume the scene with its depth and auxiliary targets. Input images are preserved by default. Supplying a reuse divisor allows the graph to overwrite a matching disposable image after its last read.
 
-For example, the narrow glow result schedules only the quarter-resolution blur and accumulation. The wide result also filters the eighth-resolution halo and binds it to the same accumulation shader. Its second axis can overwrite the original halo. The optional screen blur schedules reduction, both blur axes and upsampling. Its quarter-resolution light input is disposable, so the graph can use that image immediately for reduction and again for the second axis. The graph reserves scratch images for the selected schedule, reuses them across compatible non-overlapping lifetimes and retires them in command order on resize or colour format change. The recorder keeps responsibility for backend resource transitions. Simulation, scene geometry, presentation and persistent temporal state stay outside the filter graph.
+For example, the narrow glow result schedules only the quarter-resolution blur and accumulation. The wide result also filters the eighth-resolution halo and binds it to the same accumulation shader. Its second axis can overwrite the original halo. The optional screen blur schedules reduction, both blur axes and upsampling. Its quarter-resolution light input is disposable, so the graph can use that image immediately for reduction and again for the second axis. The frame surface lends scratch images to successive graphs in recording order. It separates overlapping reads and writes, replaces incompatible storage on resize or precision changes and retires images idle for more than 60 pictures. The recorder keeps responsibility for backend resource transitions. Simulation, scene geometry, presentation and persistent temporal state stay outside the filter graph.
 
 ### Startup and debugging
 

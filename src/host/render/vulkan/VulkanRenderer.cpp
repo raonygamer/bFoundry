@@ -1382,6 +1382,16 @@ namespace foundry::host::render
         {
             return;
         }
+        // Transition declared reads before dynamic rendering starts. Late-bound draws
+        // still resolve their own dependencies and attachment snapshots in Draw.
+        for (auto input : begun.Reads)
+        {
+            if (!input || input == begun.Color || input == begun.Depth || input == begun.Velocity || input == begun.Material)
+                continue;
+            const auto it = targets.find(input.Value);
+            if (it != targets.end() && it->second.Layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+                Transition(it->second, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        }
         pass = begun;
         BeginRendering();
     }

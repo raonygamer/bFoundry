@@ -59,6 +59,22 @@ namespace foundry::host::render
             output.store(pixels, std::memory_order_relaxed);
         }
 
+        /// @param required Whether an installed colour graph reads motion on the next picture.
+        void SetFilterVelocity(bool required) noexcept
+        {
+            filterVelocity = required;
+        }
+
+        /// @param size Exact raster dimensions for an intermediate colour image.
+        /// @param divisor Resolution class, distinct even when rounding produces equal dimensions.
+        /// @param index Simultaneously live image within that class.
+        /// @return Colour scratch borrowed until the next graph starts recording. Never retain between runs.
+        TargetHandle GetTransient(Extent size, std::uint32_t divisor, std::size_t index);
+
+        /// @param reads Sampled images for a full overwrite of the scene colour.
+        /// @return Whether an independent colour pass was opened. Call Begin to restore scene attachments.
+        bool BeginReplacement(std::array<TargetHandle, binding::TextureSlots> reads);
+
         /// Begin or resume drawing with scene depth, at the current picture resolution.
         /// @return Actual render extent, or zero if playback has no slot for this picture.
         /// @note A rejected picture remains rejected until the next Present, including overlay draws.
@@ -236,11 +252,25 @@ namespace foundry::host::render
 
         std::uint32_t nextImage = 1;                     ///< Image IDs are independent of backend resources.
         std::unordered_map<std::uint32_t, Image> images; ///< Live overlays keyed by session ID.
+        bool filterVelocity = false;                     ///< Additional motion demand latched at frame admission.
         bool reserved = false;                           ///< Uploads can reserve the frame before its first pass.
         std::atomic<std::uint32_t> skipped = 0;          ///< Rejected pictures since startup.
         bool rejected = false;                           ///< Keep the admission decision until the title closes the picture.
         bool active = false;                             ///< Attachments have been cleared for this frame.
         bool repeat = false;                             ///< Keep the preceding image on screen.
-        ShaderHandle filterVertex;                       ///< Shared triangle program.
+
+        /// Scratch reserved by non-overlapping graphs on this recording stream.
+        struct Transient
+        {
+            Extent Size;           ///< Current image dimensions.
+            Format Color;          ///< Allocated precision.
+            std::uint32_t Divisor; ///< Logical resolution class.
+            std::size_t Index;     ///< Distinct simultaneous allocation.
+            TargetHandle Image;    ///< Owned image.
+            std::uint64_t Last;    ///< Most recent picture borrowing this slot.
+        };
+
+        std::vector<Transient> transients; ///< Matching colour images shared by ordered graph executions.
+        ShaderHandle filterVertex;         ///< Shared triangle program.
     };
 }

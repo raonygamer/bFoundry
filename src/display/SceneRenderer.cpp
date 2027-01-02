@@ -1,4 +1,5 @@
 #include <foundry/display/SceneRenderer.hpp>
+#include <foundry/graphics/FilterStack.hpp>
 
 #include <foundry/GAllocation.hpp>
 #include <foundry/Logger.hpp>
@@ -194,6 +195,9 @@ namespace foundry::display
             if (!size.Width)
                 return;
             const auto frame = surface.GetPictureIndex();
+            auto& filters = Composition.GetFilters();
+            if (input == SceneSchedule::MainCamera && !filters.IsEmpty())
+                filters.Begin(frame, size);
             for (auto id : Schedule.Get(Focused, input))
             {
                 switch (id.Value)
@@ -234,6 +238,8 @@ namespace foundry::display
                     Geometry.RenderView(frame, size, display, id);
                     break;
                 }
+                if (!filters.IsEmpty())
+                    filters.Apply(id, surface);
             }
         }
 
@@ -715,6 +721,7 @@ namespace foundry::display
             {
                 if (input == SceneSchedule::MainCamera)
                 {
+                    surface.SetFilterVelocity(state->Composition.GetFilters().NeedsVelocity());
                     state->Focused = effects.IsViewmodelDeferred();
                     state->Fog = environment ? SceneFog(environment->Distance, environment->Color, environment->Density) : graphics::LinearFog{};
                 }

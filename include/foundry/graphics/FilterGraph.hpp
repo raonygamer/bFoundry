@@ -43,9 +43,10 @@ namespace foundry::graphics
         host::render::TargetHandle Destination = {};        ///< Empty selects the current scene with its depth and auxiliary attachments.
         host::render::Extent Size = {};                     ///< Full-resolution reference extent for an explicit destination.
         host::render::BlendState Blend = {};                ///< Applied only to the selected result.
+        bool Replace = false;                               ///< Overwrite colour on a separate attachment, preserving scene depth and motion.
     };
 
-    /// Compiled colour dependencies with a private pool of transient attachments.
+    /// Compiled colour dependencies with transient attachments shared across successive runs.
     /// @note Serialize edits, recording and retirement with the owning recorder. Shader handles
     /// must outlive the installed plan. An explicit destination must match the result extent and format.
     class FOUNDRY_API FilterGraph
@@ -53,7 +54,7 @@ namespace foundry::graphics
     public:
         /// @param renderer Recorder outliving the graph.
         explicit FilterGraph(host::render::Renderer& renderer) noexcept;
-        /// Retire transient targets in recording order.
+        /// Release the compiled schedules.
         ~FilterGraph();
         FilterGraph(const FilterGraph&) = delete;
         FilterGraph& operator=(const FilterGraph&) = delete;
@@ -65,9 +66,18 @@ namespace foundry::graphics
         /// @return False for ambiguous or missing names, cycles, missing programs, invalid scales
         /// or no outputs. A rejected edit leaves the installed schedules intact.
         bool Compile(std::span<const FilterInput> inputs, std::span<const FilterPass> passes, std::span<const Identifier> outputs);
+        /// @param output Selected result.
+        /// @param input Index in the external binding list.
+        /// @return Whether the selected plan requires this binding, including disposable scratch.
+        bool Reads(Identifier output, std::size_t input) const noexcept;
+
+        /// @param output Selected result.
+        /// @return Live pass indices in dependency order until the next successful edit.
+        std::span<const std::size_t> GetOrder(Identifier output) const noexcept;
+
         /// @param surface Active picture supplying the colour format and optional destination.
         /// @param run Selected schedule and bindings.
-        /// @return False without drawing on invalid bindings, attachment feedback or allocation failure.
+        /// @return False if bindings, attachments or allocation prevent the requested result.
         bool Record(host::render::FrameSurface& surface, const FilterRun& run);
 
     private:

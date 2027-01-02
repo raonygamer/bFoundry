@@ -280,7 +280,7 @@ namespace foundry::host::render
         return scene;
     }
 
-    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve, SceneSample sample, TargetHandle velocity)
+    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve, SceneSample sample, TargetHandle velocity, std::array<TargetHandle, binding::TextureSlots> reads)
     {
         EndPass();
         if (!frameOpen)
@@ -299,6 +299,7 @@ namespace foundry::host::render
             .BackBuffer = backBuffer,
             .Velocity = velocity && color && GetCapabilities().Velocity ? velocity : TargetHandle{},
             .Sample = sample,
+            .Reads = reads,
         };
         Record(BeginPassCommand{ *pass, resolve });
     }

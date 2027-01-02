@@ -25,6 +25,7 @@ namespace foundry::graphics
         /// One reachable subgraph in dependency order.
         struct Schedule
         {
+            std::vector<std::size_t> Order;   ///< Live declarations for independent command recording.
             Identifier Output;                ///< Terminal pass.
             std::vector<Step> Steps;          ///< Draws after lifetime allocation.
             std::vector<std::size_t> Imports; ///< Required external slots.
@@ -34,7 +35,8 @@ namespace foundry::graphics
         struct Slot
         {
             std::uint32_t Divisor; ///< Zero excludes preserved imports from reuse.
-            TargetHandle Image;    ///< Owned for transient slots only.
+            TargetHandle Image;    ///< Borrowed for this execution.
+            std::size_t Index = 0; ///< Physical ordinal within the resolution class.
         };
 
         /// @param size Full scene dimensions.
@@ -49,38 +51,20 @@ namespace foundry::graphics
     /// Storage shared by mutually exclusive schedules on one recording stream.
     struct FilterGraph::Plan
     {
-        Renderer& Device;                ///< Recorder for retirement.
         std::size_t FirstTransient;      ///< Slot zero and imported slots precede the pool.
         std::vector<FilterPass> Passes;  ///< Static program and extent descriptions.
         std::vector<Schedule> Schedules; ///< One per selectable result.
         std::vector<Slot> Slots;         ///< Borrowed and owned images.
-        Extent Size;                     ///< Current pool resolution.
-        Format Color = Format::Unknown;  ///< Current pool precision.
 
-        /// @param device Recorder for the lifetime of the plan.
         /// @param inputs External image declarations.
         /// @param passes Pass declarations.
-        Plan(Renderer& device, std::span<const FilterInput> inputs, std::span<const FilterPass> passes) :
-            Device(device),
+        Plan(std::span<const FilterInput> inputs, std::span<const FilterPass> passes) :
             FirstTransient(inputs.size() + 1),
             Passes(passes.begin(), passes.end())
         {
             Slots.push_back({});
             for (const auto& input : inputs)
                 Slots.push_back({ input.ReuseDivisor, {} });
-        }
-
-        /// Retire the pool with its last recorded uses.
-        ~Plan()
-        {
-            Release();
-        }
-
-        /// Leave external images with their owners.
-        void Release()
-        {
-            for (auto& slot : std::span(Slots).subspan(FirstTransient))
-                Device.DestroyTarget(std::exchange(slot.Image, {}));
         }
 
         /// @param root Logical output index.
@@ -117,6 +101,7 @@ namespace foundry::graphics
                     continue;
                 auto& step = schedule.Steps.emplace_back();
                 step.Pass = index - FirstTransient;
+                schedule.Order.push_back(step.Pass);
                 for (std::size_t j = 0; j < step.Reads.size(); ++j)
                     step.Reads[j] = physical[sources[index][j]];
                 if (index == root)
@@ -128,7 +113,8 @@ namespace foundry::graphics
                     ++slot;
                 if (slot == Slots.size())
                 {
-                    Slots.push_back({ divisor, {} });
+                    const auto peers = std::span(Slots).subspan(FirstTransient);
+                    Slots.push_back({ divisor, {}, static_cast<std::size_t>(std::ranges::count(peers, divisor, &Slot::Divisor)) });
                     busy.push_back(0);
                 }
                 // A disposable import with no live reads is scratch from the start.
@@ -165,7 +151,7 @@ namespace foundry::graphics
         if (!graph.Compile(nodes, imports))
             return false;
 
-        auto next = std::make_unique<Plan>(recorder, inputs, passes);
+        auto next = std::make_unique<Plan>(inputs, passes);
         std::unordered_map<Identifier, std::size_t> names;
         for (auto input : imports)
             names.emplace(input, names.size() + 1);
@@ -193,6 +179,24 @@ namespace foundry::graphics
         }
         plan = std::move(next);
         return true;
+    }
+
+    std::span<const std::size_t> FilterGraph::GetOrder(Identifier output) const noexcept
+    {
+        if (!plan)
+            return {};
+        const auto schedule = std::ranges::find(plan->Schedules, output, &Schedule::Output);
+        if (schedule == plan->Schedules.end())
+            return {};
+        return schedule->Order;
+    }
+
+    bool FilterGraph::Reads(Identifier output, std::size_t input) const noexcept
+    {
+        if (!plan || input >= plan->FirstTransient - 1)
+            return false;
+        const auto schedule = std::ranges::find(plan->Schedules, output, &Schedule::Output);
+        return schedule != plan->Schedules.end() && std::ranges::contains(schedule->Imports, input + 1);
     }
 
     bool FilterGraph::Record(FrameSurface& surface, const FilterRun& run)
@@ -228,16 +232,10 @@ namespace foundry::graphics
                 return image == run.Destination;
             return image == scene->Color || image == scene->Depth || image == scene->Material || image == scene->Velocity;
         };
-        if (std::ranges::any_of(terminal.Reads, isAttachment))
+        if (run.Replace ? (run.Destination || run.Blend.Enable) : std::ranges::any_of(terminal.Reads, isAttachment))
             return false;
 
         const auto format = surface.GetColorFormat();
-        if (size != plan->Size || format != plan->Color)
-        {
-            plan->Release();
-            plan->Size = size;
-            plan->Color = format;
-        }
         // Acquire the whole live set before changing attachments or issuing the first draw.
         for (const auto& step : schedule->Steps)
         {
@@ -245,9 +243,9 @@ namespace foundry::graphics
             if (isAttachment(step.Write))
                 return false;
             auto& slot = slots[step.Write];
-            if (step.Write && !slot.Image)
+            if (step.Write >= plan->FirstTransient)
             {
-                slot.Image = recorder.CreateTarget({ Reduce(size, slot.Divisor), format });
+                slot.Image = surface.GetTransient(Reduce(size, slot.Divisor), slot.Divisor, slot.Index);
                 if (!slot.Image)
                     return false;
             }
@@ -258,8 +256,18 @@ namespace foundry::graphics
             const auto& pass = plan->Passes[step.Pass];
             const auto extent = Reduce(size, pass.Divisor);
             const auto target = step.Write ? slots[step.Write].Image : run.Destination;
+            std::array<TargetHandle, binding::TextureSlots> reads;
+            std::ranges::transform(step.Reads, reads.begin(), [&](auto index)
+            {
+                return slots[index].Image;
+            });
             if (target)
-                recorder.BeginPass(target, {}, extent, false);
+                recorder.BeginPass(target, {}, extent, false, {}, {}, {}, reads);
+            else if (run.Replace)
+            {
+                if (!surface.BeginReplacement(reads))
+                    return false;
+            }
             else
                 surface.Begin();
 
@@ -268,7 +276,7 @@ namespace foundry::graphics
             call.Pipeline.VertexShader = run.Vertex;
             call.Pipeline.FragmentShader = pass.Fragment;
             call.Pipeline.ColorFormat = format;
-            call.Pipeline.DepthFormat = target ? Format::Unknown : Format::Depth24Stencil8;
+            call.Pipeline.DepthFormat = target || run.Replace ? Format::Unknown : Format::Depth24Stencil8;
             if (!step.Write)
                 call.Pipeline.Blend = run.Blend;
             call.State.Viewport = call.State.Scissor = { 0, 0, extent.Width, extent.Height };
@@ -280,11 +288,13 @@ namespace foundry::graphics
             for (std::size_t i = 0; i < step.Reads.size(); ++i)
             {
                 auto& texture = call.Textures[i];
-                texture.Target = slots[step.Reads[i]].Image;
+                texture.Target = reads[i];
                 texture.Sampler.U = texture.Sampler.V = AddressMode::ClampToEdge;
             }
             recorder.Draw(call);
         }
+        if (run.Replace)
+            surface.Begin();
         return true;
     }
 }

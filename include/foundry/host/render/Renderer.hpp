@@ -221,7 +221,8 @@ namespace foundry::host::render
         /// @param resolve Scene being transferred if this pass is the foreground stretch.
         /// @param sample Sampling applied to world draws in this pass.
         /// @param velocity Optional RGBA16Float velocity attachment at fragment location two.
-        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {}, SceneSample sample = {}, TargetHandle velocity = {});
+        /// @param reads Images needed for sampling at pass entry. Attachment feedback still uses explicit snapshots.
+        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {}, SceneSample sample = {}, TargetHandle velocity = {}, std::array<TargetHandle, binding::TextureSlots> reads = {});
         /// Closes the current pass if one is open.
         void EndPass();
 

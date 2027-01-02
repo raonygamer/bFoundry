@@ -188,6 +188,7 @@ namespace foundry::mods
             std::optional<runner::platform::SharedLibrary> Library;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn after Stop.
             std::unique_ptr<ModContext> Context;          ///< Services passed by reference to the module at startup.
+            graphics::FilterProvider* Filters = nullptr;  ///< Registered scene filters, detached before Stop.
             graphics::Producer* Producer = nullptr;       ///< Captured at successful startup and withdrawn before Stop.
             const ModModule* Module = nullptr;            ///< Borrowed entry points valid while the library stays loaded.
         };

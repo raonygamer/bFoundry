@@ -1,0 +1,294 @@
+#include <foundry/graphics/FilterStack.hpp>
+
+#include <foundry/Logger.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <thread>
+
+namespace foundry::graphics
+{
+    using namespace host::render;
+
+    namespace
+    {
+        /// Stable shader input slots resolved when registering a layer.
+        constexpr std::array Inputs = { FilterInput{ SceneColor }, FilterInput{ SceneDepth }, FilterInput{ SceneVelocity } };
+
+        /// One graph compiled and owned by the runtime until its provider withdraws.
+        struct Layer
+        {
+            FilterProvider& Source;                   ///< Callbacks valid until the worker drains.
+            std::int32_t Order;                       ///< Stable registration priority.
+            Identifier After;                         ///< Scene boundary.
+            Identifier Output;                        ///< Selected result.
+            ShaderHandle Vertex;                      ///< Borrowed shader.
+            FilterGraph Graph;                        ///< Reachable operations and scratch lifetimes.
+            std::vector<FilterBlock> Blocks;          ///< Per-live-pass storage, empty for static layers.
+            std::vector<FilterParameters> Parameters; ///< Views of the finished constant blocks.
+            std::atomic<bool> Ready = true;           ///< Publishes this layer independently.
+            bool Enabled = true;                      ///< Result of this picture's recording.
+            bool Failed = false;                      ///< Suppress callbacks after an exception.
+            bool Warned = false;                      ///< Suppress repeated recording failures.
+            bool Motion = false;                      ///< Reachable velocity read.
+
+            /// @param recorder Shared recording stream.
+            /// @param source Registration owner.
+            /// @param order Registration priority.
+            /// @param layer Borrowed declarations.
+            Layer(Renderer& recorder, FilterProvider& source, std::int32_t order, const FilterLayer& layer) :
+                Source(source),
+                Order(order),
+                After(layer.After),
+                Output(layer.Output),
+                Vertex(layer.Vertex),
+                Graph(recorder)
+            {
+            }
+
+            /// @param layer Description copied at registration.
+            /// @return Whether a full-size result can be recorded.
+            bool Compile(const FilterLayer& layer)
+            {
+                if (!Vertex || !Graph.Compile(Inputs, layer.Passes, std::array{ Output }))
+                    return false;
+                const auto order = Graph.GetOrder(Output);
+                if (order.empty() || layer.Passes[order.back()].Divisor != 1)
+                    return false;
+                Motion = Graph.Reads(Output, 2);
+                if (layer.Dynamic)
+                {
+                    Parameters.resize(layer.Passes.size());
+                    for (auto pass : order)
+                        Blocks.push_back({ layer.Passes[pass].Name, {}, {} });
+                }
+                return true;
+            }
+
+            /// @param picture Immutable input snapshot. No renderer calls on this thread.
+            void Record(const FilterFrame& picture)
+            {
+                try
+                {
+                    Enabled = !Failed && Source.Record(picture, Blocks);
+                    if (Enabled)
+                    {
+                        const auto order = Graph.GetOrder(Output);
+                        for (std::size_t i = 0; i < order.size(); ++i)
+                            Parameters[order[i]] = { { Blocks[i].Vertex }, { Blocks[i].Fragment } };
+                    }
+                }
+                catch (...)
+                {
+                    Failed = true;
+                    Enabled = false;
+                    Logger::Warn("graphics: filter {} recording failed", Output.Value);
+                }
+                Ready.store(true, std::memory_order_release);
+                Ready.notify_one();
+            }
+        };
+    }
+
+    /// At most one picture in flight. The renderer consumes each layer as soon as it is ready.
+    struct FilterStack::State
+    {
+        /// Single batch shared between the recorder and its worker.
+        enum class Task
+        {
+            Idle,   ///< No pending writes.
+            Record, ///< Pass constants are being prepared.
+            Stop    ///< Exit after the last batch.
+        };
+
+        Renderer& Recorder;                         ///< Shared device.
+        std::vector<Identifier> Boundaries;         ///< Supported scene inputs.
+        std::vector<std::unique_ptr<Layer>> Layers; ///< Stable while recording.
+        std::atomic<Task> Pending = Task::Idle;     ///< Work handoff.
+        std::thread Worker;                         ///< Created only for dynamic providers.
+        std::uint64_t Picture = 0;                  ///< Snapshot for this batch.
+        Extent Size;                                ///< Dimensions at admission.
+        bool Motion = false;                        ///< Cached velocity demand.
+        bool Dynamic = false;                       ///< At least one callback to record.
+
+        /// @param renderer Owning recorder.
+        /// @param boundaries Supported scene inputs.
+        State(Renderer& renderer, std::span<const Identifier> boundaries) :
+            Recorder(renderer),
+            Boundaries(boundaries.begin(), boundaries.end())
+        {
+        }
+
+        /// Await the previous batch before editing its storage.
+        void Drain()
+        {
+            Pending.wait(Task::Record, std::memory_order_acquire);
+        }
+
+        /// Stop the idle worker after the last dynamic registration.
+        void Stop()
+        {
+            if (!Worker.joinable())
+                return;
+            Drain();
+            Pending.store(Task::Stop, std::memory_order_release);
+            Pending.notify_one();
+            Worker.join();
+            Pending.store(Task::Idle, std::memory_order_relaxed);
+        }
+
+        /// Publish each independent layer before advancing to the next.
+        void Record()
+        {
+            for (const auto& layer : Layers)
+                if (!layer->Blocks.empty())
+                    layer->Record({ Picture, Size, layer->Output });
+        }
+
+        /// Recompute resource demand only on registration changes.
+        void Update()
+        {
+            Motion = std::ranges::any_of(Layers, &Layer::Motion);
+            Dynamic = std::ranges::any_of(Layers, [](const auto& layer)
+            {
+                return !layer->Blocks.empty();
+            });
+            if (!Dynamic)
+                Stop();
+            else if (!Worker.joinable())
+            {
+                try
+                {
+                    Worker = std::thread([this]
+                    {
+                        for (;;)
+                        {
+                            Pending.wait(Task::Idle, std::memory_order_acquire);
+                            if (Pending.load(std::memory_order_acquire) == Task::Stop)
+                                return;
+                            Record();
+                            Pending.store(Task::Idle, std::memory_order_release);
+                            Pending.notify_one();
+                        }
+                    });
+                }
+                catch (const std::system_error&)
+                {
+                    Logger::Warn("graphics: recording worker unavailable, using inline recording");
+                }
+            }
+        }
+    };
+
+    bool FilterProvider::Record(const FilterFrame&, std::span<FilterBlock>)
+    {
+        return true;
+    }
+
+    FilterStack::FilterStack(Renderer& renderer, std::span<const Identifier> boundaries) :
+        state(std::make_unique<State>(renderer, boundaries))
+    {
+    }
+
+    FilterStack::~FilterStack()
+    {
+        state->Stop();
+    }
+
+    bool FilterStack::Attach(FilterProvider& source, std::int32_t order)
+    {
+        auto& data = *state;
+        data.Drain();
+        if (std::ranges::any_of(data.Layers, [&](const auto& layer)
+        {
+            return &layer->Source == &source;
+        }))
+            return false;
+        std::vector<std::unique_ptr<Layer>> pending;
+        try
+        {
+            for (const auto& description : source.Describe())
+            {
+                if (!std::ranges::contains(data.Boundaries, description.After) || std::ranges::contains(pending, description.Output, &Layer::Output))
+                    return false;
+                auto& layer = pending.emplace_back(std::make_unique<Layer>(data.Recorder, source, order, description));
+                if (!layer->Compile(description))
+                    return false;
+            }
+        }
+        catch (...)
+        {
+            return false;
+        }
+        if (pending.empty())
+            return false;
+        const auto position = std::ranges::upper_bound(data.Layers, order, {}, &Layer::Order);
+        data.Layers.insert(position, std::make_move_iterator(pending.begin()), std::make_move_iterator(pending.end()));
+        data.Update();
+        return true;
+    }
+
+    void FilterStack::Detach(FilterProvider& source)
+    {
+        state->Drain();
+        std::erase_if(state->Layers, [&](const auto& layer)
+        {
+            return &layer->Source == &source;
+        });
+        state->Update();
+    }
+
+    bool FilterStack::NeedsVelocity() const noexcept
+    {
+        return state->Motion;
+    }
+
+    bool FilterStack::IsEmpty() const noexcept
+    {
+        return state->Layers.empty();
+    }
+
+    void FilterStack::Begin(std::uint64_t picture, Extent size)
+    {
+        auto& data = *state;
+        data.Drain();
+        data.Picture = picture;
+        data.Size = size;
+        if (!data.Dynamic)
+            return;
+        for (const auto& layer : data.Layers)
+            if (!layer->Blocks.empty())
+                layer->Ready.store(false, std::memory_order_relaxed);
+        if (data.Worker.joinable())
+        {
+            data.Pending.store(State::Task::Record, std::memory_order_release);
+            data.Pending.notify_one();
+        }
+        else
+            data.Record();
+    }
+
+    void FilterStack::Apply(Identifier after, FrameSurface& surface)
+    {
+        if (!state->Size.Width || surface.GetPictureIndex() != state->Picture)
+            return;
+        for (auto& layer : state->Layers)
+        {
+            if (layer->After != after)
+                continue;
+            if (!layer->Ready.load(std::memory_order_acquire))
+                layer->Ready.wait(false, std::memory_order_acquire);
+            if (!layer->Enabled)
+                continue;
+            const auto* pass = state->Recorder.GetCurrentPass();
+            if (!pass || (layer->Motion && !pass->Velocity))
+                continue;
+            const std::array inputs = { pass->Color, pass->Depth, pass->Velocity };
+            if (!layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Parameters = layer->Parameters, .Replace = true }) && !layer->Warned)
+            {
+                Logger::Warn("graphics: filter {} unavailable", layer->Output.Value);
+                layer->Warned = true;
+            }
+        }
+    }
+}

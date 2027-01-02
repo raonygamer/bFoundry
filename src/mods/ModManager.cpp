@@ -1,6 +1,7 @@
 #include <foundry/mods/ModManager.hpp>
 
 #include <foundry/graphics/Composition.hpp>
+#include <foundry/graphics/FilterStack.hpp>
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <runner/platform/SharedLibrary.hpp>
@@ -51,6 +52,8 @@ namespace foundry::mods
         unloads.clear();
         for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
+            if (mod->Filters)
+                graphicsScene->GetFilters().Detach(*mod->Filters);
             if (mod->Producer)
                 graphicsScene->Detach(*mod->Producer);
             mod->Module->Stop();
@@ -492,6 +495,8 @@ namespace foundry::mods
         started.erase(started.begin() + static_cast<std::ptrdiff_t>(index));
         const InstalledMod& package = mod->Package;
         loaded.erase(package.Info.UUID);
+        if (mod->Filters)
+            graphicsScene->GetFilters().Detach(*mod->Filters);
         if (mod->Producer)
             graphicsScene->Detach(*mod->Producer);
         mod->Module->Stop();
@@ -638,6 +643,13 @@ namespace foundry::mods
                 return false;
             }
             return false;
+        }
+        if (graphicsScene && starting->Context->Filters)
+        {
+            if (graphicsScene->GetFilters().Attach(*starting->Context->Filters, starting->Context->DrawOrder))
+                starting->Filters = starting->Context->Filters;
+            else
+                Logger::Warn("mods: {} filter registration rejected", name);
         }
         if (graphicsScene && starting->Context->Graphics)
         {
