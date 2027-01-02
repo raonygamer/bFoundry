@@ -15,7 +15,7 @@ jobs:
   conventions:
     uses: ./.github/workflows/conventions.yml
   native:
-    uses: raonygamer/bRunner/.github/workflows/native.yml@ad5ad08ddcd91a2aebcab387261568c3b20c8fce
+    uses: ./.github/workflows/native.yml
     with:
       sdk: ad5ad08ddcd91a2aebcab387261568c3b20c8fce
 

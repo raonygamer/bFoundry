@@ -37,5 +37,5 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
 )
 
 set_source_files_properties(tests/host/MeshRendererTest.cpp PROPERTIES
-    COMPILE_DEFINITIONS "FOUNDRY_TEST_SHADERS=\"${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders\""
+    COMPILE_DEFINITIONS "FOUNDRY_TEST_SHADERS=\"${FOUNDRY_SHADER_DIR}\""
 )

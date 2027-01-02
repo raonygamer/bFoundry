@@ -150,6 +150,8 @@ A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"
 
 Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
+Building shaders requires the host tools `glslangValidator` (or `glslang`) and `spirv-val`. Install `glslang-tools` and `spirv-tools` on Ubuntu or use the Vulkan SDK on Windows. Android builds use the tools on the build host. CMake compiles the GLSL in [assets/shaders](assets/shaders) into the runtime package. Players need neither tool.
+
 Linux builds need libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu). HTTPS uses `libcurl.so.4` on demand. Runner verification tries system libcrypto first, then the private OpenSSL 3 shared library packaged with its license when available. Neither service is needed to launch a game or import local mods. Windows uses WinHTTP and BCrypt. Android uses the system HTTPS client, MessageDigest and PackageInstaller.
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.

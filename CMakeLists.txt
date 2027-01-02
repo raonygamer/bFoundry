@@ -81,14 +81,6 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
-foreach(shader IN ITEMS
-    Visibility.comp.spv
-    WorldVelocity.vert.spv GlossVelocity.vert.spv SurfaceVelocity.vert.spv ColorVelocity.vert.spv ReflectVelocity.vert.spv CharacterVelocity.vert.spv SkinVelocity.vert.spv
-    WorldVelocity.frag.spv GlossVelocity.frag.spv SurfaceVelocity.frag.spv ColorVelocity.frag.spv ReflectVelocity.frag.spv WaterVelocity.frag.spv GroundCoverVelocity.frag.spv TracerVelocity.frag.spv GlassVelocity.frag.spv ParticleVelocity.frag.spv SparksVelocity.frag.spv
-    Gloss.vert.spv Gloss.frag.spv Water.vert.spv Water.frag.spv CameraBlur.vert.spv CameraReduce.frag.spv CameraComposite.frag.spv Interface.vert.spv Interface.frag.spv Icon.frag.spv Glyph.frag.spv ScaleDepth.frag.spv GlowBlur.frag.spv GlowScale.frag.spv Tint.frag.spv Particle.vert.spv Particle.frag.spv LightVolume.vert.spv LightVolume.frag.spv Glass.vert.spv Glass.frag.spv Muzzle.vert.spv Tracer.vert.spv Tracer.frag.spv Decal.vert.spv Decal.frag.spv Shadow.vert.spv Shadow.frag.spv Sky.vert.spv Sky.frag.spv Sparks.vert.spv Sparks.frag.spv GroundCover.vert.spv GroundCover.frag.spv Color.vert.spv Color.frag.spv Surface.vert.spv Surface.frag.spv Character.vert.spv Skin.vert.spv Reflect.vert.spv Reflect.frag.spv Display.vert.spv Display.frag.spv World.vert.spv World.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
-    configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
-endforeach()
-
 # The prompts' artwork, and the licences it is under.
 foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${FOUNDRY_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
@@ -457,6 +449,7 @@ if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
 endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
 include(cmake/Host.cmake)
+include(cmake/Shaders.cmake)
 include(cmake/RunnerUpdate.cmake)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.

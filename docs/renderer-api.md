@@ -467,7 +467,9 @@ A local 256 × 256 Vulkan test used 64 packed normal directions, two joint weigh
 
 The native path loads SPIR-V from `assets/shaders`. Display filtering and the optional HDR10 encoder share a fullscreen vertex module. The native canvas and the debugger share an overlay pair. The runtime contains no NV2A decoder or shader translator. Vulkan still creates device pipelines from the packaged modules.
 
-Run `bash tools/shaders.sh` after changing GLSL or its includes. Run `bash tools/shaders.sh --check` with the same glslang version to validate and byte-compare each module. Add new modules to the runtime package in CMakeLists.txt. Deploy the compiled modules alongside the other runtime assets. Neither glslang nor SPIRV-Tools is needed to play.
+Keep GLSL stages in [assets/shaders](../assets/shaders) with `.vert`, `.frag` or `.comp` extensions. Shared GLSL declarations remain in [include/foundry](../include/foundry). [Shaders.cmake](../cmake/Shaders.cmake) discovers stages, tracks included files and builds a second module named `NameVelocity.stage.spv` for stages guarded by `#ifdef FOUNDRY_VELOCITY`. It rejects SPIR-V in the source directory.
+
+Build `bFoundry` to refresh the package and archive, or build `bFoundryShaders` to compile just the shaders. The host glslang compiler and `spirv-val` produce and validate SPIR-V in the built package's `assets/shaders` directory. Neither tool is needed to play.
 
 ## Runtime verification
 

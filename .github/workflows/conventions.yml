@@ -20,7 +20,7 @@ jobs:
           path: .bRunner
           submodules: recursive
       - run: >-
-          sudo apt-get update && sudo apt-get install -y ninja-build g++-14 libcurl4-openssl-dev libssl-dev
+          sudo apt-get update && sudo apt-get install -y ninja-build glslang-tools spirv-tools g++-14 libcurl4-openssl-dev libssl-dev
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev
           libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
