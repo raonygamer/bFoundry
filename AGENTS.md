@@ -138,3 +138,15 @@ Keep package discovery, dependency resolution and module lifecycle in the loader
 Tie registrations to their owner. On failed startup, shutdown or reload, withdraw callbacks and finish any work that could still call into the module before releasing its state or unloading its code.
 
 When reviewing a new capability, trace one built-in use and verify that an external mod can do the same through the SDK alone. For example, BLACK and a mod should submit meshes through the same renderer API. The renderer should generate motion vectors on demand without either producer linking to the consumer.
+
+### Mod binary compatibility
+
+Keep SDK releases, runtime releases and binary interface versions independent. A release or an internal implementation change alone never warrants an ABI bump. For any proposed break, identify the exact contract that changed and which existing binaries depend on it.
+
+For new interfaces, keep the loader contract small and version each subsystem independently. Preserve existing entry points, calling conventions, layouts, ownership and behaviour when adding features. Let callers discover additions before using them. Keep runtime object layouts and standard library types out of new binary contracts. Provide idiomatic C++ wrappers in the SDK.
+
+A mod should require only the interfaces it uses. Report an incompatible required interface by name and version before invoking it. Treat an unsupported optional interface as unavailable. A renderer change must leave mods using only unrelated interfaces loadable.
+
+The current [mod ABI](include/foundry/Mod.hpp) exposes concrete C++ types. Preserve its exact version checks while that contract is in use. Accepting a range of version numbers cannot make incompatible layouts safe.
+
+Verify compatibility with an unchanged mod binary built against the previous SDK. Load it on the updated runtime, exercise its callbacks and check shutdown. For independently versioned interfaces, also test an unrelated subsystem change, a missing optional interface and an incompatible required interface. Recompiling the test mod against the new headers only checks source compatibility.
