@@ -90,9 +90,11 @@ namespace foundry::graphics
         /// One immutable traversal and its recording order, rebuilt only on registration changes.
         struct Variant
         {
-            std::vector<ScenePass> Host; ///< Native declarations shared by all registrations.
-            FrameGraph Graph;            ///< Combined host operations and layer outputs.
-            std::vector<Layer*> Order;   ///< Live layers in consumption order.
+            std::vector<ScenePass> Host;     ///< Native declarations shared by all registrations.
+            std::vector<Identifier> Imports; ///< Available before the first stage.
+            std::vector<Identifier> Results; ///< Required at the end of the scene.
+            FrameGraph Graph;                ///< Combined host operations and layer outputs.
+            std::vector<Layer*> Order;       ///< Live layers in consumption order.
 
             /// @param layers All registered layers in stable priority order.
             /// @param adding Newly registered provider whose dependencies must all resolve.
@@ -105,13 +107,6 @@ namespace foundry::graphics
                 for (const auto& layer : layers)
                     if (!outputs.emplace(layer->Output, layer.get()).second)
                         return false;
-                for (const auto& host : Host)
-                {
-                    if (outputs.contains(host.Node.Name))
-                        return false;
-                    passes.push_back(host.Node);
-                }
-
                 // Expand each colour chain in priority order. A layer naming another layer
                 // follows it before the next sibling. Missing providers leave dormant branches.
                 std::vector<Layer*> pending;
@@ -123,6 +118,9 @@ namespace foundry::graphics
                 };
                 for (const auto& host : Host)
                 {
+                    if (outputs.contains(host.Node.Name))
+                        return false;
+                    passes.push_back(host.Node);
                     if (!host.PublishesColor)
                         continue;
                     auto tail = host.Node.Name;
@@ -131,7 +129,17 @@ namespace foundry::graphics
                     {
                         const auto* layer = pending.back();
                         pending.pop_back();
-                        passes.push_back({ layer->Output, { tail }, host.Node.Stage });
+                        auto& node = passes.emplace_back();
+                        node.Name = layer->Output;
+                        node.Stage = host.Node.Stage;
+                        node.After[0] = tail;
+                        node.Writes[0] = SceneColor;
+                        // Disabled filters preserve the incoming colour, including a full overwrite.
+                        node.Reads[0] = SceneColor;
+                        if (layer->Graph.Reads(layer->Output, 1))
+                            node.Reads[1] = SceneDepth;
+                        if (layer->Motion)
+                            node.Reads[2] = SceneVelocity;
                         tail = layer->Output;
                         append(tail);
                     }
@@ -139,12 +147,13 @@ namespace foundry::graphics
                         tails.emplace(host.Node.Name, tail);
                 }
                 // Native consumers see the final scene colour for each incoming dependency.
-                for (auto& pass : std::span(passes).first(Host.size()))
-                    for (auto& input : pass.After)
-                        if (const auto it = tails.find(input); it != tails.end())
-                            input = it->second;
+                for (auto& pass : passes)
+                    if (!outputs.contains(pass.Name))
+                        for (auto& input : pass.After)
+                            if (const auto it = tails.find(input); it != tails.end())
+                                input = it->second;
 
-                if (!Graph.Compile(passes))
+                if (!Graph.Compile(passes, Imports, Results))
                     return false;
                 std::vector<std::uint32_t> stages;
                 for (const auto& host : Host)
@@ -199,6 +208,8 @@ namespace foundry::graphics
             {
                 auto& replacement = next.emplace_back();
                 replacement.Host = variant.Host;
+                replacement.Imports = variant.Imports;
+                replacement.Results = variant.Results;
                 if (!replacement.Compile(Layers, adding))
                     return false;
             }
@@ -282,12 +293,14 @@ namespace foundry::graphics
     {
     }
 
-    bool FilterStack::AddSchedule(std::span<const ScenePass> passes)
+    bool FilterStack::AddSchedule(std::span<const ScenePass> passes, std::span<const Identifier> inputs, std::span<const Identifier> outputs)
     {
         if (!state->Layers.empty() || passes.empty())
             return false;
         Variant variant;
         variant.Host.assign(passes.begin(), passes.end());
+        variant.Imports.assign(inputs.begin(), inputs.end());
+        variant.Results.assign(outputs.begin(), outputs.end());
         if (!variant.Compile({}, nullptr))
             return false;
         state->Variants.push_back(std::move(variant));

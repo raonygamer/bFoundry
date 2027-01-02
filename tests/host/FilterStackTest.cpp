@@ -84,7 +84,7 @@ namespace foundry::host::tests
                 Effect first;
                 Effect second;
                 FilterStack stack(renderer);
-                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { Anchor }, true } }));
+                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { .Name = Anchor, .Writes = { SceneColor, SceneDepth, SceneVelocity } }, true } }));
                 first.Layers[0].After = {};
                 RUNNER_CHECK(!stack.Attach(first) && stack.IsEmpty());
                 first.Layers[0].After = Anchor;
@@ -129,7 +129,7 @@ namespace foundry::host::tests
                 Effect effect;
                 effect.Passes[0].Reads[1] = SceneVelocity;
                 FilterStack stack(renderer);
-                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { Anchor }, true } }));
+                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { .Name = Anchor, .Writes = { SceneColor, SceneDepth, SceneVelocity } }, true } }));
                 RUNNER_CHECK(stack.Attach(effect));
                 for (bool enabled : { false, true, false, true })
                 {
@@ -187,6 +187,11 @@ namespace foundry::host::tests
             RUNNER_CHECK(stack.Attach(first) && stack.Admit(2, 1));
             const std::array expected = { Characters, Final, next.Layers[0].Output, Translucent };
             RUNNER_CHECK(!std::ranges::search(schedule.Get(true, Schedule::Geometry), expected).empty());
+            stack.Detach(first);
+            first.Layers[0].After = Tracers;
+            RUNNER_CHECK(stack.Attach(first));
+            const std::array effects = { Tracers, Final, next.Layers[0].Output, LightVolumes };
+            RUNNER_CHECK(!std::ranges::search(schedule.Get(false, Schedule::Effects), effects).empty());
             stack.Detach(sibling);
             stack.Detach(next);
             stack.Detach(first);

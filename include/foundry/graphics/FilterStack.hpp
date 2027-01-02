@@ -76,8 +76,10 @@ namespace foundry::graphics
         ~FilterStack();
 
         /// @param passes Host operations for one variant. Add variants before registering providers.
+        /// @param inputs Initialized attachments and history supplied by the host.
+        /// @param outputs Required final resources or operations. Empty retains all.
         /// @return Whether the schedule compiled. Successful variants are numbered in declaration order.
-        bool AddSchedule(std::span<const ScenePass> passes);
+        bool AddSchedule(std::span<const ScenePass> passes, std::span<const Identifier> inputs = {}, std::span<const Identifier> outputs = {});
         /// @param variant Host schedule selected for this picture.
         /// @param stage Live input lifetime.
         /// @return Host and registered operations in dependency order until the next registration change.
