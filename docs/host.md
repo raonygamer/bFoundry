@@ -27,6 +27,10 @@ bFoundry submits both transfers with the final drawing commands. In `Present`, c
 
 A mod can give a depth target's passes a second colour attachment with `Renderer::SetMaterialTarget`, for channels the title does not have, such as normals and roughness. The target matches the depth target's size and samples. Passes that begin afterwards with a colour target and that depth target bind it. Draws write it only where their `PipelineDescription::MaterialWriteMask` enables channels, so the title's own programs draw in those passes unchanged. `PassInfo::Material` names it, and a Vulkan pass observer reads it resolved as `Pass::Material`. Clear the association before destroying either target.
 
+## Motion vectors
+
+Register a [scene motion consumer](renderer-api.md#motion-vectors) through the recorder. Velocity has a separate attachment at fragment location two. The material target at location one remains available independently.
+
 ## Presentation
 
 **Pausing.** Whether the game pauses while its window is in the background.

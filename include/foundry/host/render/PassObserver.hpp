@@ -17,6 +17,13 @@ namespace foundry::host::render
         std::uint64_t Index = 0; ///< Zero-based frame number incremented once per present.
     };
 
+    /// Additional scene attachments needed by a registered observer.
+    enum class SceneOutput
+    {
+        Color,   ///< Default scene and foreground processing.
+        Velocity ///< Also publish per-pixel motion and validity when supported.
+    };
+
     /// Per-frame raster sampling requested by a scene filter.
     struct SceneSample
     {
@@ -54,16 +61,19 @@ namespace foundry::host::render
         Extent Size;                          ///< Drawable area of the pass in target pixels.
         Format ColorFormat = Format::Unknown; ///< Storage of the colour attachment, if present.
         bool BackBuffer = false;              ///< Whether this pass writes the target the title presents.
+        TargetHandle Velocity = {};           ///< Optional location two, independent of the material target.
         SceneSample Sample = {};              ///< Sampling of depth-tested world draws. Empty for other targets.
     };
 
     /// The rendered world at its own resolution immediately before foreground drawing.
     struct SceneInfo
     {
-        std::uint64_t Frame = 0; ///< Frame that owns this source.
-        TargetHandle Source;     ///< Resolved colour available for filtering.
-        Extent Size;             ///< Scene extent in pixels before the interface is composited.
-        SceneSample Sample;      ///< Sample used to draw the source.
+        std::uint64_t Frame = 0;    ///< Frame that owns this source.
+        TargetHandle Source;        ///< Resolved colour available for filtering.
+        Extent Size;                ///< Scene extent in pixels before the interface is composited.
+        SceneSample Sample;         ///< Sample used to draw the source.
+        TargetHandle Depth = {};    ///< Depth at scene resolution, before foreground drawing.
+        TargetHandle Velocity = {}; ///< Previous UV minus current UV in XY, validity in Z and reactivity in W.
     };
 
     /// Display-referred colour transform applied in the output shader before the accessibility matrix.
@@ -130,7 +140,7 @@ namespace foundry::host::render
         {
         }
 
-        /// Receives the scene once before the first overlay when a frame has a separate foreground.
+        /// Receives the scene once before the first overlay when it has a separate foreground or motion output.
         /// No render pass is open. Finish any passes started here before returning.
         virtual void BeforeInterface(Backend&, const SceneInfo&)
         {

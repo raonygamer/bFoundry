@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Scene.glsl"
 
+#include "foundry/graphics/Velocity.glsl"
+
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 tint;
 layout(location = 2) in vec2 baseUV;
@@ -15,4 +17,7 @@ void main()
     gl_Position = foundryView.Clip * FoundryPosition(world, position);
     uv = baseUV;
     diffuse = 0.5 * tint.rgb;
+#ifdef FOUNDRY_VELOCITY
+    FoundryVelocity(position);
+#endif
 }

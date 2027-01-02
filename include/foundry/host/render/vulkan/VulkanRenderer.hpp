@@ -687,6 +687,7 @@ namespace foundry::host::render
         VkDeviceSize uniformAlignment = 256;
         std::uint8_t rasterSamples = 1;            ///< Active sample count shared by the pass's attachments and pipeline.
         Format attachmentFormat = Format::Unknown; ///< Colour attachment of the active pass, Unknown if absent.
+        bool velocityBound = false;                ///< A compatible motion image is bound in the active rendering scope.
         Format materialFormat = Format::Unknown;   ///< Material attachment of the active pass, Unknown if absent.
         std::optional<PassInfo> pass;              ///< Current logical pass retained across temporary rendering interruptions.
         bool rendering = false;                    ///< Whether a dynamic rendering scope is active in the command buffer.

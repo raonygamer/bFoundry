@@ -295,7 +295,7 @@ namespace foundry::host::render
                 if (const auto it = targets.find(slot.Target.Value); it != targets.end())
                 {
                     Target* read = &it->second;
-                    if (slot.Target == drawPass.Color || slot.Target == drawPass.Depth)
+                    if (slot.Target == drawPass.Color || slot.Target == drawPass.Depth || slot.Target == drawPass.Material || slot.Target == drawPass.Velocity)
                     {
                         if (copiedAttachment != slot.Target)
                         {
@@ -354,12 +354,13 @@ namespace foundry::host::render
                 return link ? pipelines->Linked(pipelineKey) : pipelines->Pipeline(pipelineKey, !fallbackGiven);
             };
             // An observer may request the preferred format even when the user selected eight bits.
-            if (description.Samples == rasterSamples && description.ColorFormat == attachmentFormat && description.MaterialFormat == materialFormat)
+            if (description.Samples == rasterSamples && description.ColorFormat == attachmentFormat && description.MaterialFormat == materialFormat && description.Velocity == velocityBound)
                 return pipeline(description);
             auto pipelineKey = description;
             pipelineKey.Samples = rasterSamples;
             pipelineKey.ColorFormat = attachmentFormat;
             pipelineKey.MaterialFormat = materialFormat;
+            pipelineKey.Velocity = velocityBound;
             return pipeline(pipelineKey);
         };
         VkPipeline drawPipeline = fallbackGiven && fallbackAlways ? VK_NULL_HANDLE : select(call.Pipeline, false);

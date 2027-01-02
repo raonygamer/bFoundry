@@ -143,6 +143,8 @@ namespace foundry::host::render::vulkan
                 result.Material = { material.Image, material.SampleView, renderer->VulkanFormat(material.Description.PixelFormat) };
             }
         }
+        if (ended.Velocity)
+            result.Velocity = result.Read(ended.Velocity);
         if (readColour)
         {
             const auto* copy = renderer->CopyOf(target);
@@ -218,6 +220,7 @@ namespace foundry::host::render::vulkan
         // The observer's pipeline has the colour attachment alone.
         auto colour = destination;
         colour.Material = {};
+        colour.Velocity = {};
         renderer.BeginPass(colour);
         vk.CmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
         vk.CmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &descriptors, 0, nullptr);

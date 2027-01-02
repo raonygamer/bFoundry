@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Fog.glsl"
 
+#include "foundry/graphics/Reactive.glsl"
+
 layout(set = 0, binding = 2) uniform sampler2D base;
 layout(std140, set = 1, binding = 1) uniform Atmosphere
 {
@@ -18,4 +20,7 @@ void main()
     if (color.a < 32.0 / 255.0)
         discard;
     color.rgb = FoundryApplyFog(fog, color.rgb);
+#ifdef FOUNDRY_VELOCITY
+    FoundryReactive();
+#endif
 }

@@ -93,11 +93,14 @@ namespace foundry::host::render
         /// Determines the packing used to validate texture uploads.
         ///
         /// @param format Texture pixel format.
-        /// @return Four by four blocks of 8 or 16 bytes for compressed textures, one four-byte texel otherwise.
+        /// @return Number of texels per block edge and bytes per block, including single uncompressed texels.
         BlockSize GetBlockSize(Format format)
         {
             switch (format)
             {
+            case Format::RGBA16:
+            case Format::RGBA16Float:
+                return { 1, 8 };
             case Format::BC1:
                 return { 4, 8 };
             case Format::BC2:

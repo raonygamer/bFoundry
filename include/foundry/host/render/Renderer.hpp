@@ -181,8 +181,13 @@ namespace foundry::host::render
         /// Registers for playback callbacks on subsequent work, ignoring repeat registrations.
         ///
         /// @param observer Recipient of frame and pass notifications.
+        /// @param output Additional scene data requested from the next picture until removal.
         /// @note Keep the observer alive through RemoveObserver() or until the renderer finishes using it.
-        void AddObserver(PassObserver& observer);
+        void AddObserver(PassObserver& observer, SceneOutput output = SceneOutput::Color);
+
+        /// @return Whether any registered observer requests a supported velocity output.
+        /// @note Read on the recording side when starting a picture.
+        bool NeedsVelocity() const noexcept;
         /// Unregisters an observer and waits until no further callback can reach it.
         ///
         /// @param observer Previously registered recipient, ignored if absent.
@@ -194,8 +199,10 @@ namespace foundry::host::render
         /// @param source Back buffer containing the scene.
         /// @param size Pixel extent of that image.
         /// @param sample Raster sample used for this frame.
+        /// @param depth Scene depth retained for observation.
+        /// @param velocity Scene motion retained for observation.
         /// @return Scene for a subsequent resolve pass, empty on subsequent calls in this frame.
-        SceneInfo BeforeInterface(TargetHandle source, Extent size, SceneSample sample = {});
+        SceneInfo BeforeInterface(TargetHandle source, Extent size, SceneSample sample = {}, TargetHandle depth = {}, TargetHandle velocity = {});
         /// Closes the active render pass and delivers a marker to a registered observer on playback.
         ///
         /// Between passes the marker refers to the frame's last ended pass, whose attachments nothing has drawn to
@@ -213,7 +220,8 @@ namespace foundry::host::render
         /// @param backBuffer Whether the pass draws into the title's presentation target.
         /// @param resolve Scene being transferred if this pass is the foreground stretch.
         /// @param sample Sampling applied to world draws in this pass.
-        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {}, SceneSample sample = {});
+        /// @param velocity Optional RGBA16Float velocity attachment at fragment location two.
+        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {}, SceneSample sample = {}, TargetHandle velocity = {});
         /// Closes the current pass if one is open.
         void EndPass();
 
@@ -610,8 +618,10 @@ namespace foundry::host::render
         std::unique_ptr<Backend> backend; ///< Implementation owned for the lifetime of playback.
         bool threaded;                    ///< Whether a dedicated thread executes the recorded batches.
 
-        std::unique_ptr<Batch> batch;              ///< Current recording batch owned by the title side.
-        FrameInfo frame;                           ///< Frame number assigned to new commands.
+        std::unique_ptr<Batch> batch; ///< Current recording batch owned by the title side.
+        FrameInfo frame;              ///< Frame number assigned to new commands.
+        /// Requested outputs on the recording side, independent of queued playback callbacks.
+        std::vector<std::pair<PassObserver*, SceneOutput>> observers;
         bool sceneSent = false;                    ///< The current frame has reached its first interface draw.
         bool admitted = false;                     ///< Backpressure was handled before the first pass of this frame.
         bool frameOpen = false;                    ///< Whether recording has started the current frame.

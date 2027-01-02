@@ -102,6 +102,12 @@ namespace foundry::host::render
         /// @note Record under the same lock as Begin(). Do not sample the active depth attachment.
         bool ApplyFilter(ShaderHandle fragment, UniformData parameters = {}, std::span<const TextureBinding> inputs = {});
 
+        /// @return Index of the current picture on the recording thread, excluding rejected and repeated presents.
+        std::uint64_t GetPictureIndex() const noexcept
+        {
+            return picture;
+        }
+
         /// Suppress the next display update while allowing pending commands to retire.
         void RepeatFrame() noexcept
         {
@@ -192,6 +198,9 @@ namespace foundry::host::render
         Extent Start(bool overlay);
         /// Reopen the current attachments if another pass intervened.
         void Resume();
+        /// Publish the completed motion and depth images once, before the interface or presentation.
+        /// @return Scene available to the default upscale pass.
+        SceneInfo Publish();
         /// Record the default scene upscale in a pass that an observer can replace.
         void Resolve();
         /// Decide once per title picture, including repeats and pictures without draws.
@@ -205,6 +214,9 @@ namespace foundry::host::render
         DisplayCurve curve;                       ///< Current display settings on the recording thread.
         std::atomic<Extent> output = {};          ///< Drawable size on the window thread.
         Extent fitted;                            ///< Picture size captured on the first draw.
+        std::uint64_t picture = 0;                ///< Sequence of admitted new pictures.
+        TargetHandle motion;                      ///< Reusable velocity image at scene resolution.
+        TargetHandle velocity;                    ///< Bound from the first world draw to the foreground boundary.
         Attachments scene;                        ///< World rendering at the configured render scale.
         Attachments foreground;                   ///< Interface drawing at the fitted resolution.
         Attachments* current = &scene;            ///< Output retained across repeats.

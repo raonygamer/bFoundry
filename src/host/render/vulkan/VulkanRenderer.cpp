@@ -213,6 +213,8 @@ namespace foundry::host::render
             return VK_FORMAT_BC7_UNORM_BLOCK;
         case Format::RGB10A2:
             return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+        case Format::RGBA16Float:
+            return VK_FORMAT_R16G16B16A16_SFLOAT;
         case Format::RGBA16:
             return VK_FORMAT_R16G16B16A16_UNORM;
         case Format::Unknown:
@@ -697,6 +699,13 @@ namespace foundry::host::render
         if (!available.features.samplerAnisotropy)
             capabilities.MaxAnisotropy = 1.0f;
         capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
+        if (available.features.independentBlend)
+        {
+            constexpr auto Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+            VkImageFormatProperties motion = {};
+            capabilities.Velocity = vk.GetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16Float), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &motion) == VK_SUCCESS &&
+                                    (motion.sampleCounts & VK_SAMPLE_COUNT_1_BIT) && motion.maxExtent.width >= capabilities.MaxTargetSize && motion.maxExtent.height >= capabilities.MaxTargetSize;
+        }
         capabilities.DepthClamp = available.features.depthClamp == VK_TRUE;
         capabilities.Buffers = true;
         // Fallback shaders stand in for pipelines still being built where the device links
@@ -792,6 +801,7 @@ namespace foundry::host::render
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
             .pNext = required.Chain(optional),
             .features = {
+                .independentBlend = available.features.independentBlend,
                 .sampleRateShading = available.features.sampleRateShading,
                 .depthClamp = available.features.depthClamp,
                 .wideLines = available.features.wideLines,
@@ -1378,7 +1388,9 @@ namespace foundry::host::render
 
     void VulkanRenderer::BeginRendering()
     {
-        std::array<VkRenderingAttachmentInfo, 2> colors = { { { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO }, { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO } } };
+        std::array<VkRenderingAttachmentInfo, 3> colors = {};
+        for (auto& color : colors)
+            color.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
         VkRenderingAttachmentInfo depth = { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
         const auto find = [this](TargetHandle handle) -> Target*
         {
@@ -1398,6 +1410,9 @@ namespace foundry::host::render
             rasterSamples = !output || zeta->Description.Samples == rasterSamples ? zeta->Description.Samples : 1;
         if (material && (material->Description.Samples != rasterSamples || material->Description.Size.Width < pass->Size.Width || material->Description.Size.Height < pass->Size.Height))
             material = nullptr;
+        auto* velocity = pass->Velocity ? find(pass->Velocity) : nullptr;
+        velocityBound = output && velocity && velocity != output && velocity != material && velocity->Description.PixelFormat == Format::RGBA16Float &&
+                        velocity->Description.Size == pass->Size && velocity->Description.Samples == rasterSamples;
         attachmentFormat = output ? output->Description.PixelFormat : Format::Unknown;
         materialFormat = material ? material->Description.PixelFormat : Format::Unknown;
         const auto bind = [this](Target& target, VkRenderingAttachmentInfo& info, VkImageLayout layout, VkResolveModeFlagBits mode)
@@ -1424,7 +1439,12 @@ namespace foundry::host::render
             bind(*material, colors[1], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
         if (zeta)
             bind(*zeta, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_SAMPLE_ZERO_BIT);
-        const std::uint32_t attachments = material ? 2u : 1u;
+        std::uint32_t attachments = material ? 2u : 1u;
+        if (velocityBound)
+        {
+            bind(*velocity, colors[2], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
+            attachments = 3;
+        }
         const VkRenderingInfo renderingInfo = {
             .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
             .renderArea = { { 0, 0 }, { pass->Size.Width, pass->Size.Height } },
@@ -1491,7 +1511,7 @@ namespace foundry::host::render
         {
             return;
         }
-        std::array<VkClearAttachment, 2> attachments = {};
+        std::array<VkClearAttachment, 3> attachments = {};
         std::uint32_t count = 0;
         if (values.Color && clearPass.Color && targets.contains(clearPass.Color.Value))
         {
@@ -1500,6 +1520,8 @@ namespace foundry::host::render
             color.colorAttachment = 0;
             std::copy(std::begin(values.ColorValue), std::end(values.ColorValue), color.clearValue.color.float32);
         }
+        if (values.Velocity && velocityBound)
+            attachments[count++] = { .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = 2 };
         if ((values.Depth || values.Stencil) && clearPass.Depth)
         {
             const auto it = targets.find(clearPass.Depth.Value);

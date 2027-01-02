@@ -28,7 +28,8 @@ namespace foundry::host::render
         RGB10A2,         ///< Ten bits per colour channel with red lowest and two alpha bits, used for HDR10 output.
         BC7,             ///< Texture-only 4 by 4 blocks of 16 bytes with partitioned endpoints.
         /// Sixteen normalized bits per channel with red lowest. Clamps and blends as BGRA8 does, with finer steps.
-        RGBA16
+        RGBA16,
+        RGBA16Float ///< Four signed half-float channels, including subpixel screen motion.
     };
 
     /// Device limits and optional features used to select supported drawing paths.
@@ -58,6 +59,7 @@ namespace foundry::host::render
         /// Highest available precision for title colour surfaces: RGBA16 where the device renders, blends, filters and
         /// copies it at every sample count BGRA8 has, otherwise BGRA8. Every BGRA8 value is exact in RGBA16.
         Format TitleColor = Format::BGRA8;
+        bool Velocity = false; ///< Independent, sampleable RGBA16Float scene motion attachment.
     };
 
     /// Tests whether a format contains depth samples.
@@ -137,6 +139,7 @@ namespace foundry::host::render
         float ColorValue[4] = {};      ///< Red, green, blue and alpha components in [0, 1].
         float DepthValue = 1.0f;       ///< Replacement depth in [0, 1].
         std::uint8_t StencilValue = 0; ///< Replacement stencil bits.
+        bool Velocity = false;         ///< Reset motion and validity in the same region.
         Rect Area;                     ///< Region of the targets to clear in pixels.
     };
 }

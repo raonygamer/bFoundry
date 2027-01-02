@@ -6,6 +6,7 @@
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <memory>
@@ -269,6 +270,117 @@ namespace foundry::host::tests
                 return Targets.size() == 2;
             }
         };
+
+        /// Capture shader selection and clears on a device with optional scene velocity.
+        struct MotionRecorder final : render::NullRenderer
+        {
+            render::Capabilities Features = { .MaxTargetSize = 4096 }; ///< Expose velocity only when requested by the test.
+            std::vector<render::ShaderHandle> Vertices;                ///< Selected vertex variants.
+            std::vector<render::ShaderHandle> Fragments;               ///< Selected fragment variants.
+            std::vector<render::TargetHandle> Cleared;                 ///< Each admitted motion picture starts with empty history.
+            std::vector<render::TargetHandle> Retired;                 ///< Target lifetime in playback order.
+
+            /// @return Configured capabilities.
+            const render::Capabilities& GetCapabilities() const noexcept override
+            {
+                return Features;
+            }
+
+            /// @param pass Bound velocity image, if any.
+            /// @param values Reset aspects of this picture.
+            void Clear(const render::PassInfo& pass, const render::ClearValues& values) override
+            {
+                if (values.Velocity)
+                    Cleared.push_back(pass.Velocity);
+            }
+
+            /// @param target Image retired by the surface.
+            void DestroyTarget(render::TargetHandle target) override
+            {
+                Retired.push_back(target);
+            }
+
+            /// @param call Shader variants selected when the draw was recorded.
+            void Draw(const render::PassInfo&, const render::DrawCall& call, const render::IndexedBatch&) override
+            {
+                Vertices.push_back(call.Pipeline.VertexShader);
+                Fragments.push_back(call.Pipeline.FragmentShader);
+            }
+        };
+
+        /// Demand is shared by observers and sampled once per admitted picture.
+        const TestCase Velocity("Motion follows the scene through filters and stops before the foreground", []
+        {
+            for (bool threaded : { false, true })
+            {
+                for (bool supported : { false, true })
+                {
+                    auto backend = std::make_unique<MotionRecorder>();
+                    backend->Features.Velocity = supported;
+                    auto* log = backend.get();
+                    Upscaler first;
+                    Upscaler second;
+                    render::Renderer renderer(std::move(backend), threaded);
+                    render::FrameSurface surface(renderer);
+                    surface.SetHeight(300);
+                    surface.SetFilterVertex({ 5 });
+                    render::DrawCall call;
+                    call.Pipeline.VertexShader = { 1 };
+                    call.Pipeline.FragmentShader = { 2 };
+                    call.Velocity = { { 3 }, { 4 } };
+                    call.Count = 3;
+                    const auto size = surface.Begin();
+                    renderer.AddObserver(first, render::SceneOutput::Velocity);
+                    renderer.AddObserver(first, render::SceneOutput::Velocity);
+                    RUNNER_CHECK(!renderer.GetCurrentPass()->Velocity);
+                    renderer.Draw(call);
+                    surface.Present();
+                    renderer.AddObserver(second, render::SceneOutput::Velocity);
+                    RUNNER_CHECK(renderer.NeedsVelocity() == supported);
+                    RUNNER_CHECK(surface.Begin() == size);
+                    const auto image = renderer.GetCurrentPass()->Velocity;
+                    RUNNER_CHECK(bool(image) == supported);
+                    renderer.Draw(call);
+                    RUNNER_CHECK(surface.ApplyFilter({ 6 }));
+                    RUNNER_CHECK(renderer.GetCurrentPass()->Velocity == image);
+                    RUNNER_CHECK(surface.BeginInterface() == size);
+                    RUNNER_CHECK(!renderer.GetCurrentPass()->Velocity);
+                    renderer.Draw(call);
+                    surface.Present();
+                    renderer.RemoveObserver(first);
+                    RUNNER_CHECK(renderer.NeedsVelocity() == supported);
+                    RUNNER_CHECK(first.Scenes.size() == (supported ? 1u : 0u));
+                    surface.RepeatFrame();
+                    surface.Present();
+                    RUNNER_CHECK(surface.GetPictureIndex() == 2);
+                    RUNNER_CHECK(surface.Begin() == size && renderer.GetCurrentPass()->Velocity == image);
+                    surface.Present();
+                    surface.SetHeight(600);
+                    RUNNER_CHECK(surface.Begin().Height == 600);
+                    const auto resized = renderer.GetCurrentPass()->Velocity;
+                    RUNNER_CHECK((resized != image) == supported);
+                    surface.Present();
+                    renderer.RemoveObserver(second);
+                    RUNNER_CHECK(!renderer.NeedsVelocity());
+                    RUNNER_CHECK(surface.Begin().Height == 600 && !renderer.GetCurrentPass()->Velocity);
+                    surface.Present();
+                    renderer.Finish();
+                    RUNNER_CHECK(log->Vertices.at(0).Value == 1 && log->Fragments.at(0).Value == 2);
+                    RUNNER_CHECK(log->Vertices.at(1).Value == (supported ? 3u : 1u));
+                    RUNNER_CHECK(log->Fragments.at(1).Value == (supported ? 4u : 2u));
+                    RUNNER_CHECK(log->Vertices.at(3).Value == 1 && log->Fragments.at(3).Value == 2);
+                    RUNNER_CHECK(second.Scenes.size() == (supported ? 3u : 0u));
+                    RUNNER_CHECK(log->Cleared.size() == second.Scenes.size());
+                    for (std::size_t i = 0; i < second.Scenes.size(); ++i)
+                    {
+                        const auto& source = second.Scenes[i];
+                        RUNNER_CHECK(source.Depth && source.Velocity == (i == 2 ? resized : image));
+                        RUNNER_CHECK(log->Cleared.at(i) == source.Velocity);
+                        RUNNER_CHECK(std::ranges::count(log->Retired, source.Velocity) == 1);
+                    }
+                }
+            }
+        });
 
         const TestCase Foreground("Scaled scenes resolve once before HUD draws and transfer depth only when requested", []
         {

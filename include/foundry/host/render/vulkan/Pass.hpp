@@ -92,6 +92,7 @@ namespace foundry::host::render::vulkan
         Input Colour;                                          ///< Optional snapshot, empty by default.
         Input Depth;                                           ///< Resolved depth, empty for a colour-only pass.
         Input DepthSamples;                                    ///< Original samples when the device permits reading multisample depth.
+        Input Velocity;                                        ///< Optional scene motion, validity and reactivity.
         Input Material;                                        ///< Resolved material target, empty when the pass has none.
 
     private:

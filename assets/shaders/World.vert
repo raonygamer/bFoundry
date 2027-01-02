@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Scene.glsl"
 
+#include "foundry/graphics/Velocity.glsl"
+
 layout(std140, set = 1, binding = 1) uniform Mapping
 {
     // The first 32 bytes hold the atmosphere read by World.frag.
@@ -18,4 +20,7 @@ void main()
 {
     gl_Position = foundryView.Clip * FoundryPosition(FoundryObject().Current, position);
     uv = vec4(baseUV + scroll, lightUV);
+#ifdef FOUNDRY_VELOCITY
+    FoundryVelocity(position);
+#endif
 }

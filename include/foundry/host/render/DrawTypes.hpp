@@ -331,6 +331,8 @@ namespace foundry::host::render
         /// Bits zero through three enable writes to the material target's channels. Zero leaves it unchanged, so a
         /// program without a second output can draw in a pass that has one.
         std::uint8_t MaterialWriteMask = 0;
+        bool Velocity = false;      ///< Pass has a motion attachment at location two.
+        bool WriteVelocity = false; ///< Fragment program supplies motion, validity and reactivity.
 
         /// Compares pipeline cache keys.
         ///
@@ -444,6 +446,13 @@ namespace foundry::host::render
         std::uint64_t Version = 0;        ///< Content identifier for successive draws, zero for unversioned data.
     };
 
+    /// Offline shader pair for passes carrying motion. Both stages use the ordinary draw bindings.
+    struct VelocityProgram
+    {
+        ShaderHandle Vertex;   ///< Projects both positions. Empty reuses the ordinary vertex stage.
+        ShaderHandle Fragment; ///< Writes colour and motion in a single rasterization.
+    };
+
     /// All inputs to one draw inside a pass.
     ///
     /// @note Referenced byte ranges must remain valid through Renderer::Draw(). Resource handles must refer to
@@ -451,6 +460,7 @@ namespace foundry::host::render
     struct DrawCall
     {
         PipelineDescription Pipeline; ///< Specialized pipeline whose attachment formats must match the pass.
+        VelocityProgram Velocity;     ///< Optional pair selected by the recorder only on a motion pass.
         DrawState State;              ///< Dynamic rasterization, tests and write settings.
         /// Per-binding streams copied while recording unless that binding uses a buffer.
         std::array<std::span<const std::byte>, binding::MaxVertexAttributes> Vertices = {};

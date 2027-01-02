@@ -9,12 +9,22 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for source in assets/shaders/*.{vert,frag}; do
-    glslangValidator -Iinclude -V "$source" -o "$tmp/module.spv"
+compile_shader() {
+    local source=$1 output=$2
+    shift 2
+    glslangValidator -Iinclude -V "$@" "$source" -o "$tmp/module.spv"
     spirv-val "$tmp/module.spv"
-    if [[ ${1:-} == --check ]]; then
-        cmp "$tmp/module.spv" "$source.spv"
-    else
-        cp "$tmp/module.spv" "$source.spv"
+    if [[ $check == --check ]]; then
+        cmp "$tmp/module.spv" "$output"
+    elif ! cmp -s "$tmp/module.spv" "$output"; then
+        cp "$tmp/module.spv" "$output"
+    fi
+}
+
+check=${1:-}
+for source in assets/shaders/*.{vert,frag}; do
+    compile_shader "$source" "$source.spv"
+    if grep -q '^#ifdef FOUNDRY_VELOCITY' "$source"; then
+        compile_shader "$source" "${source%.*}Velocity.${source##*.}.spv" -DFOUNDRY_VELOCITY=1
     fi
 done

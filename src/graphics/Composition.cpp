@@ -1,6 +1,7 @@
 #include <foundry/graphics/Composition.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <algorithm>
 
@@ -131,6 +132,8 @@ namespace foundry::graphics
             }
         };
         visit(&Producer::Prepare);
+        const auto* pass = renderer.GetCurrentPass();
+        history = history || (pass && pass->Velocity);
         auto sealed = scene.Seal(std::span(&view, 1), history);
         if (!sealed && history && sealed.error() == Error::Unsupported)
             sealed = scene.Seal(std::span(&view, 1), false);

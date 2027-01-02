@@ -20,6 +20,7 @@ namespace foundry::host::render
             renderer.EndPass();
         for (const auto& image : images)
             renderer.DestroyTexture(image.second.Texture);
+        renderer.DestroyTarget(motion);
         Release(foreground);
         Release(scene);
     }
@@ -87,6 +88,12 @@ namespace foundry::host::render
         fitted = FitPicture(drawable, aspect);
         sourceDepth = {};
         depth = {};
+        const bool requestedMotion = !overlay && renderer.NeedsVelocity();
+        if (motion && (!requestedMotion || scene.Size != requested))
+        {
+            renderer.DestroyTarget(motion);
+            motion = {};
+        }
         if (overlay && fitted.Width && Prepare(foreground, fitted))
             current = &foreground;
         else
@@ -99,10 +106,16 @@ namespace foundry::host::render
                 return {};
             current = &scene;
             depth = scene.Depth;
+            if (requestedMotion)
+            {
+                if (!motion)
+                    motion = renderer.CreateTarget({ requested, Format::RGBA16Float });
+                velocity = motion;
+            }
         }
         const auto size = current->Size;
-        renderer.BeginPass(current->Color, depth, size, true);
-        renderer.Clear({ .Color = true, .Depth = bool(depth), .Stencil = bool(depth), .ColorValue = { 0, 0, 0, 1 }, .Area = { 0, 0, size.Width, size.Height } });
+        renderer.BeginPass(current->Color, depth, size, true, {}, {}, velocity);
+        renderer.Clear({ .Color = true, .Depth = bool(depth), .Stencil = bool(depth), .ColorValue = { 0, 0, 0, 1 }, .Velocity = bool(velocity), .Area = { 0, 0, size.Width, size.Height } });
         active = true;
         return size;
     }
@@ -110,8 +123,8 @@ namespace foundry::host::render
     void FrameSurface::Resume()
     {
         const auto* pass = renderer.GetCurrentPass();
-        if (!pass || pass->Color != current->Color || pass->Depth != depth)
-            renderer.BeginPass(current->Color, depth, current->Size, true);
+        if (!pass || pass->Color != current->Color || pass->Depth != depth || pass->Velocity != velocity)
+            renderer.BeginPass(current->Color, depth, current->Size, true, {}, {}, velocity);
     }
 
     Extent FrameSurface::Begin()
@@ -127,7 +140,7 @@ namespace foundry::host::render
             if (!current->Depth)
                 return {};
             depth = current->Depth;
-            renderer.BeginPass(current->Color, depth, size, true);
+            renderer.BeginPass(current->Color, depth, size, true, {}, {}, velocity);
             renderer.Clear({ .Depth = !sourceDepth, .Stencil = true, .Area = { 0, 0, size.Width, size.Height } });
             if (sourceDepth)
                 ScaleDepth(renderer, filterVertex, depthShader, sourceDepth, size, false);
@@ -137,9 +150,16 @@ namespace foundry::host::render
         return size;
     }
 
+    SceneInfo FrameSurface::Publish()
+    {
+        const auto result = renderer.BeforeInterface(scene.Color, scene.Size, {}, scene.Depth, velocity);
+        velocity = {};
+        return result;
+    }
+
     void FrameSurface::Resolve()
     {
-        const auto resolve = renderer.BeforeInterface(scene.Color, scene.Size);
+        const auto resolve = Publish();
         renderer.BeginPass(foreground.Color, {}, fitted, true, resolve);
         constexpr std::array<NativeVertex, 3> Triangle = { { { 0, 0, 0, 0 }, { 2.f * Canvas.Width, 0, 2, 0 }, { 0, 2.f * Canvas.Height, 0, 2 } } };
         DrawCall call;
@@ -162,6 +182,8 @@ namespace foundry::host::render
         if (current == &scene && (fitted.Width > scene.Size.Width || fitted.Height > scene.Size.Height) &&
             imageVertex && imageFragment && filterVertex && depthShader && Prepare(foreground, fitted))
             Resolve();
+        else if (velocity)
+            Publish();
         Resume();
         return current->Size;
     }
@@ -175,7 +197,7 @@ namespace foundry::host::render
             return false;
         auto& [size, color, storedDepth, alternate] = *current;
         for (const auto& input : inputs)
-            if (input.Target && (input.Target == depth || input.Target == alternate))
+            if (input.Target && (input.Target == depth || input.Target == alternate || input.Target == velocity))
                 return false;
         if (!alternate)
         {
@@ -194,7 +216,7 @@ namespace foundry::host::render
         std::ranges::copy(inputs, call.Textures.begin() + 1);
         call.Count = 3;
         std::swap(color, alternate);
-        renderer.BeginPass(color, depth, size, true);
+        renderer.BeginPass(color, depth, size, true, {}, {}, velocity);
         renderer.Draw(call);
         return true;
     }
@@ -203,6 +225,10 @@ namespace foundry::host::render
     {
         if (!active && (!repeat || !current->Color))
             Begin();
+        if (velocity)
+            Publish();
+        if (active && !repeat)
+            ++picture;
         if (Admit())
             renderer.Present(current->Color, current->Size, colorFormat, !repeat, {}, curve);
         else

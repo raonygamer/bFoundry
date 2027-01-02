@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Fog.glsl"
 
+#include "foundry/graphics/VelocityOutput.glsl"
+
 layout(set = 0, binding = 2) uniform sampler2D base;
 layout(set = 0, binding = 3) uniform sampler2D lighting;
 layout(set = 0, binding = 4) uniform sampler2D highlight;
@@ -21,4 +23,7 @@ void main()
     vec3 diffuse = (albedo.rgb - light.rgb) * light.a;
     vec3 specular = texture(highlight, gloss.xy).rgb * (albedo.a * gloss.z);
     color = vec4(FoundryApplyFog(fog, clamp(diffuse + specular, 0.0, 1.0)), 1.0);
+#ifdef FOUNDRY_VELOCITY
+    FoundryWriteVelocity(0.0);
+#endif
 }

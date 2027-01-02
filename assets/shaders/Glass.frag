@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "foundry/graphics/Reactive.glsl"
 
 layout(set = 0, binding = 2) uniform sampler2D surface;
 layout(location = 0) in vec3 uv;
@@ -11,4 +14,7 @@ void main()
     // USA 0x2AA300 blends the reflection toward white and supplies its own opacity.
     vec3 rgb = mix(texel.rgb, vec3(1.0), lighting.x);
     color = vec4(rgb, lighting.y + lighting.z * texel.a);
+#ifdef FOUNDRY_VELOCITY
+    FoundryReactive();
+#endif
 }

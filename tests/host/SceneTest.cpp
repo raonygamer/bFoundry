@@ -123,6 +123,9 @@ namespace foundry::host::tests
                 RUNNER_CHECK(moved.History && moved.Current == 8 && moved.Previous == 0);
                 RUNNER_CHECK(log->Batches.back().Instances.at(2).Previous == 0);
                 RUNNER_CHECK(log->Batches.back().Previous[12] == 0);
+                skin[1].Rows[3] = 7;
+                RUNNER_CHECK(title.Update(actor, pose));
+                RUNNER_CHECK(title.Update(prop, {}));
                 frame(true, true);
                 RUNNER_CHECK(log->Uploads.size() == 2);
                 const auto still = log->Batches.at(3).Instances.at(0);
@@ -147,6 +150,26 @@ namespace foundry::host::tests
                 frame(true, false);
                 RUNNER_CHECK(!log->Batches.back().Instances.at(1).History);
             }
+        });
+
+        /// No table is required until a provider contributes instances.
+        const TestCase EmptyHistory("Empty views defer motion storage until the first instance", []
+        {
+            using namespace graphics;
+            auto backend = std::make_unique<SceneRecorder>();
+            auto* log = backend.get();
+            render::Renderer renderer(std::move(backend), false);
+            Scene scene(renderer, 8);
+            Provider owner(scene);
+            const View views[] = { { 1, { 32, 32 } } };
+            RUNNER_CHECK(scene.Seal(views, true));
+            scene.EndFrame();
+            RUNNER_CHECK(log->Sizes.empty());
+            RUNNER_CHECK(owner.Spawn({}));
+            RUNNER_CHECK(scene.Seal(views, true));
+            scene.EndFrame();
+            RUNNER_CHECK(log->Sizes.at(0) == 16 * sizeof(Affine));
+            RUNNER_CHECK(log->Uploads.size() == 1 && log->Uploads.at(0).size() == 1);
         });
 
         /// Validate ownership across unload and slot reuse, including a rejected list beyond a page boundary.

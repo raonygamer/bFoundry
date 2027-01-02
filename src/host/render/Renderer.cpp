@@ -63,7 +63,8 @@ namespace foundry::host::render
         const BlendState& blend = description.Blend;
         mix(static_cast<std::uint64_t>(blend.Enable) | static_cast<std::uint64_t>(blend.SourceColor) << 8 | static_cast<std::uint64_t>(blend.DestinationColor) << 16 |
             static_cast<std::uint64_t>(blend.SourceAlpha) << 24 | static_cast<std::uint64_t>(blend.DestinationAlpha) << 32 |
-            static_cast<std::uint64_t>(blend.ColorOperation) << 40 | static_cast<std::uint64_t>(blend.AlphaOperation) << 48 | std::uint64_t{ blend.WriteMask } << 56);
+            static_cast<std::uint64_t>(blend.ColorOperation) << 40 | static_cast<std::uint64_t>(blend.AlphaOperation) << 48 | std::uint64_t{ blend.WriteMask } << 56 |
+            std::uint64_t{ description.Velocity } << 54 | std::uint64_t{ description.WriteVelocity } << 55);
         return static_cast<std::size_t>(hash);
     }
 
@@ -207,13 +208,25 @@ namespace foundry::host::render
         }
     }
 
-    void Renderer::AddObserver(PassObserver& observer)
+    void Renderer::AddObserver(PassObserver& observer, SceneOutput output)
     {
+        if (std::ranges::contains(observers, &observer, &std::pair<PassObserver*, SceneOutput>::first))
+            return;
+        observers.emplace_back(&observer, output);
         Record(AddObserverCommand{ &observer });
+    }
+
+    bool Renderer::NeedsVelocity() const noexcept
+    {
+        return GetCapabilities().Velocity && std::ranges::contains(observers, SceneOutput::Velocity, &std::pair<PassObserver*, SceneOutput>::second);
     }
 
     void Renderer::RemoveObserver(PassObserver& observer)
     {
+        std::erase_if(observers, [&](const auto& item)
+        {
+            return item.first == &observer;
+        });
         Record(RemoveObserverCommand{ &observer });
         Finish();
     }
@@ -256,18 +269,18 @@ namespace foundry::host::render
             Record(MarkCommand{ *closed, &observer, Copy(data) });
     }
 
-    SceneInfo Renderer::BeforeInterface(TargetHandle source, Extent size, SceneSample sample)
+    SceneInfo Renderer::BeforeInterface(TargetHandle source, Extent size, SceneSample sample, TargetHandle depth, TargetHandle velocity)
     {
         if (!frameOpen || sceneSent || !source)
             return {};
         sceneSent = true;
         EndPass();
-        const SceneInfo scene = { frame.Index, source, size, sample };
+        const SceneInfo scene = { frame.Index, source, size, sample, depth, velocity };
         Record(scene);
         return scene;
     }
 
-    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve, SceneSample sample)
+    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve, SceneSample sample, TargetHandle velocity)
     {
         EndPass();
         if (!frameOpen)
@@ -284,6 +297,7 @@ namespace foundry::host::render
             .Size = size,
             .ColorFormat = format == targetFormats.end() ? Format::Unknown : format->second,
             .BackBuffer = backBuffer,
+            .Velocity = velocity && color && GetCapabilities().Velocity ? velocity : TargetHandle{},
             .Sample = sample,
         };
         Record(BeginPassCommand{ *pass, resolve });
@@ -344,12 +358,25 @@ namespace foundry::host::render
             return;
         }
         const auto format = pass->ColorFormat;
+        const bool motion = pass->Velocity && call.Velocity.Fragment;
+        const auto resolve = [&](DrawCall& draw)
+        {
+            if (format != Format::Unknown)
+                draw.Pipeline.ColorFormat = format;
+            if (motion)
+            {
+                if (draw.Velocity.Vertex)
+                    draw.Pipeline.VertexShader = draw.Velocity.Vertex;
+                draw.Pipeline.FragmentShader = draw.Velocity.Fragment;
+                draw.Pipeline.WriteVelocity = true;
+            }
+        };
         if (!threaded)
         {
-            if (format != Format::Unknown && call.Pipeline.ColorFormat != format)
+            if (motion || (format != Format::Unknown && call.Pipeline.ColorFormat != format))
             {
                 auto resolved = call;
-                resolved.Pipeline.ColorFormat = format;
+                resolve(resolved);
                 Play(resolved, indexed);
                 return;
             }
@@ -358,8 +385,7 @@ namespace foundry::host::render
         }
         // Snapshot borrowed ranges before the producer reuses its storage.
         DrawCall& recorded = batch->Draws.emplace_back(call);
-        if (format != Format::Unknown)
-            recorded.Pipeline.ColorFormat = format;
+        resolve(recorded);
         for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
         {
             recorded.Vertices[i] = call.VertexBuffers[i].Buffer ? std::span<const std::byte>{} : Copy(call.Vertices[i]);

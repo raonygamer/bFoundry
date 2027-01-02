@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Fog.glsl"
 
+#include "foundry/graphics/Reactive.glsl"
+
 layout(set = 0, binding = 2) uniform sampler2D reflected;
 layout(set = 0, binding = 3) uniform sampler2D caustics;
 layout(std140, set = 1, binding = 1) uniform Water
@@ -28,4 +30,7 @@ void main()
         base = mix(layer.rgb, base, layer.a);
     }
     color = vec4(base, 1.0);
+#ifdef FOUNDRY_VELOCITY
+    FoundryReactive();
+#endif
 }

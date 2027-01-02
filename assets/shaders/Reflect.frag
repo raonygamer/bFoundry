@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Fog.glsl"
 
+#include "foundry/graphics/VelocityOutput.glsl"
+
 layout(std140, set = 1, binding = 1) uniform Atmosphere
 {
     FoundryFog fog;
@@ -21,4 +23,7 @@ void main()
     vec3 reflected = texture(environment, uv.zw).rgb;
     vec3 lit = clamp(surface.rgb * diffuse + surface.a * reflected, 0.0, 1.0);
     color = vec4(FoundryApplyFog(fog, lit), 1.0);
+#ifdef FOUNDRY_VELOCITY
+    FoundryWriteVelocity(0.0);
+#endif
 }

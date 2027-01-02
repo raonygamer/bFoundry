@@ -387,7 +387,7 @@ namespace foundry::display
                         return;
                     Picture = &surface;
                     Tint = tint.Get();
-                    const auto result = Composition.Render(SceneView(*display, graphics::ScreenTint.Value, size), false);
+                    const auto result = Composition.Render(SceneView(*display, graphics::ScreenTint.Value, size));
                     Tint = nullptr;
                     Picture = nullptr;
                     if (!result && !TintFailed)
@@ -407,7 +407,7 @@ namespace foundry::display
         {
             auto view = SceneView(display, id.Value, size);
             view.Fog = Fog;
-            const auto result = Composition.Render(view, false);
+            const auto result = Composition.Render(view);
             if (!result && !failed)
             {
                 Logger::Warn("graphics: effect view {} unavailable ({})", id.Value, static_cast<unsigned>(result.error()));
@@ -435,7 +435,7 @@ namespace foundry::display
                 SelectSky(tint);
                 EffectView(display, graphics::ReflectedSky, size, SkyFailed);
             }
-            const auto frame = surface.GetSubmittedFrames();
+            const auto frame = surface.GetPictureIndex();
             Render(frame, size, display, display.SceneLists[3], Lists[3]);
             Render(frame, size, display, display.SceneLists[4], Lists[4]);
             EffectView(display, graphics::SecondaryParticles, size, ParticlesFailed);
@@ -569,7 +569,7 @@ namespace foundry::display
                 GlowFailed = true;
             }
             const auto extent = reduced ? quarter : surface.Begin();
-            const auto frame = surface.GetSubmittedFrames();
+            const auto frame = surface.GetPictureIndex();
             const bool cut = Deferred != effects.IsViewmodelDeferred() || frame != Volumes.LastFrame + 1;
             Deferred = effects.IsViewmodelDeferred();
             Render(frame, extent, display, display.SceneLists[3], Volumes);
@@ -765,7 +765,7 @@ namespace foundry::display
                     Decals.Textures[0] = Images.Bind(*DecalList::Atlas);
                     auto view = SceneView(*display, graphics::Decals.Value, size);
                     view.Fog = Fog;
-                    const auto result = Composition.Render(view, false);
+                    const auto result = Composition.Render(view);
                     if (!result && !DecalsFailed)
                     {
                         Logger::Warn("graphics: impact decals unavailable ({})", static_cast<unsigned>(result.error()));
@@ -815,12 +815,16 @@ namespace foundry::display
             for (const auto& [address, strip] : Strips)
                 Release(strip);
             // Shared fragment programs belong to Surface, Tracers and WeaponDraw.
+            Recorder.DestroyShader(Reflective.Velocity.Vertex);
+            Recorder.DestroyShader(Character.Velocity.Vertex);
             Recorder.DestroyShader(Reflective.Pipeline.VertexShader);
             Recorder.DestroyShader(Muzzle.Pipeline.VertexShader);
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
             Recorder.DestroyShader(TintShader);
             for (const auto* draw : { &WeaponDraw, &Water, &Gloss, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
             {
+                Recorder.DestroyShader(draw->Velocity.Vertex);
+                Recorder.DestroyShader(draw->Velocity.Fragment);
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
             }
@@ -975,7 +979,7 @@ namespace foundry::display
         /// @param display Active camera and visible lists.
         /// @param list Title entries for this pass.
         /// @param layer Persistent view state.
-        void Render(std::uint32_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer)
+        void Render(std::uint64_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer)
         {
             if (frame == layer.LastFrame || !size.Width || !size.Height)
                 return;
@@ -998,7 +1002,7 @@ namespace foundry::display
             if (Local)
                 view = view.RelativeTo(SceneTransform(*Entries.front().Transform));
             Active = &layer;
-            const auto result = Composition.Render(view, false);
+            const auto result = Composition.Render(view);
             Active = nullptr;
             Entries = {};
             Pending.clear();
@@ -1060,6 +1064,16 @@ namespace foundry::display
         setup(data.Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
+        if (data.Recorder.GetCapabilities().Velocity)
+        {
+            data.World.Velocity = { vertex("WorldVelocity.vert.spv"), fragment("WorldVelocity.frag.spv") };
+            data.Gloss.Velocity = { vertex("GlossVelocity.vert.spv"), fragment("GlossVelocity.frag.spv") };
+            data.Color.Velocity = { vertex("ColorVelocity.vert.spv"), fragment("ColorVelocity.frag.spv") };
+            data.Surface.Velocity = { vertex("SurfaceVelocity.vert.spv"), fragment("SurfaceVelocity.frag.spv") };
+            data.WeaponDraw.Velocity = { vertex("SkinVelocity.vert.spv"), fragment("ReflectVelocity.frag.spv") };
+            data.Reflective.Velocity = { vertex("ReflectVelocity.vert.spv"), data.WeaponDraw.Velocity.Fragment };
+            data.Character.Velocity = { vertex("CharacterVelocity.vert.spv"), data.Surface.Velocity.Fragment };
+        }
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
         setup(data.Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));
         setup(data.Tracers, vertex("Tracer.vert.spv"), fragment("Tracer.frag.spv"));
@@ -1083,6 +1097,16 @@ namespace foundry::display
         data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
+        if (data.Recorder.GetCapabilities().Velocity)
+        {
+            data.Ground.Velocity.Fragment = fragment("GroundCoverVelocity.frag.spv");
+            data.Water.Velocity.Fragment = fragment("WaterVelocity.frag.spv");
+            data.Glass.Velocity.Fragment = fragment("GlassVelocity.frag.spv");
+            data.Tracers.Velocity.Fragment = fragment("TracerVelocity.frag.spv");
+            data.Muzzle.Velocity.Fragment = data.Tracers.Velocity.Fragment;
+            data.Particles.Velocity.Fragment = fragment("ParticleVelocity.frag.spv");
+            data.Sparks.Velocity.Fragment = fragment("SparksVelocity.frag.spv");
+        }
         data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
         // USA 0x16DD00 uses source alpha additive blending and keeps the scene depth.
         SetSurfaceState(data.Sparks, 0x15);
@@ -1151,7 +1175,7 @@ namespace foundry::display
                 auto& layer = state->Lists[list->Index];
                 if (!list->Count && layer.Transforms.empty() && layer.Actors.empty() && !state->Composition.HasOtherProducer(layer.ID, *this))
                     return;
-                state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, *list, layer);
+                state->Render(surface.GetPictureIndex(), surface.Begin(), *display, *list, layer);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
@@ -1179,7 +1203,7 @@ namespace foundry::display
                     state->Field = field.Get();
                     auto view = SceneView(*display, graphics::GroundCover.Value, size, false);
                     view.Fog = state->Fog;
-                    const auto result = state->Composition.Render(view, false);
+                    const auto result = state->Composition.Render(view);
                     state->Field = nullptr;
                     if (!result && !state->GroundFailed)
                     {
@@ -1209,7 +1233,7 @@ namespace foundry::display
                 if (!size.Width || !size.Height)
                     return;
                 state->SelectSky(*tint);
-                const auto result = state->Composition.Render(SceneView(*display, graphics::Sky.Value, size), false);
+                const auto result = state->Composition.Render(SceneView(*display, graphics::Sky.Value, size));
                 if (!result && !state->SkyFailed)
                 {
                     Logger::Warn("graphics: sky pass unavailable ({})", static_cast<unsigned>(result.error()));
@@ -1246,7 +1270,7 @@ namespace foundry::display
                 if (!size.Width || !size.Height)
                     return;
                 state->Shadows.Textures[0] = image ? state->Images.Bind(image) : render::TextureBinding{};
-                const auto result = state->Composition.Render(SceneView(*display, graphics::ContactShadows.Value, size), false);
+                const auto result = state->Composition.Render(SceneView(*display, graphics::ContactShadows.Value, size));
                 if (!result && !state->ShadowsFailed)
                 {
                     Logger::Warn("graphics: contact shadows unavailable ({})", static_cast<unsigned>(result.error()));
@@ -1273,7 +1297,7 @@ namespace foundry::display
             {
                 CollectCasings(state->Cases, *pool, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
                 if (!state->Cases.empty() || !state->Cartridges.Transforms.empty() || state->Composition.HasOtherProducer(graphics::Casings, *this))
-                    state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, {}, state->Cartridges);
+                    state->Render(surface.GetPictureIndex(), surface.Begin(), *display, {}, state->Cartridges);
                 state->Cases.clear();
             });
         }))

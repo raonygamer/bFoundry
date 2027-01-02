@@ -21,7 +21,7 @@ namespace foundry::host::render
         constexpr const char* RecordFile = "vulkan-pipeline-records.bin";
         /// Signature checked alongside the file version and record size before loading.
         constexpr std::uint32_t RecordMagic = 0x52504F42; // BOPR
-        constexpr std::uint32_t RecordVersion = 2;        ///< Serialization version used to reject incompatible record layouts.
+        constexpr std::uint32_t RecordVersion = 3;        ///< Serialization version used to reject incompatible record layouts.
         /// Target bound for saved records after retaining all descriptions used this run.
         constexpr std::size_t RecordLimit = 8192;
 
@@ -548,6 +548,8 @@ namespace foundry::host::render
                     return settings.ColorFormat;
                 case Format::RGB10A2:
                     return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+                case Format::RGBA16Float:
+                    return VK_FORMAT_R16G16B16A16_SFLOAT;
                 case Format::RGBA16:
                     return VK_FORMAT_R16G16B16A16_UNORM;
                 case Format::Depth16:
@@ -609,15 +611,18 @@ namespace foundry::host::render
                 .colorWriteMask = blend.WriteMask,
             };
             const bool color = description.ColorFormat != Format::Unknown;
-            const std::uint32_t attachments = description.MaterialFormat != Format::Unknown ? 2u : 1u;
+            std::uint32_t attachments = description.MaterialFormat != Format::Unknown ? 2u : 1u;
+            if (description.Velocity)
+                attachments = 3;
             const std::uint32_t colors = color ? attachments : 0u;
             Attachments[1] = { .colorWriteMask = description.MaterialWriteMask };
+            Attachments[2] = { .colorWriteMask = description.WriteVelocity ? 15u : 0u };
             ColorBlend = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
                 .attachmentCount = colors,
                 .pAttachments = Attachments.data(),
             };
-            ColorFormats = { format(description.ColorFormat), format(description.MaterialFormat) };
+            ColorFormats = { format(description.ColorFormat), format(description.MaterialFormat), description.Velocity ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_UNDEFINED };
             const VkFormat depthFormat = format(description.DepthFormat);
             Rendering = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
@@ -685,11 +690,11 @@ namespace foundry::host::render
         /// Base record for the dynamically specified depth and stencil tests.
         VkPipelineDepthStencilStateCreateInfo DepthStencil = {};
         /// Colour blending and write mask for the colour target, and the write mask for the material target.
-        std::array<VkPipelineColorBlendAttachmentState, 2> Attachments = {};
+        std::array<VkPipelineColorBlendAttachmentState, 3> Attachments = {};
         /// Blend configuration pointing to Attachments when a colour target is present.
         VkPipelineColorBlendStateCreateInfo ColorBlend = {};
         /// Native colour and material formats referenced by Rendering.
-        std::array<VkFormat, 2> ColorFormats = { VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
+        std::array<VkFormat, 3> ColorFormats = {};
         /// Dynamic rendering formats for colour, depth and any stencil aspect.
         VkPipelineRenderingCreateInfo Rendering = {};
     };
@@ -800,6 +805,8 @@ namespace foundry::host::render
         key.Samples = description.Samples;
         key.MaterialFormat = description.MaterialFormat;
         key.MaterialWriteMask = description.MaterialWriteMask;
+        key.Velocity = description.Velocity;
+        key.WriteVelocity = description.WriteVelocity;
         const auto [it, inserted] = outputLibraries.try_emplace(key);
         if (inserted)
         {

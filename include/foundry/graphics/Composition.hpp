@@ -126,9 +126,9 @@ namespace foundry::graphics
 
         /// Record a single-view scene in the active pass, with no callbacks retained for playback.
         /// @param view Active camera.
-        /// @param history Whether to retain prior poses.
+        /// @param history Retain prior poses even in passes without a velocity attachment.
         /// @return Failure when the scene cannot be sealed. Throwing producers are disabled until detached.
-        Result<void> Render(const View& view, bool history);
+        Result<void> Render(const View& view, bool history = false);
 
     private:
         struct Layer;

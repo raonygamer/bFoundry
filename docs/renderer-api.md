@@ -4,6 +4,27 @@
 
 **Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range, binds once and issues direct indexed draws in order. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. Mod ABI 72 also supports persistent shader tables. Every session creates a [native frame surface](../include/foundry/host/render/FrameSurface.hpp) and no NV2A objects. The application recorder owns every draw, including the existing native HUD and overlays. The native renderer takes no push buffers. The XDK publishes fence progress immediately because native recording consumes all guest references before returning. A producer that defers a guest read would violate this contract.
 
+### Current execution graph
+
+```mermaid
+flowchart TD
+    Guest[BLACK display hooks] --> Title[SceneRenderer]
+    Title -->|24 named views| Compose[Composition]
+    Mods[Mod producers] -->|selected views| Compose
+    Compose --> Prepare[Prepare instances]
+    Prepare --> Seal[Seal transforms and history]
+    Seal --> Record[Record ordered batches]
+    Record --> Recorder[Renderer]
+    Canvas[Interface and overlay batches] --> Recorder
+    Demand[Registered observers] -->|requested outputs| Surface[FrameSurface]
+    Surface -->|scene targets and foreground| Recorder
+    Recorder -->|bounded batches| Worker[Playback worker]
+    Worker --> Vulkan[Vulkan]
+    Worker -->|pass and scene callbacks| Observers[Observer programs]
+```
+
+BLACK chooses the view order, including when the weapon is drawn. [Composition](../src/graphics/Composition.cpp) orders producers within each view and seals once between their preparation and recording callbacks. [SceneRenderer](../src/display/SceneRenderer.cpp) also coordinates reflection, glow, blur and tint. The interface has its own canvas recorder. The worker runs inline for synchronous playback. The general graph operations described later are proposed APIs. The current renderer has no general pass scheduler or compiler for resource dependencies.
+
 ### Startup and debugging
 
 Mod ABI 84 removes the launch option that selected the renderer. Omit `--native-renderer` on this branch. A regular launch has one playback worker. `--gpu-threads=0` selects synchronous playback, as does `--headless`. The instruction panel checks whether independent playback is available, so `--debugger` alone is sufficient on a graphical desktop. HTTP debugging remains available in synchronous playback.
@@ -234,6 +255,29 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 2. Call `Scene::Seal` once with stable camera slots. It uploads adjacent dirty poses together. With history enabled it keeps two banks, switching each changed pose independently. Static objects keep their bank. A change in history demand rebuilds the table. If the two-bank table exceeds device limits, retry without history.
 3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
 4. Call `Scene::EndFrame` after the last view. Release an instance with `Destroy` during editing. Destroying a provider withdraws all its remaining instances while previously recorded draws retain their snapshots.
+
+### Motion vectors
+
+Mod ABI 87 adds one shared velocity target for the scene. The recorder samples demand at the start of each picture. An observer requests velocity on registration and withdraws the request by removing itself. Multiple consumers share one image. Keep the observer alive until removal returns and change registration only on the recording side.
+
+```cpp
+using namespace foundry::host::render;
+renderer.AddObserver(observer, SceneOutput::Velocity);
+// At shutdown, outside callbacks
+renderer.RemoveObserver(observer);
+```
+
+Check `Capabilities::Velocity` and the actual `SceneInfo::Velocity` handle. On capable devices, [BeforeInterface](../include/foundry/host/render/PassObserver.hpp) publishes scene colour, depth and motion together, including at native resolution or on a picture without a HUD. The attachment follows scene depth across colour filters. It is cleared on each new scene and withdrawn before foreground draws. A Vulkan observer can read the velocity handle through [Pass::Read](../include/foundry/host/render/vulkan/Pass.hpp) during that callback. Sampling directly from a completed pass also works through `Pass::Open` and `Pass::Velocity`. Keep borrowed views within the callback.
+
+The image is RGBA16Float at scene resolution. XY holds previous UV minus current UV with top-left origin and positive Y down. Z is one for a valid previous projection and zero for invalid or unsupported samples. W marks reactive surfaces. Use depth or other rejection tests for occlusion between objects. A 1920 × 1080 image occupies 15.82 MiB before device-specific alignment. When the last consumer leaves, the next picture retires the target. Unchanged poses keep their bank. Views without any instances defer allocating the transform table.
+
+BLACK and mod providers use the same [DrawCall](../include/foundry/host/render/DrawTypes.hpp). Set `Velocity.Vertex` and `Velocity.Fragment` to an offline shader pair using the same bindings as the ordinary program. The recorder switches variants for motion passes. The view retains previous camera, transform and joint data automatically. Preserve a stable instance identity, set `Pose::Teleport` for a discontinuity and recreate the instance for a new skeleton. On a camera cut set `View::Cut`. A newly visible instance, resize, unsupported second bank or missing previous projection invalidates history.
+
+* Include [Velocity.glsl](../include/foundry/graphics/Velocity.glsl) after the scene declarations. After assigning `gl_Position`, pass the previous local position to `FoundryVelocity`. For a rigid mesh this is its ordinary local position. [Character.vert](../assets/shaders/Character.vert) shows the previous joint palette for skinning.
+* Include [VelocityOutput.glsl](../include/foundry/graphics/VelocityOutput.glsl) in the fragment stage. Call `FoundryWriteVelocity` with reactivity from zero to one after any cutout test. The pair uses varying locations two and three and fragment output two. Compile with `FOUNDRY_VELOCITY=1` for this variant.
+* A fragment-only variant can call [FoundryReactive](../include/foundry/graphics/Reactive.glsl) for effects without a matching previous position. Water, ground cover, glass, particles, sparks and tracers use this path. Without a variant the draw preserves the underlying motion, as for projected shadows and decals. The sky currently has no valid motion.
+
+A local Vulkan comparison combined horizontal object translation, vertical camera motion and an optional independently animated joint. All 65,536 motion pixels matched the reference on each of five frames in both playback modes for rigid and skinned geometry. The sequence included first use, a camera cut and a teleport. In a separate Veblensk run a mod enabled velocity during gameplay. GPU readback at 384 × 216 gave zero valid samples on the first picture, then 71,746 and 71,747 on the next two captures, two frames apart. All values were finite. These readbacks were excluded from timing runs.
 
 ### View fog (mod ABI 78)
 
@@ -588,6 +632,17 @@ The repeat covered all eight missions at 1920 × 1080 with a 1,000 Hz virtual di
 | Veblensk, synchronous | 1,011 | 653 | 1.337 | 0.955 | — | 0.982 | 0.325 |
 
 In Veblensk the worker run completed 12,560 frames in 8.010 seconds, 55% more frames per second than synchronous playback. Title scene submission took 0.105 ms on average. Worker playback averaged 0.278 ms of elapsed time including 0.080 ms from the presentation callback to frame end. Main thread, SDL audio and remaining CPU costs averaged 0.022, 0.007 and 0.001 ms per frame respectively. This measures the current scene coverage in short views. A full mission and visual parity with the original renderer remain unverified.
+
+#### Cost of scene motion
+
+A timing observer alternated velocity off and on within each process. The sequence was off, on, on, off, on, off, off, on. Each three-second window followed one second of settling. The observer verified the active raster, motion binding and publication with depth before the foreground. No window contained a skipped picture. The test measures production of the motion image alone. An upscaler or other consumer adds its own cost.
+
+| Treneska scene | FPS off | FPS on | Smoothed GPU off | Smoothed GPU on | GPU difference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 384 × 216 | 2,531 | 2,478 | 0.341 ms | 0.360 ms | +0.019 ms |
+| 1920 × 1080 | 1,123 | 1,094 | 0.825 ms | 0.856 ms | +0.031 ms |
+
+Both runs used the same 1080p output and the hardware above. An earlier pair before skipping unchanged pose uploads measured +0.023 ms and +0.036 ms respectively. The corresponding Veblensk samples measured +0.017 ms and +0.030 ms. Combat varied between windows there, so FPS alone could not isolate the GPU cost.
 
 ### Acceptance criteria
 

@@ -3,6 +3,8 @@
 
 #include "foundry/graphics/Scene.glsl"
 
+#include "foundry/graphics/Velocity.glsl"
+
 layout(std140, set = 1, binding = 1) uniform Camera
 {
     layout(offset = 32) vec3 eye;
@@ -32,4 +34,7 @@ void main()
     // USA 0x2A8398 projects the view direction before interpolation.
     gloss.xy = 0.5 + 0.25 * ray.xz / max(1.0 - ray.y, 1e-7);
     gloss.z = min(5.0 * invDistance, 1.0);
+#ifdef FOUNDRY_VELOCITY
+    FoundryVelocity(position);
+#endif
 }

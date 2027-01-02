@@ -6,6 +6,7 @@
 #include <atomic>
 #include <bit>
 #include <cstddef>
+#include <cstring>
 #include <vector>
 
 namespace foundry::graphics
@@ -218,9 +219,17 @@ namespace foundry::graphics
             if (!camera.ID || !camera.Size.Width || !camera.Size.Height || std::ranges::find(prior, camera.ID, &View::ID) != prior.end())
                 return std::unexpected(Error::InvalidView);
         }
-        const bool rebuild = !data.Frame || data.History != history;
+        // Procedural views can have no matrix users. Defer storage until a provider spawns an instance.
+        const bool populated = data.Free.size() != 1 || data.Free.front().Count != data.Matrices.size();
         const auto& features = data.Recorder.GetCapabilities();
-        if (rebuild && (features.MaxVertexStorageBytes || features.Backend != host::render::BackendKind::Null))
+        const bool deviceStorage = features.MaxVertexStorageBytes || features.Backend != host::render::BackendKind::Null;
+        const bool rebuild = !data.Frame || data.History != history || (deviceStorage && populated && !data.Table);
+        if (rebuild && !populated)
+        {
+            data.Recorder.DestroyBuffer(data.Table);
+            data.Table = {};
+        }
+        else if (rebuild && deviceStorage)
         {
             const auto size = data.Matrices.size() * sizeof(Affine) * (history ? 2 : 1);
             const auto table = data.Recorder.CreateBuffer(size, host::render::BufferUsage::VertexStorage);
@@ -300,6 +309,11 @@ namespace foundry::graphics
             return std::unexpected(Error::InvalidInstance);
         if (pose.Skin.size() != data.Records[object.Slot].Count - 1)
             return std::unexpected(Error::InvalidPose);
+        // Submitting a static object again should neither switch its bank nor upload its palette.
+        const auto* current = data.Matrices.data() + object.Slot;
+        if (!pose.Teleport && std::memcmp(current, &pose.World, sizeof(Affine)) == 0 &&
+            (pose.Skin.empty() || std::memcmp(current + 1, pose.Skin.data(), pose.Skin.size_bytes()) == 0))
+            return {};
         data.Set(object.Slot, pose);
         return {};
     }
