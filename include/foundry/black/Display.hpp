@@ -54,7 +54,8 @@ namespace black
         GPointer<DrawOrder> Order;   ///< Parallel sort array, null for unsorted lists.
         std::uint32_t Count;         ///< Entries in use.
         std::uint32_t Capacity;      ///< Maximum safe element count for both arrays.
-        Padding<8> Unknown10;        ///< Unmapped tail.
+        std::uint32_t Index;         ///< List number, zero through six at USA 0x15A71A through 0x15A80F.
+        Padding<4> Unknown14;        ///< Comparator for ordered entries.
 
         /// Submits the list for drawing.
         ///
@@ -64,7 +65,7 @@ namespace black
 
     static_assert(sizeof(DrawEntry) == 20 && offsetof(DrawEntry, Transform) == 4 && offsetof(DrawEntry, Material) == 8 && offsetof(DrawEntry, Parameters) == 12 && offsetof(DrawEntry, Auxiliary) == 16);
     static_assert(sizeof(DrawOrder) == 8 && offsetof(DrawOrder, Index) == 4 && offsetof(DrawOrder, Kind) == 6);
-    static_assert(sizeof(DrawList) == 0x18 && offsetof(DrawList, Order) == 4 && offsetof(DrawList, Count) == 8 && offsetof(DrawList, Capacity) == 12);
+    static_assert(sizeof(DrawList) == 0x18 && offsetof(DrawList, Order) == 4 && offsetof(DrawList, Count) == 8 && offsetof(DrawList, Capacity) == 12 && offsetof(DrawList, Index) == 16);
 
     /// The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display

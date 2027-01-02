@@ -48,6 +48,12 @@ namespace foundry::graphics
     /// Additive light volumes before the particle pass.
     inline constexpr Identifier LightVolumes = Identifier("foundry:light_volumes");
 
+    /// Secondary camera light volumes, independent of main-camera glow.
+    inline constexpr Identifier SecondaryLightVolumes = Identifier("foundry:secondary_light_volumes");
+
+    /// Second additive mesh list before particles in the secondary camera.
+    inline constexpr Identifier SecondaryEmissions = Identifier("foundry:secondary_emissions");
+
     /// Intact window panes and simulated glass shards before sparks.
     inline constexpr Identifier Glass = Identifier("foundry:glass");
 
@@ -59,6 +65,9 @@ namespace foundry::graphics
 
     /// Ejected and stationary cartridge cases before the late world list.
     inline constexpr Identifier Casings = Identifier("foundry:casings");
+
+    /// Unsorted world geometry after cartridges and before scene effects.
+    inline constexpr Identifier LateWorld = Identifier("foundry:late_world");
 
     /// First-person flashes in the world camera, after camera blur.
     inline constexpr Identifier MuzzleFlash = Identifier("foundry:muzzle_flash");

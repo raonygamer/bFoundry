@@ -314,18 +314,19 @@ namespace foundry::display
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
         std::unordered_map<bjit::guest::Address, Geometry> Strips;                      ///< Geometry keyed by the strip record across resorting.
-        Layer Primary = Layer(graphics::World);                                         ///< Main opaque list.
-        Layer People = Layer(graphics::Characters);                                     ///< Skinned third-person list.
-        Layer Transparent = Layer(graphics::Translucent);                               ///< Depth-ordered surfaces.
-        Layer Volumes = Layer(graphics::LightVolumes);                                  ///< Additive meshes sharing scene depth.
-        Layer Cartridges = Layer(graphics::Casings);                                    ///< Live and settled cases.
-        std::vector<CasingDraw> Cases;                                                  ///< Pool references and world poses in material order.
-        Layer Weapon = Layer(graphics::Viewmodel);                                      ///< First-person list.
-        std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max();              ///< Last resource collection.
-        std::vector<Submission> Pending;                                                ///< Visible meshes and instance handles.
-        std::span<const black::DrawEntry> Entries;                                      ///< Borrowed only during synchronous recording.
-        bool Local = false;                                                             ///< Whether the common transform is folded into the camera.
-        hooks::OwnedHookGroup Hooks;                                                    ///< List interception for this session.
+        /// BLACK's seven lists in initialization order. The main glow pass consumes list three
+        /// separately at quarter resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
+        std::array<Layer, 7> Lists = { Layer(graphics::World), Layer(graphics::Characters), Layer(graphics::Translucent),
+                                       Layer(graphics::SecondaryLightVolumes), Layer(graphics::SecondaryEmissions), Layer(graphics::Viewmodel), Layer(graphics::LateWorld) };
+        Layer* Active = nullptr;                                           ///< Current list during synchronous producer callbacks, null for procedural views.
+        Layer Volumes = Layer(graphics::LightVolumes);                     ///< Additive meshes sharing scene depth.
+        Layer Cartridges = Layer(graphics::Casings);                       ///< Live and settled cases.
+        std::vector<CasingDraw> Cases;                                     ///< Pool references and world poses in material order.
+        std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max(); ///< Last resource collection.
+        std::vector<Submission> Pending;                                   ///< Visible meshes and instance handles.
+        std::span<const black::DrawEntry> Entries;                         ///< Borrowed only during synchronous recording.
+        bool Local = false;                                                ///< Whether the common transform is folded into the camera.
+        hooks::OwnedHookGroup Hooks;                                       ///< List interception for this session.
 
         /// @param session Session supplying the recorder and title memory.
         /// @param composition Shared scene.
@@ -675,21 +676,6 @@ namespace foundry::display
             Recorder.DestroyBuffer(geometry.Vertices.Buffer);
         }
 
-        /// @param id Registered view ID.
-        /// @return State sharing this provider's lifetime.
-        Layer& ForView(std::uint64_t id) noexcept
-        {
-            if (id == graphics::World.Value)
-                return Primary;
-            if (id == graphics::Translucent.Value)
-                return Transparent;
-            if (id == graphics::LightVolumes.Value)
-                return Volumes;
-            if (id == graphics::Casings.Value)
-                return Cartridges;
-            return id == graphics::Characters.Value ? People : Weapon;
-        }
-
         /// @param kind Rigid material type.
         /// @return Matching draw template or null for an unsupported program.
         render::DrawCall* RigidProgram(std::uint8_t kind) noexcept
@@ -851,7 +837,9 @@ namespace foundry::display
             });
             if (Local)
                 view = view.RelativeTo(SceneTransform(*Entries.front().Transform));
+            Active = &layer;
             const auto result = Composition.Render(view, false);
+            Active = nullptr;
             Entries = {};
             Pending.clear();
             if (Cleaned != frame)
@@ -970,29 +958,22 @@ namespace foundry::display
             pipeline->Attributes[1] = { 1, 0, tint ? render::VertexFormat{ VertexComponent::UNorm8BGRA, 4 } : render::VertexFormat{ VertexComponent::UInt32, 1 }, offsetof(SurfaceVertex, Attribute) };
             pipeline->Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(SurfaceVertex, UV) };
         }
-        if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto& original, GPointer<black::DrawList> list)
+        if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
-            Layer* layer = nullptr;
-            if (display)
+            if (!display || !list)
+                return;
+            if (list->Index >= state->Lists.size())
             {
-                if (list.Get() == &display->SceneLists.front())
-                    layer = &state->Primary;
-                else if (list.Get() == &display->SceneLists[1])
-                    layer = &state->People;
-                else if (list.Get() == &display->SceneLists[2])
-                    layer = &state->Transparent;
-                else if (list.Get() == &display->Viewmodel)
-                    layer = &state->Weapon;
-            }
-            if (!layer)
-            {
-                original(list);
+                Logger::Warn("graphics: invalid display list {}", list->Index);
                 return;
             }
             device->RecordFrame([&](auto& surface)
             {
-                state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, *list, *layer);
+                auto& layer = state->Lists[list->Index];
+                if (!list->Count && layer.Transforms.empty() && layer.Actors.empty() && !state->Composition.HasOtherProducer(layer.ID, *this))
+                    return;
+                state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, *list, layer);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
@@ -1130,7 +1111,7 @@ namespace foundry::display
             Logger::Warn("graphics: scene effects unavailable");
         if (!data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
-        constexpr std::array Views = { graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::LateWorld, graphics::SecondaryLightVolumes, graphics::SecondaryEmissions, graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -1152,10 +1133,10 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::MuzzleFlash.Value || view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::ParticleGlow.Value || view.ID == graphics::ParticleHalo.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (!data.Active || data.Active->ID.Value != view.ID)
             return;
-        auto& layer = data.ForView(view.ID);
-        if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes || layer.ID == graphics::Casings)
+        auto& layer = *data.Active;
+        if (layer.ID != graphics::Characters && layer.ID != graphics::Viewmodel)
         {
             data.PrepareWorld(owner, layer);
             return;
@@ -1354,6 +1335,9 @@ namespace foundry::display
             data.RecordGround(view);
             return;
         }
+        if (!data.Active || data.Active->ID.Value != view.ID)
+            return;
+        auto& layer = *data.Active;
         constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
         VolumeParameters volume;
@@ -1429,13 +1413,16 @@ namespace foundry::display
             }
             draw.FragmentUniforms = {};
         }
-        auto& layer = data.ForView(view.ID);
         if (submitted && !layer.Reported)
         {
             if (layer.ID == graphics::LightVolumes)
                 Logger::Info("graphics: {} light volume strips submitted", submitted);
             else if (layer.ID == graphics::Casings)
                 Logger::Info("graphics: {} casing strips submitted", submitted);
+            else if (layer.ID == graphics::LateWorld)
+                Logger::Info("graphics: {} late world strips submitted", submitted);
+            else if (layer.ID == graphics::SecondaryLightVolumes || layer.ID == graphics::SecondaryEmissions)
+                Logger::Info("graphics: {} secondary additive strips submitted", submitted);
             else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
                 Logger::Info("graphics: {} submitted {} strips ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, data.Pending.size(), layer.Transforms.size());
             else

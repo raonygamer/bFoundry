@@ -28,6 +28,24 @@ The USA driver and view upload previously wrote 104 and 76 bytes per camera sele
 
 Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`. The stock path continues to query the XDK viewport.
 
+### Display lists
+
+BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. The [scene producer](../src/display/SceneRenderer.cpp) consumes them at USA 0x176F60. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
+
+| List | Direct submission | Ordering |
+| --- | --- | --- |
+| 0 | `graphics::World` | Material |
+| 1 | `graphics::Characters` | Material |
+| 2 | `graphics::Translucent` | Material and depth |
+| 3 | `graphics::SecondaryLightVolumes` | Submission |
+| 4 | `graphics::SecondaryEmissions` | Submission |
+| 5 | `graphics::Viewmodel` | Submission |
+| 6 | `graphics::LateWorld` | Submission |
+
+The main effects pass reads list three directly into `graphics::LightVolumes`. The secondary camera submits lists three and four at USA 0x1791A7 and 0x1792A5 before its particle pass. Keeping the main glow view separate lets both cameras draw during the same frame. The late world list follows the casing pass at USA 0x1EEAB6.
+
+In Veblensk, the seven indices matched the title list slots. A local ABI 82 test producer drew in the empty late world pass. A diagnostic replay then submitted one kind-ten mesh to each secondary list and one kind-four mesh to the late list. Both BLACK and the external producer recorded draws in all three views. This verifies routing with controlled entries. It does not establish parity for the original secondary camera targets.
+
 ### First-person firing and ejected cases
 
 The title submits [cartridges](../src/display/CasingBatch.cpp) to `graphics::Casings` at USA 0x173650. Each live slot keeps its identity while attached to a weapon socket and after release. The three lists in each visible stationary group select models one, three and five. Both paths use the same indexed rigid surfaces and resident textures as the world. Kind four uses the same environment map and reflection mask as the first-person weapon.
