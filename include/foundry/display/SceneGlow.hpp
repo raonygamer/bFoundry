@@ -68,16 +68,11 @@ namespace foundry::display
         host::render::Extent Open(Layer& layer, unsigned divisor);
         /// @param surface Admitted frame.
         /// @param output Compiled blur result.
-        /// @param destination Quarter-resolution colour or temporal history.
-        /// @param blend History update rule.
+        /// @param destination Quarter-resolution colour, temporal history or empty for the scene.
+        /// @param blend Final colour blending.
+        /// @param opacity Weight for the final upsample.
         /// @return Whether all required passes were submitted.
-        bool Filter(host::render::FrameSurface& surface, Identifier output, host::render::TargetHandle destination, host::render::BlendState blend = {});
-        /// Draw a triangle in the current pass.
-        /// @param source Sampled image or depth.
-        /// @param parameters Fragment uniforms.
-        /// @param blend Blending rule for this destination.
-        void Draw(host::render::TargetHandle source, const std::array<float, 4>& parameters, host::render::BlendState blend = {});
-
+        bool Filter(host::render::FrameSurface& surface, Identifier output, host::render::TargetHandle destination, host::render::BlendState blend = {}, float opacity = 1.f);
         host::render::Renderer& recorder;                                 ///< Shared recording device.
         graphics::FilterGraph graph;                                      ///< Compiled colour passes and their temporary storage.
         host::render::ShaderHandle vertex;                                ///< Borrowed full-screen triangle.

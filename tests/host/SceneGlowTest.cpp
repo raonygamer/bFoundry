@@ -23,6 +23,7 @@ namespace foundry::host::tests
             std::vector<bool> Halos;                   ///< Eighth-resolution input to the vertical pass.
             std::vector<render::TargetHandle> History; ///< Output of each temporal pass.
             std::vector<render::TargetHandle> Depths;  ///< Depth samples used by the reduced views.
+            render::TargetHandle ScreenSource;         ///< Last input to the full-scene blend.
             std::vector<float> Weights;                ///< Full-scene blur weights.
 
             void CreateTarget(render::TargetHandle, const render::TargetDescription&) override
@@ -60,9 +61,32 @@ namespace foundry::host::tests
                     Halos.push_back(call.Textures[1].Target && values[3] == 1.f);
                 }
                 if (pass.BackBuffer && blend.Enable && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
+                {
+                    ScreenSource = call.Textures[0].Target;
                     Weights.push_back(values[2]);
+                }
             }
         };
+
+        const TestCase ReflectionOnly("Reflection filters remain available without a screen shader", []
+        {
+            auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
+            const auto& log = *device;
+            render::Renderer renderer(std::move(device), true);
+            {
+                render::FrameSurface surface(renderer);
+                display::SceneGlow glow(renderer);
+                surface.SetFilterVertex({ 1 });
+                glow.SetShaders({ 2 }, {});
+                RUNNER_CHECK(!glow.Begin(surface).Width);
+                RUNNER_CHECK(glow.BeginReflection(surface).Width);
+                const auto color = renderer.GetCurrentPass()->Color;
+                RUNNER_CHECK(glow.ResolveReflection(surface) == color);
+                surface.Present();
+            }
+            renderer.Finish();
+            RUNNER_CHECK(!log.Feedback && log.Reflections == 1 && log.Retired == log.Created);
+        });
 
         /// A change in draw order starts new history even if the same allocation is retained.
         const TestCase Glow("Glow reuses the reduced attachments and resets history on camera cuts and resize", []
@@ -72,6 +96,7 @@ namespace foundry::host::tests
                 auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
                 const auto& log = *device;
                 render::Renderer renderer(std::move(device), threaded);
+                render::TargetHandle recycled;
                 {
                     render::FrameSurface surface(renderer);
                     display::SceneGlow glow(renderer);
@@ -107,6 +132,8 @@ namespace foundry::host::tests
                         }
                         RUNNER_CHECK(glow.Resolve(surface, i == 2) == size);
                         const auto index = renderer.GetCurrentPass()->Index;
+                        if (i == 2)
+                            recycled = mirror.Color;
                         glow.Composite(surface, i == 2 ? 0.75f : 0.f);
                         if (i != 2)
                             RUNNER_CHECK(renderer.GetCurrentPass()->Index == index);
@@ -123,6 +150,7 @@ namespace foundry::host::tests
                 RUNNER_CHECK(log.History.at(0) == log.History.at(2) && log.History.at(2) != log.History.at(3));
                 RUNNER_CHECK(log.Depths.size() == 6 && log.Depths.at(0) == log.Depths.at(3) && log.Depths.at(3) != log.Depths.at(4));
                 RUNNER_CHECK(log.History.at(3) != log.History.at(4) && log.Depths.at(4) == log.Depths.at(5));
+                RUNNER_CHECK(log.ScreenSource == recycled);
                 RUNNER_CHECK(log.Weights == std::vector<float>({ 0.75f }));
             }
         });

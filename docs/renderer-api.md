@@ -36,7 +36,7 @@ Mod ABI 88 exposes [FilterGraph](../include/foundry/graphics/FilterGraph.hpp). B
 
 Bind inputs and uniform blocks in declaration order. Record one selected result under the recording lock. Only its dependencies execute. A missing live input or an attempt to sample the final attachment in the terminal draw rejects the run. Use an explicit destination for persistent history or let the graph resume the scene with its depth and auxiliary targets. Input images are preserved by default. Supplying a reuse divisor allows the graph to overwrite a matching disposable image after its last read.
 
-For example, the narrow glow result schedules only the quarter-resolution blur and accumulation. The wide result also filters the eighth-resolution halo and binds it to the same accumulation shader. Its second axis can overwrite the original halo. The graph reserves scratch images for the selected schedule, reuses them across compatible non-overlapping lifetimes and retires them in command order on resize or colour format change. The recorder keeps responsibility for backend resource transitions. Simulation, scene geometry, presentation and persistent temporal state stay outside the filter graph.
+For example, the narrow glow result schedules only the quarter-resolution blur and accumulation. The wide result also filters the eighth-resolution halo and binds it to the same accumulation shader. Its second axis can overwrite the original halo. The optional screen blur schedules reduction, both blur axes and upsampling. Its quarter-resolution light input is disposable, so the graph can use that image immediately for reduction and again for the second axis. The graph reserves scratch images for the selected schedule, reuses them across compatible non-overlapping lifetimes and retires them in command order on resize or colour format change. The recorder keeps responsibility for backend resource transitions. Simulation, scene geometry, presentation and persistent temporal state stay outside the filter graph.
 
 ### Startup and debugging
 
@@ -656,6 +656,21 @@ A timing observer alternated velocity off and on within each process. The sequen
 | 1920 × 1080 | 1,123 | 1,094 | 0.825 ms | 0.856 ms | +0.031 ms |
 
 Both runs used the same 1080p output and the hardware above. An earlier pair before skipping unchanged pose uploads measured +0.023 ms and +0.036 ms respectively. The corresponding Veblensk samples measured +0.017 ms and +0.030 ms. Combat varied between windows there, so FPS alone could not isolate the GPU cost.
+
+#### Mesh batching and compiled filters
+
+The first opaque list in Treneska contained 283 strips in 243 mesh submissions. Dockyard had 394 in 372 and Veblensk had 461 in 460. These are CPU submissions. Independent strips still have distinct index ranges and the backend can split a batch to meet device limits.
+
+The same Treneska 384 × 216 test above was repeated after batching, splitting the producers and moving the colour filters onto the graph. Each row combines four three-second windows. No sampled window skipped a picture.
+
+| Version | Motion | FPS | 1% low | Submission | Playback | GPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Before | Off | 2,531 | 1,037 | 0.168 ms | 0.325 ms | 0.341 ms |
+| Before | On | 2,478 | 944 | 0.174 ms | 0.328 ms | 0.360 ms |
+| Compiled filters and mesh batches | Off | 2,621 | 1,058 | 0.160 ms | 0.297 ms | 0.322 ms |
+| Compiled filters and mesh batches | On | 2,591 | 1,064 | 0.162 ms | 0.300 ms | 0.341 ms |
+
+The CPU and GPU intervals overlap. The 1% low with motion off varied from 925 to 1,063 FPS during the intermediate runs. These short samples characterize this camera and cannot isolate the contribution of each change.
 
 ### Acceptance criteria
 

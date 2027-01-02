@@ -12,7 +12,8 @@ namespace foundry::graphics
     {
         Identifier Name; ///< Unique image name in this graph.
         /// Zero preserves the input. A positive scale divisor permits reuse after the last read.
-        /// The caller must supply a distinct, writable target of that size and the surface format.
+        /// A result with no reads of this image can use it immediately as scratch.
+        /// Supply a distinct, writable target of that size and the surface format when used.
         std::uint32_t ReuseDivisor = 0;
     };
 

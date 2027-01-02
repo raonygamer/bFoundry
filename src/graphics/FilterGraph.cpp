@@ -105,7 +105,7 @@ namespace foundry::graphics
             for (std::size_t i = 1; i < FirstTransient; ++i)
             {
                 physical[i] = i;
-                busy[i] = last[i] ? last[i] : order.size() + 1;
+                busy[i] = last[i];
                 if (last[i])
                     schedule.Imports.push_back(i);
             }
@@ -130,6 +130,9 @@ namespace foundry::graphics
                     Slots.push_back({ divisor, {} });
                     busy.push_back(0);
                 }
+                // A disposable import with no live reads is scratch from the start.
+                if (slot < FirstTransient && !busy[slot])
+                    schedule.Imports.push_back(slot);
                 busy[slot] = last[index];
                 physical[index] = step.Write = slot;
             }
@@ -226,14 +229,17 @@ namespace foundry::graphics
         if (!size.Width || !size.Height)
             return false;
         const auto* scene = run.Destination ? nullptr : recorder.GetCurrentPass();
-        for (auto slot : terminal.Reads)
+        const auto isAttachment = [&](std::size_t slot)
         {
             if (!slot || slot >= plan->FirstTransient)
-                continue;
-            const auto image = slots[slot].Image;
-            if (scene ? image == scene->Color || image == scene->Depth || image == scene->Material || image == scene->Velocity : image == run.Destination)
                 return false;
-        }
+            const auto image = slots[slot].Image;
+            if (!scene)
+                return image == run.Destination;
+            return image == scene->Color || image == scene->Depth || image == scene->Material || image == scene->Velocity;
+        };
+        if (std::ranges::any_of(terminal.Reads, isAttachment))
+            return false;
 
         const auto format = surface.GetColorFormat();
         if (size != plan->Size || format != plan->Color)
@@ -245,6 +251,9 @@ namespace foundry::graphics
         // Acquire the whole live set before changing attachments or issuing the first draw.
         for (const auto& step : schedule->Steps)
         {
+            // Never borrow a destination attachment as disposable scratch.
+            if (isAttachment(step.Write))
+                return false;
             auto& slot = slots[step.Write];
             if (step.Write && !slot.Image)
             {
