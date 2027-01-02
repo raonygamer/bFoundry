@@ -112,10 +112,10 @@ namespace foundry::graphics
         ~Composition();
 
         /// @return Ordered colour processing shared by all producers.
-        FilterStack& GetFilters() noexcept
-        {
-            return *filters;
-        }
+        FilterStack& GetFilters() noexcept;
+
+        /// @return Shared mesh templates for device initialization before attaching producers.
+        MeshPrograms& GetMeshPrograms() noexcept;
 
         /// Publish a producer after successful startup. Equal priorities retain registration order.
         /// @param producer Borrowed until Detach returns.
@@ -140,7 +140,8 @@ namespace foundry::graphics
 
     private:
         struct Layer;
-        std::unique_ptr<FilterStack> filters;       ///< Passes at named scene boundaries.
+        struct Resources;
+        std::unique_ptr<Resources> resources;       ///< Shared schedule registry and mesh templates.
         host::render::Renderer& renderer;           ///< Shared device, borrowed for all scenes.
         std::uint32_t capacity;                     ///< Matrices per scene.
         std::mutex mutex;                           ///< Serializes registration and withdrawal with an entire recording.

@@ -1,5 +1,6 @@
 #include <foundry/graphics/Composition.hpp>
 #include <foundry/graphics/FilterStack.hpp>
+#include <foundry/graphics/Mesh.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/host/render/Renderer.hpp>
@@ -8,6 +9,29 @@
 
 namespace foundry::graphics
 {
+    /// Resources shared by all views for this recording stream.
+    struct Composition::Resources
+    {
+        FilterStack Filters; ///< Registered schedules.
+        MeshPrograms Meshes; ///< Borrowed shader handles and reusable state.
+
+        /// @param recorder Device for all passes.
+        explicit Resources(host::render::Renderer& recorder) :
+            Filters(recorder)
+        {
+        }
+    };
+
+    FilterStack& Composition::GetFilters() noexcept
+    {
+        return resources->Filters;
+    }
+
+    MeshPrograms& Composition::GetMeshPrograms() noexcept
+    {
+        return resources->Meshes;
+    }
+
     /// Registration state lives in the runtime and holds no module-owned deleters.
     struct Composition::Layer
     {
@@ -37,15 +61,16 @@ namespace foundry::graphics
         /// @param id Camera identity.
         /// @param recorder Device recording the scene.
         /// @param matrices Capacity of this view.
-        Layer(Identifier id, host::render::Renderer& recorder, std::uint32_t matrices) :
+        /// @param meshes Shared state for built-in materials.
+        Layer(Identifier id, host::render::Renderer& recorder, std::uint32_t matrices, MeshPrograms& meshes) :
             ID(id),
-            Objects(recorder, matrices)
+            Objects(recorder, matrices, meshes)
         {
         }
     };
 
     Composition::Composition(host::render::Renderer& recorder, std::uint32_t matrices) :
-        filters(std::make_unique<FilterStack>(recorder)),
+        resources(std::make_unique<Resources>(recorder)),
         renderer(recorder),
         capacity(matrices)
     {
@@ -75,7 +100,7 @@ namespace foundry::graphics
         for (const auto id : views)
         {
             const auto found = std::ranges::find(layers, id, &Layer::ID);
-            auto& layer = found == layers.end() ? *layers.emplace_back(std::make_unique<Layer>(id, renderer, capacity)) : **found;
+            auto& layer = found == layers.end() ? *layers.emplace_back(std::make_unique<Layer>(id, renderer, capacity, resources->Meshes)) : **found;
             const auto position = std::ranges::upper_bound(layer.Entries, order, {}, &Layer::Entry::Order);
             layer.Entries.insert(position, std::make_unique<Layer::Entry>(producer, layer.Objects, order));
         }

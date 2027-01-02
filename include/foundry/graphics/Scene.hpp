@@ -112,6 +112,9 @@ namespace foundry::graphics
         std::array<InstanceData, 512> Instances; ///< Split larger lists without reordering.
     };
 
+    struct MeshBuffers;
+    struct MeshMaterial;
+    struct MeshPrograms;
     class Provider;
 
     /// Recording-thread scene shared across providers. Each frame has an edit phase and one sealed snapshot.
@@ -124,6 +127,10 @@ namespace foundry::graphics
         /// @param recorder Destination for uploads and batches. Must outlive this scene.
         /// @param matrices Capacity counting one matrix per world and one per joint.
         Scene(host::render::Renderer& recorder, std::uint32_t matrices);
+        /// @param recorder Device receiving draws.
+        /// @param matrices Bounded transform capacity.
+        /// @param programs Shared mesh templates outliving the scene.
+        Scene(host::render::Renderer& recorder, std::uint32_t matrices, MeshPrograms& programs);
         /// Retires storage in recording order after all providers have stopped.
         ~Scene();
 
@@ -167,6 +174,15 @@ namespace foundry::graphics
         /// @param object Live instance of this owner.
         /// @return Failure on stale handles or a sealed scene.
         Result<void> Destroy(Instance object);
+
+        /// Draw with the runtime's built-in materials and motion variants.
+        /// @param view Camera slot in the sealed scene.
+        /// @param mesh Resident interleaved geometry.
+        /// @param material Typed inputs, defined in Mesh.hpp.
+        /// @param sections Ordered sections with owned instances.
+        /// @param bounds Optional world-space spheres in section order.
+        /// @return Failure for unavailable templates, missing resources or invalid scene inputs.
+        Result<void> DrawMesh(std::uint32_t view, const MeshBuffers& mesh, const MeshMaterial& material, std::span<const Section> sections, std::span<const host::render::DrawBounds> bounds = {});
 
         /// Draw an ordered list in the active pass. Consecutive equal sections use instancing.
         /// @param view Slot in the sealed view list.

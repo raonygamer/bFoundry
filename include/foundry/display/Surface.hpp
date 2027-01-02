@@ -1,7 +1,7 @@
 #pragma once
 
 #include <foundry/black/LightVolume.hpp>
-#include <foundry/host/render/DrawTypes.hpp>
+#include <foundry/graphics/Mesh.hpp>
 
 namespace foundry::display
 {
@@ -24,13 +24,11 @@ namespace foundry::display
     FOUNDRY_API VolumeLighting VolumeLight(const black::LightVolume& volume, const black::DrawTransform& transform, const std::array<float, 3>& eye, const float* modulation) noexcept;
 
     /// Fragment parameters for diffuse surfaces. XYZ channels use the same world basis as the scene.
-    struct SurfaceLighting
-    {
-        std::array<float, 4> Tint;   ///< RGB multiplier and alpha rejection threshold.
-        std::array<float, 4> Linear; ///< Linear coefficients and constant term.
-        std::array<float, 4> Square; ///< Squared X, Y and Z terms.
-        std::array<float, 4> Cross;  ///< XY, YZ and ZX terms.
-    };
+    using SurfaceLighting = graphics::Irradiance;
+
+    /// @param flags Title draw flags.
+    /// @return Portable surface state.
+    FOUNDRY_API graphics::MeshState SurfaceState(std::uint8_t flags) noexcept;
 
     static_assert(sizeof(SurfaceLighting) == 64 && offsetof(SurfaceLighting, Cross) == 48);
 

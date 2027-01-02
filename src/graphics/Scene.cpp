@@ -1,3 +1,4 @@
+#include <foundry/graphics/Mesh.hpp>
 #include <foundry/graphics/Scene.hpp>
 
 #include <foundry/host/render/Renderer.hpp>
@@ -47,6 +48,8 @@ namespace foundry::graphics
     /// CPU pose arena and the table banks referenced by the current frame.
     struct Scene::Storage
     {
+        MeshPrograms* Programs = nullptr;                                                           ///< Borrowed from the owning composition.
+        std::array<std::uint64_t, MaxViews> LightVersions = {};                                     ///< Stationary lightmap constants per camera.
         host::render::Renderer& Recorder;                                                           ///< Receives work in title thread order.
         host::render::BufferHandle Table;                                                           ///< One bank for current poses, two when retaining history.
         std::array<host::render::IndexedInstance, host::render::InstanceBatch::Capacity> Instances; ///< Scratch reused after snapshotting each batch.
@@ -202,6 +205,12 @@ namespace foundry::graphics
     {
     }
 
+    Scene::Scene(host::render::Renderer& recorder, std::uint32_t matrices, MeshPrograms& programs) :
+        Scene(recorder, matrices)
+    {
+        storage->Programs = &programs;
+    }
+
     Scene::~Scene()
     {
         storage->Recorder.DestroyBuffer(storage->Table);
@@ -250,6 +259,7 @@ namespace foundry::graphics
                 data.Valid |= 1u << i;
             data.Headers[i] = { camera.Clip, continuous ? old.Clip : camera.Clip };
             data.Versions[i] = 0;
+            data.LightVersions[i] = 0;
             old = camera;
         }
         data.Views = static_cast<std::uint32_t>(cameras.size());
@@ -330,6 +340,93 @@ namespace foundry::graphics
             return std::unexpected(Error::InvalidInstance);
         data.Release(object.Slot);
         return {};
+    }
+
+    void MeshState::Apply(host::render::DrawCall& draw) const noexcept
+    {
+        using namespace host::render;
+        draw.State.DepthWrite = DepthWrite;
+        draw.State.Cull = TwoSided ? CullMode::None : CullMode::Back;
+        auto& blend = draw.Pipeline.Blend;
+        blend = {};
+        if (Blend == MeshBlend::Opaque)
+            return;
+        blend.Enable = true;
+        blend.SourceColor = blend.SourceAlpha = BlendFactor::SourceAlpha;
+        blend.DestinationColor = blend.DestinationAlpha = Blend == MeshBlend::Alpha ? BlendFactor::InverseSourceAlpha : BlendFactor::One;
+        if (Blend == MeshBlend::Subtract)
+            blend.ColorOperation = blend.AlphaOperation = BlendOperation::ReverseSubtract;
+    }
+
+    Result<void> Provider::DrawMesh(std::uint32_t view, const MeshBuffers& mesh, const MeshMaterial& material, std::span<const Section> sections, std::span<const host::render::DrawBounds> bounds)
+    {
+        auto& data = *scene.storage;
+        if (!data.Sealed || !data.Recorder.IsInPass())
+            return std::unexpected(Error::WrongPhase);
+        if (view >= data.Views)
+            return std::unexpected(Error::InvalidView);
+        if (!data.Programs)
+            return std::unexpected(Error::Unsupported);
+        if (!mesh.Vertices.Buffer || !mesh.Indices || sections.empty() || (!material.Base.Texture && !material.Base.Target))
+            return std::unexpected(Error::InvalidBatch);
+
+        const auto& camera = data.Cameras[view];
+        const auto submit = [&](host::render::DrawCall& call, const auto& parameters, std::uint64_t* version = nullptr) -> Result<void>
+        {
+            if (!call.Pipeline.VertexShader || !call.Pipeline.FragmentShader)
+                return std::unexpected(Error::Unsupported);
+            call.State.Viewport = call.State.Scissor = { 0, 0, camera.Size.Width, camera.Size.Height };
+            call.Pipeline.PrimitiveTopology = mesh.Topology;
+            call.VertexBuffers[0] = mesh.Vertices;
+            call.WideIndices = mesh.WideIndices;
+            material.State.Apply(call);
+            call.Textures[0] = material.Base;
+            const auto bytes = std::as_bytes(std::span(&parameters, 1));
+            if (version && !*version)
+                *version = host::support::HashContents(bytes.data(), bytes.size());
+            call.FragmentUniforms = { bytes, version ? *version : 0 };
+            const auto result = Draw(view, call, mesh.Indices, sections, bounds);
+            call.FragmentUniforms = {};
+            return result;
+        };
+
+        struct Mapped
+        {
+            LinearFog Fog;
+            float Value;
+        };
+
+        struct Diffuse
+        {
+            LinearFog Fog;
+            Irradiance Lighting;
+        };
+
+        struct Skin
+        {
+            LinearFog Fog;
+            std::array<float, 4> Cutoff;
+            Irradiance Lighting;
+        };
+
+        static_assert(offsetof(Mapped, Value) == 32 && sizeof(Mapped) == 36);
+        static_assert(offsetof(Diffuse, Lighting) == 32 && offsetof(Skin, Lighting) == 48);
+        auto& programs = *data.Programs;
+        switch (material.Mode)
+        {
+        case Shading::VertexColor:
+            return submit(programs.Color, Mapped{ camera.Fog, material.Lighting.Tint[3] });
+        case Shading::Lightmap:
+            if (!material.Light.Texture && !material.Light.Target)
+                return std::unexpected(Error::InvalidBatch);
+            programs.World.Textures[1] = material.Light;
+            return submit(programs.World, Mapped{ camera.Fog, material.Scroll }, material.Scroll == 0.f ? &data.LightVersions[view] : nullptr);
+        case Shading::Diffuse:
+            return submit(programs.Surface, Diffuse{ camera.Fog, material.Lighting });
+        case Shading::Skinned:
+            return submit(programs.Character, Skin{ camera.Fog, { material.Lighting.Tint[3] }, material.Lighting });
+        }
+        return std::unexpected(Error::InvalidBatch);
     }
 
     Result<void> Provider::Draw(std::uint32_t view, const host::render::DrawCall& state, host::render::BufferHandle indices, std::span<const Section> sections, std::span<const host::render::DrawBounds> bounds)

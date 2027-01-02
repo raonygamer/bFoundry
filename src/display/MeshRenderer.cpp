@@ -9,7 +9,7 @@
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
 #include <foundry/display/Surface.hpp>
-#include <foundry/host/support/ContentHash.hpp>
+#include <foundry/graphics/Mesh.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -104,39 +104,6 @@ namespace foundry::display
             }
         };
 
-        /// Shared material block for World.vert and World.frag.
-        struct WorldParameters
-        {
-            graphics::LinearFog Fog; ///< Camera atmosphere.
-            float Scroll;            ///< Signed offset of the detail image.
-        };
-
-        static_assert(offsetof(WorldParameters, Scroll) == 32 && sizeof(WorldParameters) == 36);
-
-        /// Fragment blocks shared with Color.frag and Surface.frag.
-        struct ColorParameters
-        {
-            graphics::LinearFog Fog; ///< Current view atmosphere.
-            float Cutoff;            ///< Alpha rejection threshold.
-        };
-
-        /// Shared skin lighting and vertex-colour fragment inputs.
-        struct CharacterParameters
-        {
-            graphics::LinearFog Fog;     ///< Same prefix as the vertex-colour fragment material.
-            std::array<float, 4> Cutoff; ///< Alpha threshold in the first component.
-            SurfaceLighting Lighting;    ///< Transformed before interpolation by the skin vertex shader.
-        };
-
-        static_assert(offsetof(CharacterParameters, Cutoff) == 32 && offsetof(CharacterParameters, Lighting) == 48);
-
-        /// Per-view and per-material parameters in the lit fragment shader.
-        struct LitParameters
-        {
-            graphics::LinearFog Fog;  ///< Current view atmosphere.
-            SurfaceLighting Lighting; ///< Irradiance and tint of this object.
-        };
-
         /// Fog in the fragment stage followed by the vertex block in Reflection.glsl.
         struct ReflectionParameters
         {
@@ -157,7 +124,6 @@ namespace foundry::display
         };
 
         static_assert(offsetof(VolumeParameters, Cutoff) == 48);
-        static_assert(offsetof(ColorParameters, Cutoff) == 32 && offsetof(LitParameters, Lighting) == 32);
 
         /// A prepared draw with no borrowed references to the scene provider.
         struct Submission
@@ -220,11 +186,11 @@ namespace foundry::display
             {
             case 0:
             case 15: // USA 0x171290 selects the same shaders and texture layout as 0x1712F0.
-                return &Programs.Color;
+                return &Programs.Meshes.Color;
             case 1:
-                return &Programs.World;
+                return &Programs.Meshes.World;
             case 2:
-                return &Programs.Surface;
+                return &Programs.Meshes.Surface;
             case 4:
                 return &Programs.Reflective;
             case 8:
@@ -455,7 +421,7 @@ namespace foundry::display
             const auto kind = entry.Material->Kind;
             if (kind != 5 && kind != 7)
                 continue;
-            auto& draw = kind == 5 ? data.Programs.Character : data.Programs.WeaponDraw;
+            auto& draw = kind == 5 ? data.Programs.Meshes.Character : data.Programs.WeaponDraw;
             if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
                 continue;
             const auto& mesh = *entry.Mesh;
@@ -540,17 +506,10 @@ namespace foundry::display
         constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
         VolumeParameters volume;
-        LitParameters lit = { view.Fog, {} };
-        CharacterParameters character = { view.Fog, {}, {} };
-        ColorParameters color = { view.Fog, 0.f };
+        graphics::MeshMaterial shared;
         ReflectionParameters reflection = { view.Fog, {}, { data.Eye[0], data.Eye[1], data.Eye[2], 0.f }, {} };
         render::TextureBinding environment;
         bool resolved = false;
-        // The common stationary case shares one version across adjacent strips.
-        const WorldParameters stationary = { view.Fog, 0.f };
-        const auto bytes = std::as_bytes(std::span(&stationary, 1));
-        const render::UniformData world = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
-        WorldParameters moving = stationary;
 
         struct GlossParameters
         {
@@ -566,14 +525,43 @@ namespace foundry::display
         {
             auto& draw = item.Draw;
             const auto& material = *item.Entry.Material;
+            if (material.Kind == 0 || material.Kind == 15 || material.Kind == 1 || material.Kind == 2 || material.Kind == 5)
+            {
+                shared.Base = item.Base;
+                shared.Light = item.Light;
+                shared.State = SurfaceState(material.Flags);
+                if (material.Kind == 1)
+                {
+                    shared.Mode = graphics::Shading::Lightmap;
+                    const auto mapping = item.Entry.Parameters.As<const black::WorldMapping>();
+                    shared.Scroll = mapping && mapping->Scroll ? WorldScroll(mapping->Scroll, frame) : 0.f;
+                }
+                else if (material.Kind == 2)
+                {
+                    shared.Mode = graphics::Shading::Diffuse;
+                    shared.Lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
+                }
+                else if (material.Kind == 5)
+                {
+                    // USA 0x173257 copies the mesh frame before 0x16F38F rotates its light.
+                    // USA 0x16F394 applies the firing override in skin space.
+                    const auto light = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
+                    shared.Mode = graphics::Shading::Skinned;
+                    shared.Lighting = data.Illuminated ? WeaponLight(light, *item.Entry.Transform, true) : SkinLight(light, *item.Entry.Transform);
+                }
+                else
+                {
+                    shared.Mode = graphics::Shading::VertexColor;
+                    shared.Lighting.Tint[3] = SurfaceCutoff(material.Flags);
+                }
+                const auto count = data.Meshes.Record(owner, item.Object, *item.Entry.Mesh, shared);
+                submitted += count;
+                batches += count != 0;
+                continue;
+            }
             draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
             SetSurfaceState(draw, material.Flags);
-            if (material.Kind == 0 || material.Kind == 15)
-            {
-                color.Cutoff = SurfaceCutoff(material.Flags);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };
-            }
-            else if (material.Kind == 8)
+            if (material.Kind == 8)
             {
                 const auto& mapped = *item.Entry.Material.As<const black::GlossMaterial>();
                 auto& slot = draw.Textures[2];
@@ -608,31 +596,6 @@ namespace foundry::display
                     reflection.Lighting = light;
                 }
                 draw.FragmentUniforms = { std::as_bytes(std::span(&reflection, 1)) };
-            }
-            else if (material.Kind == 5)
-            {
-                // USA 0x173257 copies the mesh frame before 0x16F38F rotates its light.
-                // 0x16F394 applies the same firing override as the reflective skin material.
-                const auto light = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
-                character.Lighting = data.Illuminated ? WeaponLight(light, *item.Entry.Transform, true) : SkinLight(light, *item.Entry.Transform);
-                character.Cutoff[0] = light.Tint[3];
-                draw.FragmentUniforms = { std::as_bytes(std::span(&character, 1)) };
-            }
-            else if (material.Kind == 2)
-            {
-                lit.Lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&lit, 1)) };
-            }
-            else
-            {
-                const auto mapping = item.Entry.Parameters.As<const black::WorldMapping>();
-                if (mapping && mapping->Scroll)
-                {
-                    moving.Scroll = WorldScroll(mapping->Scroll, frame);
-                    draw.FragmentUniforms = { std::as_bytes(std::span(&moving, 1)) };
-                }
-                else
-                    draw.FragmentUniforms = world;
             }
             draw.Textures[0] = item.Base;
             draw.Textures[1] = material.Kind == 4 || material.Kind == 7 ? environment : item.Light;

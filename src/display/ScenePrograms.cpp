@@ -6,11 +6,14 @@
 #include <foundry/display/Surface.hpp>
 #include <foundry/graphics/Shader.hpp>
 
+#include <type_traits>
+
 namespace foundry::display
 {
     namespace render = host::render;
 
-    ScenePrograms::ScenePrograms(host::render::Renderer& renderer, const runner::package::Path& shaders) :
+    ScenePrograms::ScenePrograms(host::render::Renderer& renderer, const runner::package::Path& shaders, graphics::MeshPrograms& meshes) :
+        Meshes(meshes),
         recorder(renderer)
     {
         const auto load = [&](render::ShaderStage stage, const char* file)
@@ -44,20 +47,20 @@ namespace foundry::display
         setup(Reflective, vertex("Reflect.vert.spv"), WeaponDraw.Pipeline.FragmentShader);
         setup(Water, vertex("Water.vert.spv"), fragment("Water.frag.spv"));
         setup(Gloss, vertex("Gloss.vert.spv"), fragment("Gloss.frag.spv"));
-        setup(World, vertex("World.vert.spv"), fragment("World.frag.spv"));
-        setup(Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
+        setup(Meshes.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
+        setup(Meshes.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
         setup(Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
-        setup(Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
-        setup(Character, vertex("Character.vert.spv"), Color.Pipeline.FragmentShader);
+        setup(Meshes.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
+        setup(Meshes.Character, vertex("Character.vert.spv"), Meshes.Color.Pipeline.FragmentShader);
         if (recorder.GetCapabilities().Velocity)
         {
-            World.Velocity = { vertex("WorldVelocity.vert.spv"), fragment("WorldVelocity.frag.spv") };
+            Meshes.World.Velocity = { vertex("WorldVelocity.vert.spv"), fragment("WorldVelocity.frag.spv") };
             Gloss.Velocity = { vertex("GlossVelocity.vert.spv"), fragment("GlossVelocity.frag.spv") };
-            Color.Velocity = { vertex("ColorVelocity.vert.spv"), fragment("ColorVelocity.frag.spv") };
-            Surface.Velocity = { vertex("SurfaceVelocity.vert.spv"), fragment("SurfaceVelocity.frag.spv") };
+            Meshes.Color.Velocity = { vertex("ColorVelocity.vert.spv"), fragment("ColorVelocity.frag.spv") };
+            Meshes.Surface.Velocity = { vertex("SurfaceVelocity.vert.spv"), fragment("SurfaceVelocity.frag.spv") };
             WeaponDraw.Velocity = { vertex("SkinVelocity.vert.spv"), fragment("ReflectVelocity.frag.spv") };
             Reflective.Velocity = { vertex("ReflectVelocity.vert.spv"), WeaponDraw.Velocity.Fragment };
-            Character.Velocity = { vertex("CharacterVelocity.vert.spv"), Color.Velocity.Fragment };
+            Meshes.Character.Velocity = { vertex("CharacterVelocity.vert.spv"), Meshes.Color.Velocity.Fragment };
         }
         setup(Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
         setup(Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));
@@ -86,8 +89,8 @@ namespace foundry::display
         // USA 0x17705D enables depth writes, disables culling and selects source alpha blending.
         SetSurfaceState(Ground, 0x12);
         SetSkinLayout(WeaponDraw.Pipeline);
-        SetSkinLayout(Character.Pipeline);
-        auto& layout = World.Pipeline;
+        SetSkinLayout(Meshes.Character.Pipeline);
+        auto& layout = Meshes.World.Pipeline;
         auto& volume = Volume.Pipeline;
         using black::LightVolumeVertex;
         volume.BindingCount = 1;
@@ -96,14 +99,18 @@ namespace foundry::display
         volume.Attributes[0] = { 0, 0, { render::VertexComponent::Float32, 3 }, offsetof(LightVolumeVertex, Position) };
         volume.Attributes[1] = { 1, 0, { render::VertexComponent::UInt32, 1 }, offsetof(LightVolumeVertex, Normal) };
         volume.Attributes[2] = { 2, 0, { render::VertexComponent::UNorm8BGRA, 4 }, offsetof(LightVolumeVertex, Tint) };
-        using black::WorldVertex;
+        static_assert(std::is_layout_compatible_v<black::WorldVertex, graphics::LightmapVertex>);
+        static_assert(std::is_layout_compatible_v<black::SurfaceVertex, graphics::ColorVertex>);
+        static_assert(std::is_layout_compatible_v<black::SurfaceVertex, graphics::LitVertex>);
+        static_assert(std::is_layout_compatible_v<black::SkinVertex, graphics::SkinVertex>);
+        using graphics::LightmapVertex;
         using render::VertexComponent;
         layout.BindingCount = 1;
-        layout.Bindings[0].Stride = sizeof(WorldVertex);
+        layout.Bindings[0].Stride = sizeof(LightmapVertex);
         layout.AttributeCount = 3;
-        layout.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(WorldVertex, Position) };
-        layout.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, UV) };
-        layout.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, LightUV) };
+        layout.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(LightmapVertex, Position) };
+        layout.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(LightmapVertex, UV) };
+        layout.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(LightmapVertex, LightUV) };
         using black::GlossVertex;
         auto& gloss = Gloss.Pipeline;
         gloss.BindingCount = 1;
@@ -113,9 +120,9 @@ namespace foundry::display
         gloss.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, UV) };
         gloss.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, LightUV) };
         using black::SurfaceVertex;
-        for (auto* pipeline : { &Color.Pipeline, &Surface.Pipeline, &Reflective.Pipeline })
+        for (auto* pipeline : { &Meshes.Color.Pipeline, &Meshes.Surface.Pipeline, &Reflective.Pipeline })
         {
-            const bool tint = pipeline == &Color.Pipeline;
+            const bool tint = pipeline == &Meshes.Color.Pipeline;
             pipeline->BindingCount = 1;
             pipeline->Bindings[0].Stride = sizeof(SurfaceVertex);
             pipeline->AttributeCount = 3;
@@ -127,8 +134,8 @@ namespace foundry::display
         water.Pipeline.BindingCount = 1;
         water.Pipeline.Bindings[0].Stride = sizeof(SurfaceVertex);
         water.Pipeline.AttributeCount = 2;
-        water.Pipeline.Attributes[0] = Color.Pipeline.Attributes[0];
-        water.Pipeline.Attributes[1] = Color.Pipeline.Attributes[2];
+        water.Pipeline.Attributes[0] = Meshes.Color.Pipeline.Attributes[0];
+        water.Pipeline.Attributes[1] = Meshes.Color.Pipeline.Attributes[2];
         water.Textures[0].Sampler.U = water.Textures[0].Sampler.V = render::AddressMode::ClampToEdge;
         water.State.Cull = render::CullMode::None;
     }

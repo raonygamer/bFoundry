@@ -72,6 +72,39 @@ BLACK and mod producers use [Provider::Draw](../src/graphics/Scene.cpp). The sce
 
 [Renderer::DrawInstances](../src/host/render/Renderer.cpp) snapshots the records, state and optional visibility inputs before returning. Playback appends the shader words to the header and builds the indexed ranges in reusable batch scratch. Each new packed block is unversioned because two draws can share a header and have different instance data. Equal geometry merges only across adjacent instances without per-instance bounds. Synchronous mode performs the same packing inline. Guest addresses and provider callbacks stay on the recording side.
 
+### Built-in mesh materials
+
+Mod API 93 exposes the same four [mesh materials](../include/foundry/graphics/Mesh.hpp) used by BLACK's scene lists. Register a [producer](../include/foundry/graphics/Composition.hpp) for each desired view. Keep the vertex buffer, index buffer and texture resident across pictures. Spawn the instance through the view's provider in `Prepare`, update its pose when it moves and pass that same provider and instance to the draw in `Record`.
+
+```cpp
+#include <foundry/graphics/Mesh.hpp>
+#include <foundry/graphics/Scene.hpp>
+
+namespace graphics = foundry::graphics;
+namespace render = foundry::host::render;
+
+graphics::Result<void> DrawProp(graphics::Provider& owner, graphics::Instance object,
+                               const graphics::MeshBuffers& buffers, render::TextureHandle image,
+                               std::uint32_t indexCount)
+{
+    graphics::MeshMaterial material;
+    material.Base.Texture = image;
+    const graphics::Section sections[] = { { object, indexCount } };
+    return owner.DrawMesh(0, buffers, material, sections);
+}
+```
+
+The example uses `LitVertex`, neutral diffuse lighting, opaque blending, back-face culling and depth writes. A default `MeshBuffers` describes 16-bit triangle indices. Set `WideIndices` for 32-bit data and `Topology` for strips. A section's first index counts elements. Its base vertex is signed. Submit compatible sections together in draw order. Optional bounds follow the same visibility rules as custom draws.
+
+| Shading | Interleaved stream | Inputs beyond position and diffuse UV |
+| --- | --- | --- |
+| `Diffuse` | `LitVertex` | Signed normalized 11/11/10 normal and world-space irradiance |
+| `Skinned` | `SkinVertex` | Packed normal, four normalized byte weights, four joint row offsets and skin-space irradiance. Each offset is three times the joint index in the pose palette |
+| `VertexColor` | `ColorVertex` | Normalized BGRA tint. RGB is multiplied by one half |
+| `Lightmap` | `LightmapVertex` | Second UV and `Light` binding. RGB is subtracted from the base before multiplying by light alpha. `Scroll` offsets both base coordinates |
+
+The runtime selects the offline shaders, fills camera, fog and instance data, and emits motion for views that request it. `State` controls blending, culling and depth writes. The fourth tint component sets the alpha cutoff for all modes except lightmaps. Release buffers and images through the recorder after the last submission. The runtime owns the programs. A standalone scene constructed without programs returns `Error::Unsupported` from `DrawMesh`. Use `Provider::Draw` for custom shaders and layouts.
+
 ### Indexed visibility
 
 Mod ABI 90 adds optional [bounds](../include/foundry/host/render/DrawTypes.hpp) to indexed batches. Rebuild modules against this SDK. For a list whose visibility is already known, omit bounds. BLACK uses this path for its existing visible lists. Otherwise pass one world-space sphere per section to [Provider::Draw](../include/foundry/graphics/Scene.hpp). Include animation and displacement in the radius. A negative radius keeps a range unconditionally. The shared scene builds inward-facing planes from the sealed projection. The lower-level recorder also accepts a caller-supplied frustum. It snapshots the planes and bounds alongside the ranges for threaded playback.
@@ -82,7 +115,7 @@ On an RX 7600 an offscreen test drew 193 overlapping ranges. A visible and a tan
 
 ### Registering scene filters
 
-Use mod ABI 92 and rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+Use mod ABI 93 and rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
 
 The scene publishes colour after `Sky`, `World`, `Viewmodel`, `Characters`, `Translucent`, `Decals`, `Casings`, `LateWorld`, `Glass`, `Sparks`, `Tracers`, `Particles`, `CompositeGlow`, `CameraBlur`, `MuzzleFlash` and `ScreenTint`. A dependency on `Viewmodel` follows the weapon between the normal and focused schedules. Secondary cameras, reduced emission targets, conditional water and shadow work, repeated grass submissions and the interface have different attachment or execution lifetimes.
 

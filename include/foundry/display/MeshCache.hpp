@@ -26,6 +26,12 @@ namespace foundry::display
         /// @param draw Configured material, updated with stream zero.
         /// @return Number of submitted strips, zero on an invalid binding or a rejected batch.
         std::size_t Record(graphics::Provider& owner, graphics::Instance object, const black::DrawMesh& mesh, host::render::DrawCall& draw);
+        /// @param owner Provider for the active scene.
+        /// @param object Instance bound to these strips.
+        /// @param mesh Resident title mesh.
+        /// @param material Built-in material with its image bindings.
+        /// @return Number of submitted strips, zero on rejection.
+        std::size_t Record(graphics::Provider& owner, graphics::Instance object, const black::DrawMesh& mesh, const graphics::MeshMaterial& material);
         /// @param mesh World-space geometry with no scene instance.
         /// @param draw Configured material, updated with stream zero.
         /// @return Number of submitted strips, zero on an invalid binding.
@@ -43,9 +49,14 @@ namespace foundry::display
         struct Entry;
         /// @param mesh Borrowed title mesh.
         /// @param count Prefix of the strip list to prepare.
-        /// @param draw Material receiving the vertex binding.
+        /// @param vertices Receives the resident stream.
         /// @return Resident entry or null when no drawable sections remain.
-        Entry* Bind(const black::DrawMesh& mesh, std::int32_t count, host::render::DrawCall& draw);
+        Entry* Bind(const black::DrawMesh& mesh, std::int32_t count, host::render::VertexBufferRange& vertices);
+        /// @param object Instance for every visible strip.
+        /// @param mesh Source mesh.
+        /// @param vertices Receives the resident stream.
+        /// @return Entry and prepared sections, or null on failure.
+        const Entry* Prepare(graphics::Instance object, const black::DrawMesh& mesh, host::render::VertexBufferRange& vertices);
 
         host::render::Renderer& recorder;                                         ///< Device owning geometry.
         host::support::MemoryWatch& watch;                                        ///< Shared write observations.

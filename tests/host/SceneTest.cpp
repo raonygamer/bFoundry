@@ -1,5 +1,6 @@
 #include "Check.hpp"
 
+#include <foundry/graphics/Mesh.hpp>
 #include <foundry/graphics/Scene.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
@@ -15,6 +16,10 @@ namespace foundry::host::tests
         /// Playback snapshots for an instance batch.
         struct Submission
         {
+            render::ShaderHandle Vertex;                   ///< Selected shader.
+            bool Blend = false;                            ///< Blend enable for the section.
+            bool DepthWrite = false;                       ///< Depth write for the section.
+            std::vector<std::byte> Fragment;               ///< Copied material block.
             graphics::Projection Previous;                 ///< Previous view projection read by the shader.
             std::vector<graphics::InstanceData> Instances; ///< Addressed prefix of the uniform block.
             std::vector<render::DrawBounds> Bounds;        ///< Copied visibility inputs.
@@ -61,6 +66,11 @@ namespace foundry::host::tests
                 if (!call.VertexStorage || bytes.size() < offsetof(graphics::SceneUniforms, Instances))
                     return;
                 auto& snapshot = Batches.emplace_back();
+                snapshot.Vertex = call.Pipeline.VertexShader;
+                snapshot.Blend = call.Pipeline.Blend.Enable;
+                snapshot.DepthWrite = call.State.DepthWrite;
+                const auto fragment = call.FragmentUniforms.Bytes;
+                snapshot.Fragment.assign(fragment.begin(), fragment.end());
                 std::memcpy(&snapshot.Previous, bytes.data() + offsetof(graphics::SceneUniforms, PreviousClip), sizeof(snapshot.Previous));
                 const auto refs = bytes.subspan(offsetof(graphics::SceneUniforms, Instances));
                 snapshot.Instances.resize(refs.size() / sizeof(graphics::InstanceData));
@@ -69,6 +79,69 @@ namespace foundry::host::tests
                 snapshot.Bounds.assign(indexed.Bounds.begin(), indexed.Bounds.end());
             }
         };
+
+        /// Every material takes fog from the sealed view and replaces the previous producer's state.
+        const TestCase MeshRecording("Shared materials across scene producers", []
+        {
+            using namespace graphics;
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<SceneRecorder>();
+                const auto* log = backend.get();
+                render::Renderer renderer(std::move(backend), threaded);
+                MeshPrograms programs;
+                Scene scene(renderer, 8, programs);
+                Provider title(scene);
+                Provider extension(scene);
+                Affine bone;
+                const Section rigid[] = { { title.Spawn({}).value(), 3 } };
+                const Section animated[] = { { extension.Spawn({ .Skin = std::span(&bone, 1) }).value(), 3 } };
+                View view{ 1, { 64, 64 } };
+                view.Fog.Opacity = 0.75f;
+                const MeshBuffers mesh{ { { 4 } }, { 5 } };
+                MeshMaterial material;
+                material.Base.Texture = { 6 };
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid).error() == Error::WrongPhase);
+                RUNNER_CHECK(scene.Seal(std::span(&view, 1), false));
+                renderer.BeginPass({ 1 }, { 2 }, view.Size, false);
+                RUNNER_CHECK(title.DrawMesh(1, mesh, material, rigid).error() == Error::InvalidView);
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid).error() == Error::Unsupported);
+                std::uint32_t id = 0;
+                for (auto* program : { &programs.Surface, &programs.World, &programs.Character, &programs.Color })
+                {
+                    program->Pipeline.VertexShader = { ++id };
+                    program->Pipeline.FragmentShader = { 5 };
+                }
+                RUNNER_CHECK(title.DrawMesh(0, mesh, {}, rigid).error() == Error::InvalidBatch);
+                material.State = { MeshBlend::Alpha, false, true };
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid));
+                material.State = {};
+                material.Mode = Shading::Lightmap;
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid).error() == Error::InvalidBatch);
+                material.Light.Texture = { 7 };
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid));
+                material.Mode = Shading::Skinned;
+                RUNNER_CHECK(extension.DrawMesh(0, mesh, material, animated));
+                material.Mode = Shading::VertexColor;
+                RUNNER_CHECK(title.DrawMesh(0, mesh, material, rigid));
+                material.Mode = Shading::Diffuse;
+                RUNNER_CHECK(extension.DrawMesh(0, mesh, material, animated));
+                renderer.Present({ 1 }, view.Size, render::Format::BGRA8);
+                scene.EndFrame();
+                renderer.Finish();
+                constexpr std::size_t BlockSizes[] = { 96, 36, 112, 36, 96 };
+                RUNNER_CHECK(log->Batches.size() == std::size(BlockSizes));
+                for (std::size_t i = 0; i < std::size(BlockSizes); ++i)
+                {
+                    const auto& batch = log->Batches[i];
+                    RUNNER_CHECK(batch.Vertex.Value == i % 4 + 1);
+                    RUNNER_CHECK(batch.Blend == (i == 0));
+                    RUNNER_CHECK(batch.DepthWrite == (i != 0));
+                    RUNNER_CHECK(batch.Fragment.size() == BlockSizes[i]);
+                    RUNNER_CHECK(std::memcmp(batch.Fragment.data(), &view.Fog, sizeof(view.Fog)) == 0);
+                }
+            }
+        });
 
         /// Coalesced edits, consecutive views and multiple passes resolve the last rendered pose.
         const TestCase SceneHistory("Scene history follows rendered poses and individual views", []

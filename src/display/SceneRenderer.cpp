@@ -118,7 +118,7 @@ namespace foundry::display
             Meshes(Recorder, Watch),
             Images(Recorder, Watch),
             Interface(Recorder, Images),
-            Programs(Recorder, shaders),
+            Programs(Recorder, shaders, composition.GetMeshPrograms()),
             Geometry(Recorder, composition, Images, Meshes, Programs, Fog),
             Dome(Recorder),
             Impacts(Recorder),

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/host/render/DrawTypes.hpp>
+#include <foundry/graphics/Mesh.hpp>
 
 #include <runner/package/Path.hpp>
 
@@ -20,12 +20,14 @@ namespace foundry::display
     public:
         /// @param renderer Recorder owning the modules.
         /// @param shaders Package directory with precompiled stages.
-        ScenePrograms(host::render::Renderer& renderer, const runner::package::Path& shaders);
+        /// @param meshes Shared templates initialized before scene registration.
+        ScenePrograms(host::render::Renderer& renderer, const runner::package::Path& shaders, graphics::MeshPrograms& meshes);
         /// Retire each module exactly once, including stages shared between layouts.
         ~ScenePrograms();
         ScenePrograms(const ScenePrograms&) = delete;
         ScenePrograms& operator=(const ScenePrograms&) = delete;
 
+        graphics::MeshPrograms& Meshes;        ///< Shared shader templates for mesh producers.
         host::render::DrawCall Water;          ///< Projected reflection and optional caustics.
         host::render::DrawCall Sky;            ///< Procedural sky pipeline.
         host::render::DrawCall Shadows;        ///< Shared contact projection pipeline.
@@ -39,12 +41,8 @@ namespace foundry::display
         host::render::DrawCall Ground;         ///< Ground-cover pipeline.
         host::render::DrawCall Reflective;     ///< Rigid surface with the weapon reflection map.
         host::render::DrawCall WeaponDraw;     ///< First-person skin.
-        host::render::DrawCall Character;      ///< Animated lit mesh.
-        host::render::DrawCall Color;          ///< Rigid vertex-coloured mesh.
         host::render::DrawCall Volume;         ///< Untextured light volume.
-        host::render::DrawCall Surface;        ///< Rigid lit mesh.
         host::render::DrawCall Gloss;          ///< Lightmapped geometry with a projected highlight.
-        host::render::DrawCall World;          ///< Pipeline for lightmapped world geometry.
 
     private:
         host::render::Renderer& recorder;                ///< Device outliving the programs.

@@ -89,21 +89,28 @@ namespace foundry::display
         return result;
     }
 
+    graphics::MeshState SurfaceState(std::uint8_t flags) noexcept
+    {
+        using graphics::MeshBlend;
+        // USA 0x172EB0 selects depth writes and clockwise face rejection before material dispatch.
+        auto blend = MeshBlend::Opaque;
+        switch (flags & 0xE)
+        {
+        case 2:
+            blend = MeshBlend::Alpha;
+            break;
+        case 4:
+            blend = MeshBlend::Add;
+            break;
+        case 8:
+            blend = MeshBlend::Subtract;
+            break;
+        }
+        return { blend, !(flags & 1), bool(flags & 0x10) };
+    }
+
     void SetSurfaceState(host::render::DrawCall& draw, std::uint8_t flags) noexcept
     {
-        using namespace host::render;
-        // USA 0x172EB0 selects depth writes and clockwise face rejection before material dispatch.
-        draw.State.DepthWrite = !(flags & 1);
-        draw.State.Cull = flags & 0x10 ? CullMode::None : CullMode::Back;
-        auto& blend = draw.Pipeline.Blend;
-        blend = {};
-        const auto mode = flags & 0xE;
-        if (mode != 2 && mode != 4 && mode != 8)
-            return;
-        blend.Enable = true;
-        blend.SourceColor = blend.SourceAlpha = BlendFactor::SourceAlpha;
-        blend.DestinationColor = blend.DestinationAlpha = mode == 2 ? BlendFactor::InverseSourceAlpha : BlendFactor::One;
-        if (mode == 8)
-            blend.ColorOperation = blend.AlphaOperation = BlendOperation::ReverseSubtract;
+        SurfaceState(flags).Apply(draw);
     }
 }

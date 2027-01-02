@@ -1,6 +1,7 @@
 #include <foundry/display/MeshCache.hpp>
 
 #include <foundry/black/DrawMesh.hpp>
+#include <foundry/graphics/Mesh.hpp>
 #include <foundry/host/support/ContentHash.hpp>
 
 #include <algorithm>
@@ -174,7 +175,7 @@ namespace foundry::display
 
     MeshCache::~MeshCache() = default;
 
-    MeshCache::Entry* MeshCache::Bind(const black::DrawMesh& mesh, std::int32_t count, host::render::DrawCall& draw)
+    MeshCache::Entry* MeshCache::Bind(const black::DrawMesh& mesh, std::int32_t count, host::render::VertexBufferRange& vertices)
     {
         const auto address = mesh.Strips.GetAddress();
         if (count <= 0 || !mesh.Stride || !Physical(address, count * sizeof(black::DrawStrip)))
@@ -184,25 +185,44 @@ namespace foundry::display
             entry = std::make_unique<Entry>(recorder);
         if (!entry->Prepare(watch, mesh, { mesh.Strips.Get(), static_cast<std::size_t>(count) }))
             return nullptr;
-        draw.VertexBuffers[0].Buffer = entry->Vertices.Handle;
+        vertices = { entry->Vertices.Handle };
         return entry.get();
     }
 
-    std::size_t MeshCache::Record(graphics::Provider& owner, graphics::Instance object, const black::DrawMesh& mesh, host::render::DrawCall& draw)
+    const MeshCache::Entry* MeshCache::Prepare(graphics::Instance object, const black::DrawMesh& mesh, host::render::VertexBufferRange& vertices)
     {
-        const auto* entry = Bind(mesh, mesh.Count, draw);
+        const auto* entry = Bind(mesh, mesh.Count, vertices);
         if (!entry)
-            return 0;
+            return nullptr;
         sections.clear();
         for (const auto& strip : entry->Strips)
             if (strip.Count)
                 sections.push_back({ object, strip.Count, strip.Offset, entry->Base });
+        return entry;
+    }
+
+    std::size_t MeshCache::Record(graphics::Provider& owner, graphics::Instance object, const black::DrawMesh& mesh, const graphics::MeshMaterial& material)
+    {
+        graphics::MeshBuffers buffers;
+        const auto* entry = Prepare(object, mesh, buffers.Vertices);
+        if (!entry)
+            return 0;
+        buffers.Indices = entry->Indices.Handle;
+        buffers.Topology = render::Topology::TriangleStrip;
+        return owner.DrawMesh(0, buffers, material, sections) ? sections.size() : 0;
+    }
+
+    std::size_t MeshCache::Record(graphics::Provider& owner, graphics::Instance object, const black::DrawMesh& mesh, host::render::DrawCall& draw)
+    {
+        const auto* entry = Prepare(object, mesh, draw.VertexBuffers[0]);
+        if (!entry)
+            return 0;
         return owner.Draw(0, draw, entry->Indices.Handle, sections) ? sections.size() : 0;
     }
 
     std::size_t MeshCache::Record(const black::DrawMesh& mesh, host::render::DrawCall& draw)
     {
-        const auto* entry = Bind(mesh, mesh.Count, draw);
+        const auto* entry = Bind(mesh, mesh.Count, draw.VertexBuffers[0]);
         if (!entry)
             return 0;
         ranges.clear();
@@ -217,7 +237,7 @@ namespace foundry::display
     {
         if (!field.Definition || field.Definition->Count < 1 || field.Definition->Stride != sizeof(black::GrassVertex))
             return 0;
-        auto* entry = Bind(*field.Definition, 1, draw);
+        auto* entry = Bind(*field.Definition, 1, draw.VertexBuffers[0]);
         if (!entry)
             return 0;
         if (!entry->Cover)
