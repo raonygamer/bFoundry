@@ -351,10 +351,10 @@ namespace foundry::host::render
             return;
         if (indexed.Buffer)
         {
-            if (indexed.Ranges.empty() || !call.Indices.empty() || !GetCapabilities().Buffers)
+            if (indexed.Ranges.empty() || !indexed.HasValidBounds() || !call.Indices.empty() || !GetCapabilities().Buffers)
                 return;
         }
-        else if (call.Count == 0 || !indexed.Ranges.empty())
+        else if (call.Count == 0 || !indexed.Ranges.empty() || indexed.Camera || !indexed.Bounds.empty())
         {
             return;
         }
@@ -402,6 +402,13 @@ namespace foundry::host::render
         {
             const auto bytes = Copy(std::as_bytes(indexed.Ranges));
             sections.Ranges = { reinterpret_cast<const IndexedDraw*>(bytes.data()), indexed.Ranges.size() };
+            if (indexed.Camera)
+            {
+                const auto camera = Copy(std::as_bytes(std::span(indexed.Camera, 1)));
+                sections.Camera = reinterpret_cast<const Frustum*>(camera.data());
+                const auto bounds = Copy(std::as_bytes(indexed.Bounds));
+                sections.Bounds = { reinterpret_cast<const DrawBounds*>(bounds.data()), indexed.Bounds.size() };
+            }
         }
         Emplace<DrawCommand>(batch->Draws.size() - 1, sections);
     }

@@ -51,6 +51,7 @@ target_sources(bFoundry PRIVATE
     src/host/platform/Window.cpp
     src/host/render/DirectOutput.cpp
     src/host/render/FrameSurface.cpp
+    src/host/render/Frustum.cpp
     src/host/render/Renderer.cpp
     src/host/render/RendererFactory.cpp
     src/host/render/null/NullRenderer.cpp
@@ -61,6 +62,7 @@ target_sources(bFoundry PRIVATE
     src/host/render/vulkan/VulkanPipelines.cpp
     src/host/render/vulkan/VulkanRenderer.cpp
     src/host/render/vulkan/VulkanResources.cpp
+    src/host/render/vulkan/VulkanVisibility.cpp
     src/host/support/ByteArena.cpp
     src/host/xinput/XInput.cpp
 
@@ -97,5 +99,5 @@ if(NOT ANDROID)
 endif()
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
-    set_source_files_properties(src/host/render/vulkan/VulkanDraw.cpp src/host/render/vulkan/VulkanPipelines.cpp src/host/render/vulkan/VulkanRenderer.cpp src/host/render/vulkan/VulkanResources.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
+    set_source_files_properties(src/host/render/vulkan/VulkanDraw.cpp src/host/render/vulkan/VulkanPipelines.cpp src/host/render/vulkan/VulkanRenderer.cpp src/host/render/vulkan/VulkanResources.cpp src/host/render/vulkan/VulkanVisibility.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
 endif()

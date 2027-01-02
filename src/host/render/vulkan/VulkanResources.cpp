@@ -296,7 +296,7 @@ namespace foundry::host::render
         const VkBufferCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .size = block.Size,
-            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
         if (const VkResult result = vk.CreateBuffer(device, &info, nullptr, &block.Buffer); result != VK_SUCCESS)
@@ -347,6 +347,17 @@ namespace foundry::host::render
             return;
         }
         shaders.insert_or_assign(handle.Value, shader);
+        if (stage == ShaderStage::Visibility)
+        {
+            if (!visibilityShader && capabilities.Compute && indirectLimit)
+            {
+                if (CreateVisibility(shader))
+                    visibilityShader = handle;
+                else
+                    runner::LogLine("vulkan: visibility pipeline unavailable, using playback culling");
+            }
+            return;
+        }
         pipelines->AddShader(handle, shader, module, stage);
     }
 
@@ -363,6 +374,18 @@ namespace foundry::host::render
         const auto it = shaders.find(handle.Value);
         if (it == shaders.end())
         {
+            return;
+        }
+        if (handle == visibilityShader)
+        {
+            Defer([this, kernel = visibilityPipeline, module = it->second]
+            {
+                vulkan->DestroyPipeline(device, kernel, nullptr);
+                vulkan->DestroyShaderModule(device, module, nullptr);
+            });
+            visibilityShader = {};
+            visibilityPipeline = VK_NULL_HANDLE;
+            shaders.erase(it);
             return;
         }
         // Pipelines made from it go with it.

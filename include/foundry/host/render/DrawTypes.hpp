@@ -32,8 +32,9 @@ namespace foundry::host::render
     /// Pipeline stage that executes a shader module.
     enum class ShaderStage : std::uint8_t
     {
-        Vertex,  ///< Processes one vertex before primitive assembly.
-        Fragment ///< Shades a rasterized fragment.
+        Vertex,    ///< Processes one vertex before primitive assembly.
+        Fragment,  ///< Shades a rasterized fragment.
+        Visibility ///< Session compute kernel for coarse indexed visibility.
     };
 
     /// Identifier for a backend shader created from SPIR-V, the portable shader representation.
@@ -110,18 +111,47 @@ namespace foundry::host::render
         std::uint32_t FirstInstance = 0; ///< Initial instance index seen by the shader.
     };
 
+    /// Conservative world-space bound enclosing every instance of one indexed range.
+    struct DrawBounds
+    {
+        std::array<float, 3> Center = {}; ///< World-space sphere center.
+        float Radius = -1.f;              ///< Negative disables rejection for this range.
+    };
+
+    /// Inward-facing normalized clip planes. Zero planes never reject.
+    struct Frustum
+    {
+        std::array<std::array<float, 4>, 6> Planes = {}; ///< XYZ normal and signed translation.
+
+        /// @param clip Column-major world-to-clip transform, zero-to-one depth.
+        /// @return Conservative planes for the active camera.
+        FOUNDRY_API static Frustum FromClip(const std::array<float, 16>& clip) noexcept;
+        /// @param bounds World-space sphere.
+        /// @return True unless one plane excludes the whole sphere.
+        FOUNDRY_API bool Intersects(const DrawBounds& bounds) const noexcept;
+    };
+
     /// Ordered mesh sections sharing a pipeline, vertex bindings, uniforms and textures.
     struct IndexedBatch
     {
         BufferHandle Buffer;                 ///< Persistent index storage from Renderer::CreateBuffer.
         std::span<const IndexedDraw> Ranges; ///< Borrowed until Draw returns.
 
+        const Frustum* Camera = nullptr;         ///< Optional culling volume, borrowed through Draw.
+        std::span<const DrawBounds> Bounds = {}; ///< One conservative sphere per range when Camera is supplied.
+
+        /// @return Whether an optional visibility declaration covers the entire batch.
+        constexpr bool HasValidBounds() const noexcept
+        {
+            return Camera ? Bounds.size() == Ranges.size() : Bounds.empty();
+        }
+
         /// @param bytes Actual buffer capacity in bytes.
         /// @param wide True for 32-bit indices, false for 16-bit.
         /// @return Whether every section fits. Reject the whole batch before emitting any draws.
         constexpr bool Fits(std::uint64_t bytes, bool wide) const noexcept
         {
-            if (!Buffer || Ranges.empty())
+            if (!Buffer || Ranges.empty() || !HasValidBounds())
                 return false;
             const auto capacity = bytes / (wide ? 4u : 2u);
             for (const auto& draw : Ranges)

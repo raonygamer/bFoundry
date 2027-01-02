@@ -683,6 +683,17 @@ namespace foundry::host::render
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> samplers;
         /// Sampleable combined attachment format, preferring D24S8 over D32S8.
         VkFormat depthStencilFormat = VK_FORMAT_UNDEFINED;
+        /// @param module Offline visibility program.
+        /// @return Whether the optional compute pipeline is available.
+        bool CreateVisibility(VkShaderModule module);
+        /// @param indexed Validated sections with matching bounds.
+        /// @return Whether a compute dispatch and indirect draw were recorded.
+        bool DrawVisible(const IndexedBatch& indexed);
+        ShaderHandle visibilityShader;                        ///< Session visibility kernel, independent of material pipelines.
+        VkDescriptorSetLayout visibilitySet = VK_NULL_HANDLE; ///< Packed commands and spheres.
+        VkPipelineLayout visibilityLayout = VK_NULL_HANDLE;   ///< Camera planes in push constants.
+        VkPipeline visibilityPipeline = VK_NULL_HANDLE;       ///< Optional GPU rejection path.
+        VkDeviceSize storageAlignment = 16;                   ///< Byte alignment of packets in the shared arena.
         /// Maximum number of indexed commands with base instances, zero when unsupported.
         std::uint32_t indirectLimit = 0;
         /// Required streaming alignment for dynamic uniform offsets, at least 16 bytes.

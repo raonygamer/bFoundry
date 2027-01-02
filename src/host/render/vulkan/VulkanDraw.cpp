@@ -539,6 +539,19 @@ namespace foundry::host::render
         {
             indexBuffer->ReadFrame = GetFrameIndex();
             vk.CmdBindIndexBuffer(commands, indexBuffer->Handle, 0, indexType);
+            if (indexed.Camera)
+            {
+                if (!DrawVisible(indexed))
+                {
+                    for (std::size_t i = 0; i < indexed.Ranges.size(); ++i)
+                    {
+                        const auto& section = indexed.Ranges[i];
+                        if (section.Count && section.InstanceCount && indexed.Camera->Intersects(indexed.Bounds[i]))
+                            vk.CmdDrawIndexed(commands, section.Count, section.InstanceCount, section.FirstIndex, section.VertexOffset, section.FirstInstance);
+                    }
+                }
+                return;
+            }
             // Short runs avoid the stream copy. Larger batches preserve order and
             // base instances with one packet in this frame slot's coherent arena.
             constexpr std::size_t MinimumIndirect = 8;

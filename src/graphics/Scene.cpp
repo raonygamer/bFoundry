@@ -329,13 +329,15 @@ namespace foundry::graphics
         return {};
     }
 
-    Result<void> Provider::Draw(std::uint32_t view, const host::render::DrawCall& state, host::render::BufferHandle indices, std::span<const Section> sections)
+    Result<void> Provider::Draw(std::uint32_t view, const host::render::DrawCall& state, host::render::BufferHandle indices, std::span<const Section> sections, std::span<const host::render::DrawBounds> bounds)
     {
         auto& data = *scene.storage;
         if (!data.Sealed || !data.Recorder.IsInPass())
             return std::unexpected(Error::WrongPhase);
         if (view >= data.Views)
             return std::unexpected(Error::InvalidView);
+        if (!bounds.empty() && bounds.size() != sections.size())
+            return std::unexpected(Error::InvalidBatch);
         if (!indices || !state.Indices.empty() || !state.VertexUniforms.Bytes.empty() || state.VertexStorage || state.Fallback.VertexShader)
             return std::unexpected(Error::InvalidBatch);
         for (const auto& section : sections)
@@ -353,6 +355,9 @@ namespace foundry::graphics
         auto call = state;
         call.Pipeline.ColorFormat = data.Recorder.GetCurrentPass()->ColorFormat;
         call.VertexStorage = data.Table;
+        host::render::Frustum camera;
+        if (!bounds.empty())
+            camera = host::render::Frustum::FromClip(uniforms.Clip);
         while (!sections.empty())
         {
             const auto count = std::min(sections.size(), uniforms.Instances.size());
@@ -361,7 +366,7 @@ namespace foundry::graphics
             {
                 const auto& part = sections[i];
                 uniforms.Instances[i] = data.Reference(part.Object.Slot, 1u << view);
-                if (used)
+                if (used && bounds.empty())
                 {
                     auto& last = draws[used - 1];
                     if (last.FirstIndex == part.FirstIndex && last.Count == part.Count && last.VertexOffset == part.VertexOffset)
@@ -375,7 +380,16 @@ namespace foundry::graphics
             const auto bytes = offsetof(SceneUniforms, Instances) + count * sizeof(InstanceData);
             call.VertexUniforms = { std::as_bytes(std::span(&uniforms, 1)).first(bytes) };
             if (data.Table)
-                data.Recorder.Draw(call, { indices, std::span(draws).first(used) });
+            {
+                const auto ranges = std::span(draws).first(used);
+                if (bounds.empty())
+                    data.Recorder.Draw(call, { indices, ranges });
+                else
+                {
+                    data.Recorder.Draw(call, { indices, ranges, &camera, bounds.first(count) });
+                    bounds = bounds.subspan(count);
+                }
+            }
             sections = sections.subspan(count);
         }
         return {};

@@ -8,6 +8,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/FilterGraphTest.cpp
         tests/host/FilterStackTest.cpp
         tests/host/FrameGraphTest.cpp
+        tests/host/FrustumTest.cpp
         tests/host/TextureShapeTest.cpp
         tests/host/FrameSurfaceTest.cpp
         tests/host/InterfaceBatchTest.cpp

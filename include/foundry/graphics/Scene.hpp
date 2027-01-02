@@ -174,8 +174,10 @@ namespace foundry::graphics
         ///        Leave vertex uniforms, storage and inline indices empty for the scene.
         /// @param indices Persistent index buffer. The producer supplies valid geometry ranges.
         /// @param sections Borrowed sections belonging to this provider.
+        /// @param bounds Optional world spheres for unculled sections, enclosing all animation and deformation.
+        /// Supply an empty span for lists that already passed visibility testing.
         /// @return Failure outside a sealed pass, for an invalid view, conflicting bindings or stale instances.
-        Result<void> Draw(std::uint32_t view, const host::render::DrawCall& state, host::render::BufferHandle indices, std::span<const Section> sections);
+        Result<void> Draw(std::uint32_t view, const host::render::DrawCall& state, host::render::BufferHandle indices, std::span<const Section> sections, std::span<const host::render::DrawBounds> bounds = {});
 
     private:
         Scene& scene; ///< Shared scene, borrowed until unload.

@@ -255,6 +255,12 @@ namespace foundry::host::render
             WaitForPresentation();
             // Its workers stop, and its pipelines go, before the shaders they use.
             pipelines.reset();
+            if (visibilityPipeline)
+                vk.DestroyPipeline(device, visibilityPipeline, nullptr);
+            if (visibilityLayout)
+                vk.DestroyPipelineLayout(device, visibilityLayout, nullptr);
+            if (visibilitySet)
+                vk.DestroyDescriptorSetLayout(device, visibilitySet, nullptr);
             DestroySwapchain();
             for (auto& [handle, target] : targets)
             {
@@ -524,6 +530,7 @@ namespace foundry::host::render
         capabilities.MaxVertexStorageBytes = properties.limits.maxStorageBufferRange;
         capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
         indirectLimit = properties.limits.maxDrawIndirectCount;
+        storageAlignment = std::max<VkDeviceSize>(properties.limits.minStorageBufferOffsetAlignment, 16);
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
 
         // Depth with stencil: 24-bit depth as the console's, or else 32-bit, which every

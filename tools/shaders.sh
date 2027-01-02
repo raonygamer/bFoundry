@@ -22,7 +22,7 @@ compile_shader() {
 }
 
 check=${1:-}
-for source in assets/shaders/*.{vert,frag}; do
+for source in assets/shaders/*.{vert,frag,comp}; do
     compile_shader "$source" "$source.spv"
     if grep -q '^#ifdef FOUNDRY_VELOCITY' "$source"; then
         compile_shader "$source" "${source%.*}Velocity.${source##*.}.spv" -DFOUNDRY_VELOCITY=1

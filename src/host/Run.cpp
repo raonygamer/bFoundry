@@ -114,6 +114,8 @@ namespace foundry::host
             }
             surface.SetDepthShader(depth);
             surface.SetFilterVertex(display);
+            if (renderer.GetCapabilities().Compute && !graphics::LoadShader(renderer, ShaderStage::Visibility, shaders / "Visibility.comp.spv"))
+                runner::LogLine("graphics: visibility shader unavailable, using playback culling");
             if (renderer.GetCapabilities().HDROutput)
             {
                 const auto encoder = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "HDR10.frag.spv");

@@ -114,6 +114,9 @@
     X(CreatePipelineCache)                 \
     X(DestroyPipelineCache)                \
     X(GetPipelineCacheData)                \
+    X(CreateComputePipelines)              \
+    X(CmdDispatch)                         \
+    X(CmdPushConstants)                    \
     X(CreateGraphicsPipelines)             \
     X(DestroyPipeline)                     \
     X(CmdBindPipeline)                     \
