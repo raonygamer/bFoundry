@@ -115,6 +115,13 @@ namespace foundry::host::render
         /// @param depthMode Depth access relative to the scene.
         void DrawImage(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode);
 
+        /// Draw from a resident two-dimensional image with linear, clamped sampling.
+        /// @param texture Borrowed device texture. The caller schedules retirement after the draw.
+        /// @param triangles Vertices in the logical 640 by 480 canvas, consumed before return.
+        /// @param clip Visible canvas rectangle.
+        /// @param depthMode Depth access relative to the scene.
+        void DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
+
     private:
         /// Decide once per title picture, including repeats and pictures without draws.
         /// @return True when the recorder reserved space for this frame.

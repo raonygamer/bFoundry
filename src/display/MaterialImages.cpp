@@ -36,28 +36,35 @@ namespace foundry::display
 
     host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image)
     {
-        return Resolve(image, image ? image->Active : 0);
+        return Resolve(image.As<const host::d3d::layout::Texture>(), image.Get(), image ? image->Active : 0);
     }
 
     host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image, std::int8_t palette)
     {
         // USA 0x1716C3 wraps positive indices before binding.
-        return Resolve(image, image && image->Count && palette >= image->Count ? palette % image->Count : palette);
+        return Resolve(image.As<const host::d3d::layout::Texture>(), image.Get(), image && image->Count && palette >= image->Count ? palette % image->Count : palette);
     }
 
-    host::render::TextureBinding MaterialImages::Resolve(GPointer<const black::DrawTexture> image, int slot)
+    host::render::TextureHandle MaterialImages::BindCanvas(GPointer<const host::d3d::layout::Texture> texture)
+    {
+        // Menus can run for many frames without a scene list.
+        EndFrame();
+        return Resolve(texture, nullptr, 0).Texture;
+    }
+
+    host::render::TextureBinding MaterialImages::Resolve(GPointer<const host::d3d::layout::Texture> texture, const black::DrawTexture* image, int slot)
     {
         using host::support::HashContents;
-        if (!image)
+        if (!texture)
             return {};
-        const auto& header = image->Header;
+        const auto& header = *texture;
         if ((header.Common & 0x70000) != host::d3d::layout::Texture::TypeTexture || header.Size || (header.Format & 0xF4) != 0x20)
             return {};
-        if (!image->Count)
+        if (!image || !image->Count)
             slot = 0;
         else if (slot < 0 || slot >= image->Count || static_cast<std::size_t>(slot) >= image->Palettes.size())
             return {};
-        const auto key = image.GetAddress() | (static_cast<std::uint64_t>(slot) << 32);
+        const auto key = texture.GetAddress() | (static_cast<std::uint64_t>(slot) << 32);
         auto& entry = images[key];
         if (entry.Format != header.Format || entry.Data != header.Data)
         {
@@ -71,6 +78,8 @@ namespace foundry::display
             entry.Shape = *shape;
         }
 
+        if (!image && entry.Shape.Info.Encoding == host::texture::TexelEncoding::I8)
+            return {};
         const auto frame = renderer.GetFrameIndex();
         if (!entry.Image || entry.Frame != frame)
         {
@@ -81,7 +90,7 @@ namespace foundry::display
             bool changed = !entry.Image;
             if (entry.Shape.Info.Encoding == host::texture::TexelEncoding::I8)
             {
-                if (!image->Count)
+                if (!image || !image->Count)
                     return {};
                 const auto colors = image->Palettes[static_cast<std::size_t>(slot)];
                 if (!colors || (colors->Common & 0x70000) != 0x30000 || (colors->Data & 3))
@@ -118,7 +127,7 @@ namespace foundry::display
         if (entry.Shape.Levels > 1)
         {
             result.Sampler.Mipmap = host::render::MipmapMode::Linear;
-            result.Sampler.LevelBias = std::isfinite(image->Bias) ? image->Bias : 0.f;
+            result.Sampler.LevelBias = image && std::isfinite(image->Bias) ? image->Bias : 0.f;
         }
         return result;
     }
@@ -126,6 +135,9 @@ namespace foundry::display
     void MaterialImages::EndFrame()
     {
         const auto frame = renderer.GetFrameIndex();
+        if (collected == frame)
+            return;
+        collected = frame;
         std::erase_if(images, [&](const auto& item)
         {
             if (frame - item.second.Frame <= 1 && item.second.Image)

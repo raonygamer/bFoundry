@@ -3,6 +3,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Draw2D.hpp>
+#include <foundry/display/MaterialImages.hpp>
 #include <foundry/interface/Draw2D.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
 #include <foundry/text/UTF8.hpp>
@@ -61,6 +62,17 @@ namespace foundry::interface
         constexpr GameCanvas::Colour Opaque = { 1.f, 1.f, 1.f, 1.f }; ///< White, which leaves what is drawn as it is.
     }
 
+    /// @param tint Linear canvas components.
+    /// @return Modulation in the native vertex byte order.
+    static std::uint32_t PackedColour(GameCanvas::Colour tint)
+    {
+        const auto channel = [](float value)
+        {
+            return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
+        };
+        return channel(tint[0]) | channel(tint[1]) << 8 | channel(tint[2]) << 16 | channel(tint[3]) << 24;
+    }
+
     GameCanvas::GameCanvas(PromptAtlas& promptAtlas, HUDPlacement& placement) :
         atlas(promptAtlas),
         hud(placement),
@@ -100,15 +112,14 @@ namespace foundry::interface
         {
             return false;
         }
-        if (!scratch)
+        if (!nativeImages)
         {
-            scratch = GAllocator::Allocate<Scratch>();
+            if (!scratch)
+                scratch = GAllocator::Allocate<Scratch>();
+            if (!scratch)
+                return false;
+            scratch->Origin = {};
         }
-        if (!scratch)
-        {
-            return false;
-        }
-        scratch->Origin = {};
         unit = static_cast<float>(height) / Lines;
         narrow = static_cast<float>(width) / static_cast<float>(height) / GetAspect();
         return true;
@@ -213,6 +224,8 @@ namespace foundry::interface
 
     void GameCanvas::Mask()
     {
+        if (nativeImages)
+            return;
         if (*black::Batch2D::VertexCount != 0)
         {
             black::Batch2D::Flush();
@@ -272,10 +285,15 @@ namespace foundry::interface
         {
             return false;
         }
+        fontScale = font->ScaleX;
+        if (nativeImages)
+        {
+            inPass = true;
+            return true;
+        }
         hud.SetRuntimePass(true);
         black::Draw2D::Begin();
         addressing = Address({ Clamp, Clamp });
-        fontScale = font->ScaleX;
         font->ScaleX *= narrow;
         inPass = true;
         return true;
@@ -284,8 +302,13 @@ namespace foundry::interface
     void GameCanvas::End()
     {
         FlushNative();
-        font->ScaleX = fontScale;
         inPass = false;
+        if (nativeImages)
+        {
+            clips.clear();
+            return;
+        }
+        font->ScaleX = fontScale;
         if (*black::Batch2D::VertexCount != 0)
         {
             black::Batch2D::Flush();
@@ -305,6 +328,14 @@ namespace foundry::interface
         {
             return;
         }
+        if (nativeImages)
+        {
+            fontScale = font->ScaleX;
+            inPass = true;
+            draw();
+            End();
+            return;
+        }
         const bjit::guest::Address material = *black::Draw2D::Material;
         const float scale = font->ScaleX;
         fontScale = scale;
@@ -321,9 +352,8 @@ namespace foundry::interface
         Bind(material);
     }
 
-    std::size_t GameCanvas::Convert(std::string_view text)
+    std::size_t GameCanvas::Convert(std::string_view text, std::array<char16_t, 512>& buffer)
     {
-        std::array<char16_t, 512>& buffer = scratch->Text;
         std::size_t count = 0;
         while (!text.empty() && count + 2 < buffer.size())
         {
@@ -387,19 +417,12 @@ namespace foundry::interface
         {
             return 0.f;
         }
-        if (!scratch)
-        {
-            scratch = GAllocator::Allocate<Scratch>();
-            if (!scratch)
-            {
-                return 0.f;
-            }
-        }
-        const std::size_t count = Convert(text);
+        std::array<char16_t, 512> line;
+        const std::size_t count = Convert(text, line);
         float advance = 0.f;
         for (std::size_t index = 0; index < count; ++index)
         {
-            if (const GPointer<const black::FontGlyph> glyph = gameFont->Glyph(scratch->Text[index]))
+            if (const GPointer<const black::FontGlyph> glyph = gameFont->Glyph(line[index]))
             {
                 advance += glyph->Advance;
             }
@@ -415,7 +438,16 @@ namespace foundry::interface
             return;
         }
         const GPointer<black::Font> gameFont = this->Font(from.Game);
-        if (!gameFont || Convert(text) == 0)
+        if (!gameFont || !inPass)
+            return;
+        if (nativeImages)
+        {
+            std::array<char16_t, 512> line;
+            const auto count = Convert(text, line);
+            BitmapText(*gameFont, { line.data(), count }, x, y, size, colour, shadow);
+            return;
+        }
+        if (Convert(text, scratch->Text) == 0)
         {
             return;
         }
@@ -439,6 +471,13 @@ namespace foundry::interface
 
     void GameCanvas::Rectangle(float x, float y, float width, float height, Colour colour)
     {
+        if (nativeImages)
+        {
+            SelectTexture(0);
+            const float across = unit * narrow;
+            AppendQuad({ x * across, y * unit, (x + width) * across, (y + height) * unit }, {}, PackedColour(colour));
+            return;
+        }
         FlushNative();
         scratch->Position = { x * unit * narrow, y * unit, width * unit * narrow, height * unit };
         scratch->Tint = colour;
@@ -467,10 +506,16 @@ namespace foundry::interface
         {
             return;
         }
-        FlushNative();
         x += width * found->ShiftX;
         y += height * found->ShiftY;
         const float across = unit * narrow;
+        if (nativeImages)
+        {
+            SelectTexture(found->Texture);
+            AppendQuad({ x * across, y * unit, (x + width) * across, (y + height) * unit }, found->Cell, PackedColour({ 1.f, 1.f, 1.f, opacity }));
+            return;
+        }
+        FlushNative();
         scratch->Position = { x * across, y * unit, (x + width) * across, (y + height) * unit };
         scratch->UV = { found->Cell.Left, found->Cell.Top, found->Cell.Right, found->Cell.Bottom };
         scratch->Tint = { 1.f, 1.f, 1.f, opacity };
@@ -501,8 +546,16 @@ namespace foundry::interface
 
     void GameCanvas::TexturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour)
     {
-        FlushNative();
         const float across = unit * narrow;
+        if (nativeImages)
+        {
+            SelectTexture(texture);
+            const auto tint = PackedColour(colour);
+            for (std::size_t i = 0; i < corners.size(); i += 2)
+                figureBatch.push_back({ corners[i] * across, corners[i + 1] * unit, uv[i], uv[i + 1], tint });
+            return;
+        }
+        FlushNative();
         scratch->Triangle = { corners[0] * across, corners[1] * unit, corners[2] * across, corners[3] * unit, corners[4] * across, corners[5] * unit };
         scratch->TriangleUV = uv;
         scratch->Tint = colour;
@@ -513,6 +566,11 @@ namespace foundry::interface
 
     void GameCanvas::Triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)
     {
+        if (nativeImages)
+        {
+            TexturedTriangle(0, { x, y, bx, by, cx, cy }, {}, colour);
+            return;
+        }
         FlushNative();
         const float across = unit * narrow;
         scratch->Triangle = { x * across, y * unit, bx * across, by * unit, cx * across, cy * unit };
@@ -523,15 +581,74 @@ namespace foundry::interface
         black::Batch2D::TexturedStrip(GPointer<const float>(scratchAddress + offsetof(Scratch, Triangle)), GPointer<const float>(scratchAddress + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratchAddress + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratchAddress + offsetof(Scratch, TriangleUV)));
     }
 
-    /// @param tint Linear canvas components.
-    /// @return Modulation in the native vertex byte order.
-    static std::uint32_t PackedColour(GameCanvas::Colour tint)
+    bool GameCanvas::PrepareWhite()
     {
-        const auto channel = [](float value)
+        if (white)
+            return true;
+        auto* presentation = GetHost().Presentation;
+        if (!presentation)
+            return false;
+        white = presentation->CreateNativeImage(1, 1);
+        if (!white)
+            return false;
+        constexpr std::uint32_t Texel = 0xFFFFFFFF;
+        presentation->UpdateNativeImage(white, std::as_bytes(std::span(&Texel, 1)), sizeof(Texel));
+        return true;
+    }
+
+    void GameCanvas::SelectTexture(std::uint32_t texture)
+    {
+        if (!nativeBatch.empty() || batchTexture != texture)
+            FlushNative();
+        batchTexture = texture;
+    }
+
+    void GameCanvas::AppendQuad(SpriteRect box, SpriteRect uv, std::uint32_t tint)
+    {
+        using host::render::NativeVertex;
+        const NativeVertex a = { box.Left, box.Top, uv.Left, uv.Top, tint };
+        const NativeVertex b = { box.Right, box.Top, uv.Right, uv.Top, tint };
+        const NativeVertex c = { box.Left, box.Bottom, uv.Left, uv.Bottom, tint };
+        const NativeVertex d = { box.Right, box.Bottom, uv.Right, uv.Bottom, tint };
+        figureBatch.insert(figureBatch.end(), { a, b, c, b, d, c });
+    }
+
+    void GameCanvas::BitmapText(const black::Font& face, std::u16string_view line, float x, float y, float size, Colour colour, bool shadow)
+    {
+        if (line.empty() || !face.Material || colour[3] <= 0.f)
+            return;
+        const auto first = face.Glyph(line.front());
+        if (!first)
+            return;
+        SelectTexture(face.Material.GetAddress());
+        const float across = unit * narrow;
+        const float scaleX = face.ScaleX * size * across;
+        const float scaleY = face.ScaleY * size * unit;
+        // USA 0xD9695 cancels the first bearing. Glyph spacing scales the ink,
+        // leaving the UV bounds and pen advance unchanged (0xD972F and 0xD98A1).
+        for (int pass = shadow ? 1 : 0; pass >= 0; --pass)
         {
-            return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
-        };
-        return channel(tint[0]) | channel(tint[1]) << 8 | channel(tint[2]) << 16 | channel(tint[3]) << 24;
+            const auto offset = static_cast<float>(pass);
+            const auto tint = PackedColour(pass ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour);
+            float pen = (x + offset) * across - first->Left * scaleX;
+            const float origin = (y + offset) * unit;
+            for (const char16_t code : line)
+            {
+                if (!code)
+                    break;
+                const auto glyph = face.Glyph(code);
+                if (!glyph)
+                    break;
+                if (glyph->U >= 0.f)
+                {
+                    const float left = pen + glyph->Left * scaleX;
+                    const float top = origin + glyph->Top * scaleY;
+                    const float scale = glyph->Spaced ? face.Spacing : 1.f;
+                    AppendQuad({ left, top, left + glyph->Width * scale * scaleX, top + glyph->Height * scale * scaleY }, { glyph->U, glyph->V, glyph->U + glyph->Width, glyph->V + glyph->Height }, tint);
+                }
+                pen += glyph->Advance * scaleX;
+            }
+        }
     }
 
     void GameCanvas::NativeImage(std::uint32_t image, const std::array<float, 6>& corners, Colour colour)
@@ -547,13 +664,13 @@ namespace foundry::interface
             return;
         }
         FlushNative();
-        if (*black::Batch2D::VertexCount != 0)
+        if (!nativeImages && *black::Batch2D::VertexCount != 0)
         {
             black::Batch2D::Flush();
         }
         const float across = unit * narrow;
         const auto tint = PackedColour(colour);
-        using foundry::host::nv2a::NativeVertex;
+        using host::render::NativeVertex;
         const NativeVertex a = { corners[0] * across, corners[1] * unit, 0.f, 0.f, tint };
         const NativeVertex b = { corners[2] * across, corners[3] * unit, 1.f, 0.f, tint };
         const NativeVertex c = { corners[4] * across, corners[5] * unit, 0.f, 1.f, tint };
@@ -575,16 +692,7 @@ namespace foundry::interface
         {
             return;
         }
-        if (white == 0 && presentation && targetWidth != 0 && targetHeight != 0)
-        {
-            white = presentation->CreateNativeImage(1, 1);
-            if (white != 0)
-            {
-                constexpr std::uint32_t Texel = 0xFFFFFFFF;
-                presentation->UpdateNativeImage(white, std::as_bytes(std::span(&Texel, 1)), sizeof(Texel));
-            }
-        }
-        if (white == 0 || targetWidth == 0 || targetHeight == 0)
+        if (targetWidth == 0 || targetHeight == 0 || !PrepareWhite())
         {
             path.Tessellate(transform, figureVertices);
             for (std::size_t i = 0; i + 2 < figureVertices.size(); i += 3)
@@ -596,11 +704,8 @@ namespace foundry::interface
             }
             return;
         }
-        if (!nativeBatch.empty())
-        {
-            FlushNative();
-        }
-        if (figureBatch.empty() && *black::Batch2D::VertexCount != 0)
+        SelectTexture(0);
+        if (!nativeImages && figureBatch.empty() && *black::Batch2D::VertexCount != 0)
         {
             // What the game has batched goes first.
             black::Batch2D::Flush();
@@ -641,7 +746,7 @@ namespace foundry::interface
         if (nativeBatch.empty())
         {
             // What the game has batched goes first.
-            if (*black::Batch2D::VertexCount != 0)
+            if (!nativeImages && *black::Batch2D::VertexCount != 0)
             {
                 black::Batch2D::Flush();
             }
@@ -673,19 +778,19 @@ namespace foundry::interface
             const float top = std::round((y + offset) * unit * targetDown) / targetDown;
             for (const text::NativeGlyph& glyph : glyphs)
             {
-                const foundry::host::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * unit, glyph.U0, glyph.V0, packed };
-                const foundry::host::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * unit, glyph.U1, glyph.V0, packed };
-                const foundry::host::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * unit, glyph.U0, glyph.V1, packed };
-                const foundry::host::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * unit, glyph.U1, glyph.V1, packed };
+                const host::render::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * unit, glyph.U0, glyph.V0, packed };
+                const host::render::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * unit, glyph.U1, glyph.V0, packed };
+                const host::render::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * unit, glyph.U0, glyph.V1, packed };
+                const host::render::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * unit, glyph.U1, glyph.V1, packed };
                 nativeBatch.insert(nativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
             }
         }
     }
 
-    foundry::host::nv2a::NativeClip GameCanvas::GetNativeClip() const
+    host::render::NativeClip GameCanvas::GetNativeClip() const
     {
         const auto [width, height] = GetViewport();
-        foundry::host::nv2a::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
+        host::render::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
         const float across = unit * narrow;
         for (const ClipBox& box : clips)
         {
@@ -698,11 +803,23 @@ namespace foundry::interface
     {
         if (!figureBatch.empty())
         {
-            const foundry::host::nv2a::NativeClip clip = GetNativeClip();
+            const host::render::NativeClip clip = GetNativeClip();
             foundry::host::Presentation* const presentation = foundry::GetHost().Presentation;
             if (presentation && clip.Left < clip.Right && clip.Top < clip.Bottom)
             {
-                presentation->DrawNative(white, figureBatch, clip);
+                if (nativeImages && batchTexture)
+                {
+                    GetHost().Direct3D->RecordFrame([&](auto& surface)
+                    {
+                        if (surface.Begin().Width)
+                        {
+                            const auto image = nativeImages->BindCanvas(GPointer<const host::d3d::layout::Texture>(batchTexture));
+                            surface.DrawTexture(image, figureBatch, clip);
+                        }
+                    });
+                }
+                else if (PrepareWhite())
+                    presentation->DrawNative(white, figureBatch, clip);
             }
             figureBatch.clear();
         }
@@ -716,12 +833,12 @@ namespace foundry::interface
         {
             // The glyphs' places on the image as large as it is now.
             const float scale = 1.f / static_cast<float>(nativeFont->GetExtent());
-            for (foundry::host::nv2a::NativeVertex& vertex : nativeBatch)
+            for (host::render::NativeVertex& vertex : nativeBatch)
             {
                 vertex.U *= scale;
                 vertex.V *= scale;
             }
-            const foundry::host::nv2a::NativeClip clip = GetNativeClip();
+            const host::render::NativeClip clip = GetNativeClip();
             if (clip.Left < clip.Right && clip.Top < clip.Bottom)
             {
                 presentation->DrawNative(image, nativeBatch, clip);

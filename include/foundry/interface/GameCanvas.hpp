@@ -10,7 +10,7 @@
 
 #include <foundry/GPointer.hpp>
 
-#include <foundry/host/nv2a/NativeDraw.hpp>
+#include <foundry/host/render/NativeImage.hpp>
 
 #include <array>
 #include <cstdint>
@@ -19,11 +19,16 @@
 #include <string_view>
 #include <vector>
 
+namespace foundry::display
+{
+    class MaterialImages;
+}
+
 namespace foundry::interface
 {
     class HUDPlacement;
 
-    /// Draws through the game's own 2D drawing, as its HUD and menus are drawn.
+    /// Draws on the native frame surface or through the stock game's 2D drawing.
     ///
     /// It draws text in the game's font, rectangles, triangles, lines and the prompts' artwork;
     /// and text in the runtime's own fonts natively, through bRunner, in order with the rest, at
@@ -51,6 +56,14 @@ namespace foundry::interface
         GameCanvas(const GameCanvas&) = delete;
         /// Keeps the active drawing pass and guest scratch storage bound to one canvas.
         GameCanvas& operator=(const GameCanvas&) = delete;
+
+        /// Select native drawing before the first pass.
+        /// @param images Shared texture working set valid through the last pass.
+        void SetNativeImages(display::MaterialImages& images) noexcept
+        {
+            nativeImages = &images;
+            available = true;
+        }
 
         /// Whether the game's drawing is as the canvas expects.
         ///
@@ -209,8 +222,7 @@ namespace foundry::interface
         /// Cuts what is drawn after it to a rectangle, within the clips pushed before it, until
         /// PopClip().
         ///
-        /// It cuts as Apt's masks cut a movie's drawing: the clips' part in common is drawn into
-        /// depth, with colour off, and what follows is tested against it.
+        /// Native drawing intersects scissors. The stock path uses Apt depth masks.
         ///
         /// @param x The rectangle's left, in units.
         /// @param y The rectangle's top, in units.
@@ -282,11 +294,12 @@ namespace foundry::interface
         /// @param modes The addressing modes across and down.
         /// @return The modes it had.
         std::array<std::uint32_t, 2> Address(std::array<std::uint32_t, 2> modes);
-        /// Writes text into the scratch's, as UTF-16.
+        /// Converts a line into a reusable UTF-16 buffer.
         ///
         /// @param text The text, as UTF-8; what does not fit is left out.
+        /// @param buffer Destination including space for the terminator.
         /// @return How many UTF-16 code units it wrote.
-        std::size_t Convert(std::string_view text);
+        static std::size_t Convert(std::string_view text, std::array<char16_t, 512>& buffer);
         /// Puts text in a font of the runtime's onto the native batch.
         ///
         /// The game's drawing, the clips and the pass's end draw the batch first, so that what is
@@ -300,6 +313,25 @@ namespace foundry::interface
         /// @param shadow Whether a black shadow is drawn a unit down and right of it first.
         /// @param runtimeFont The font.
         void NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont);
+        /// Record a bitmap line from BLACK's glyph metrics.
+        /// @param face Title font and texture.
+        /// @param line Converted text.
+        /// @param x First glyph position in canvas units.
+        /// @param y Line origin in canvas units.
+        /// @param size Line height in canvas units.
+        /// @param colour RGBA tint.
+        /// @param shadow Whether to prepend a one-unit shadow.
+        void BitmapText(const black::Font& face, std::u16string_view line, float x, float y, float size, Colour colour, bool shadow);
+        /// Begin or extend an ordered run of native canvas triangles.
+        /// @param texture Title texture header address or zero for solid colour.
+        void SelectTexture(std::uint32_t texture);
+        /// @return Whether the solid fill texture is resident or scheduled for upload.
+        bool PrepareWhite();
+        /// Append a rectangle to the selected run.
+        /// @param box Opposite corners in logical pixels.
+        /// @param uv Normalized texture bounds.
+        /// @param tint Packed RGBA multiplier.
+        void AppendQuad(SpriteRect box, SpriteRect uv, std::uint32_t tint);
         /// Draws the native text and figures through bRunner and empties their batches.
         ///
         /// At most one of the two holds anything, since each starts by drawing the other.
@@ -307,7 +339,7 @@ namespace foundry::interface
         /// The clips' part in common, in the viewport's pixels.
         ///
         /// @return The whole viewport where there is no clip.
-        foundry::host::nv2a::NativeClip GetNativeClip() const;
+        host::render::NativeClip GetNativeClip() const;
         /// The game font text is drawn in.
         ///
         /// @param address The title-memory address of a black::Font, or 0 for the pass's font,
@@ -320,11 +352,13 @@ namespace foundry::interface
         /// @return Its scale before a pass narrowed it.
         float OwnScale(GPointer<black::Font> gameFont) const noexcept;
 
-        PromptAtlas& atlas;         ///< The prompts' artwork.
-        HUDPlacement& hud;          ///< Told when the canvas's own passes start and end.
-        bool available = false;     ///< Whether the game's drawing is as the canvas expects.
-        GPointer<Scratch> scratch;  ///< The game's drawing's arguments, made as first needed.
-        GPointer<black::Font> font; ///< The game's 2D drawing's font, as the pass found it.
+        display::MaterialImages* nativeImages = nullptr; ///< Shared with BLACK during native recording.
+        std::uint32_t batchTexture = 0;                  ///< Title image for the active triangle run, zero for solid colour.
+        PromptAtlas& atlas;                              ///< The prompts' artwork.
+        HUDPlacement& hud;                               ///< Told when the canvas's own passes start and end.
+        bool available = false;                          ///< Whether the game's drawing is as the canvas expects.
+        GPointer<Scratch> scratch;                       ///< The game's drawing's arguments, made as first needed.
+        GPointer<black::Font> font;                      ///< The game's 2D drawing's font, as the pass found it.
         /// Pixels a unit.
         float unit = 1.f;
         /// How much narrower than square a unit across is drawn.
@@ -341,11 +375,11 @@ namespace foundry::interface
         /// The generation of the font's image the native batch was laid out on.
         std::uint32_t nativeGeneration = 0;
         /// The native batch's triangles, their places on the image in texels until drawn.
-        std::vector<foundry::host::nv2a::NativeVertex> nativeBatch;
+        std::vector<host::render::NativeVertex> nativeBatch;
         std::vector<text::NativeGlyph> glyphs; ///< A line's glyphs, kept to reuse its storage.
         /// A single white texel that figures are tinted through, 0 until the first is drawn.
         std::uint32_t white = 0;
-        std::vector<foundry::host::nv2a::NativeVertex> figureBatch; ///< Figures not drawn yet, in the viewport's pixels.
-        std::vector<ui::scene::Path::Vertex> figureVertices;        ///< One figure's triangles, kept to reuse its storage.
+        std::vector<host::render::NativeVertex> figureBatch; ///< Figures not drawn yet, in the viewport's pixels.
+        std::vector<ui::scene::Path::Vertex> figureVertices; ///< One figure's triangles, kept to reuse its storage.
     };
 }

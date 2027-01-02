@@ -30,14 +30,19 @@ namespace foundry::display
         /// @param palette Material selection, wrapped at the available palette count.
         /// @return Resident binding or an empty texture for an invalid selection.
         host::render::TextureBinding Bind(GPointer<const black::DrawTexture> image, std::int8_t palette);
+        /// Resolve a direct-colour canvas resource without reading beyond its header.
+        /// @param texture A bitmap font, prompt atlas or image in title memory.
+        /// @return Shared resident texture, or an empty handle for unsupported images.
+        host::render::TextureHandle BindCanvas(GPointer<const host::d3d::layout::Texture> texture);
         /// Retire images outside the recent working set after finishing the list.
         void EndFrame();
 
     private:
-        /// @param image Title texture.
+        /// @param texture Title texture header.
+        /// @param image Extended material metadata, absent for plain canvas images.
         /// @param slot Selected palette, ignored for direct colour.
         /// @return Device binding for this image and palette pair.
-        host::render::TextureBinding Resolve(GPointer<const black::DrawTexture> image, int slot);
+        host::render::TextureBinding Resolve(GPointer<const host::d3d::layout::Texture> texture, const black::DrawTexture* image, int slot);
 
         /// One physical allocation, including independent palette changes.
         struct Entry
@@ -55,6 +60,7 @@ namespace foundry::display
 
         host::render::Renderer& renderer;                ///< Owner of the recording stream.
         host::support::MemoryWatch& watch;               ///< Shared across title resource types.
+        std::uint64_t collected = ~std::uint64_t{ 0 };   ///< Last frame whose unused textures were retired.
         std::unordered_map<std::uint64_t, Entry> images; ///< Resident material records.
         std::vector<std::uint32_t> scratch;              ///< Reused only for formats the backend cannot sample directly.
     };

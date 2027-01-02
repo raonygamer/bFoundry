@@ -104,6 +104,8 @@ namespace foundry
         gameplay(*session.Runner.Machine, mods),
         imports(mods, session.Window)
     {
+        if (sceneRenderer)
+            features.GetInterface().GetCanvas().SetNativeImages(sceneRenderer->GetImages());
         imports.SetAssets(own / "assets");
         if (session.Window && session.Renderer && session.Options.GPUThreads == 2 && session.Runner.Machine->GetDebugger())
         {

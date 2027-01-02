@@ -10,6 +10,8 @@ namespace foundry::host
 
 namespace foundry::display
 {
+    class MaterialImages;
+
     /// Submit BLACK's world, characters, effects and equipped item through the shared scene.
     class FOUNDRY_API SceneRenderer final : public graphics::Producer
     {
@@ -20,6 +22,9 @@ namespace foundry::display
         SceneRenderer(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders);
         /// Remove the scene hooks and withdraw the producer before releasing its resources.
         ~SceneRenderer() override;
+
+        /// @return Texture working set shared by scene and interface recording for this session.
+        MaterialImages& GetImages() noexcept;
 
         /// Resolve resident materials, transforms and joint palettes.
         /// @param owner Producer instance storage.

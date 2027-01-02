@@ -173,13 +173,20 @@ namespace foundry::host::render
         const auto it = images.find(image);
         if (!imageVertex || !imageFragment || triangles.size() < 3 || it == images.end())
             return;
-        const auto target = Begin();
-        if (!target.Width)
+        if (!Admit())
             return;
         auto& entry = it->second;
         if (!entry.Pending.empty())
             UpdateImage(image, entry.Pending, entry.Size.Width * 4);
-        if (!entry.Texture)
+        DrawTexture(entry.Texture, triangles, clip, depthMode);
+    }
+
+    void FrameSurface::DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
+    {
+        if (!texture || !imageVertex || !imageFragment || triangles.size() < 3)
+            return;
+        const auto target = Begin();
+        if (!target.Width)
             return;
         const auto edge = [](float position, std::uint32_t logical, std::uint32_t pixels)
         {
@@ -194,7 +201,7 @@ namespace foundry::host::render
         const Rect scissor = { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, entry.Texture);
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, texture);
         call.State.DepthTest = depthMode != NativeDepth::Overlay;
         call.State.DepthWrite = depthMode == NativeDepth::Write;
         renderer.Draw(call);

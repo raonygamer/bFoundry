@@ -1010,6 +1010,11 @@ namespace foundry::display
             Logger::Error("graphics: scene registration failed");
     }
 
+    MaterialImages& SceneRenderer::GetImages() noexcept
+    {
+        return state->Images;
+    }
+
     SceneRenderer::~SceneRenderer()
     {
         state->Composition.Detach(*this);

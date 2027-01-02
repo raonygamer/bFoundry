@@ -103,9 +103,19 @@ Supply an offline fragment module that writes every pixel. [Tint.frag](../assets
 
 BLACK’s filter replaces USA 0x16FF20. It derives hue and saturation from the environment and applies the scripted override before frame admission. The shader uses the scene’s green channel to modulate both ordered layers, rounding once per layer in the original eight-bit colour space. Inactive layers require no additional passes.
 
+### Native canvas (mod ABI 79)
+
+Rebuild mods with `api_version` 79 because the exported [GameCanvas](../include/foundry/interface/GameCanvas.hpp) layout changed. In a title-thread UI handler, use `GetRuntime().GetFeatures().GetInterface().GetCanvas()` and pair each successful `Begin()` with `End()`. Coordinates span 480 lines and `GetWidth()` units across. Adjacent triangles using one image share a draw. Switching images, entering or leaving a clip, or drawing a runtime font preserves submission order. Nested rectangles intersect in the scissor without touching scene depth.
+
+Bitmap text reads BLACK’s glyph metrics and normalizes horizontal placement for the display aspect. The first glyph’s left bearing cancels, matching USA 0xD9695. The prompt atlas and bitmap fonts share [material image](../src/display/MaterialImages.cpp) residency with the scene. Plain canvas headers carry no palette metadata. The static overlay shaders sample direct-colour and alpha images with clamped linear filtering.
+
+For a device texture already owned by a mod, use `FrameSurface::DrawTexture` under the recording lock. Supply a live two-dimensional texture handle, a triangle span of `render::NativeVertex` and a clip in logical 640 × 480 pixels. The recorder consumes the vertices immediately. Schedule texture destruction after its final draw. In a producer’s `Record` callback the lock is already held. Outside recording use `Host.Direct3D->RecordFrame` and avoid calling the higher-level canvas inside that callback.
+
 ### Measured guest writes
 
 The cursor stayed fixed from 0x1EE836 to 0x1EEB49 in two sampled Veblensk frames, including the main effects block that previously wrote 2,976 bytes. The next scene began 2,888 bytes later in one sample. The interface setup accounted for 148 bytes, a further 24 preceded 0x1EEF3B and the remaining 2,716 preceded the next scene. The native renderer does not consume those commands. The independent camera blur and textured quad routines at 0x173C30 and 0x16B1E0 still run in title code and were inactive in these samples. The separate secondary camera path at 0x179041 still sets up its own title targets.
+
+The native canvas removed the 1,608 bytes written by bFoundry’s own frame-end handlers between USA 0x20F8BF and 0x20F8C4. A Veblensk sample with a mod drawing clipped rectangles, bitmap text, a triangle and three prompts measured 1,280 bytes from 0x1EE836 to the next visit. Of these, 1,028 occurred in BLACK’s interface layer at 0x20BBFF and 80 in the front end at 0x20BC0A. The other 172 preceded 0x1EEF3B. These are cursor deltas for one camera and HUD configuration.
 
 ### Threaded playback (mod ABI 76)
 
@@ -149,7 +159,7 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 
 ### View fog (mod ABI 78)
 
-Rebuild producers for ABI 78. Each `graphics::View` includes a `Fog` snapshot that also follows `RelativeTo`. In a fragment shader, include [Fog.glsl](../include/foundry/graphics/Fog.glsl) and declare a `FoundryFog` member in the std140 fragment block at set 1, binding 1. Copy `view.Fog` into the matching 32 bytes of fragment uniforms. After lighting, call `FoundryApplyFog(fog, color.rgb)` for geometry using a zero-to-one depth viewport. Particle or overlay shaders may choose their own blend.
+Each `graphics::View` includes a `Fog` snapshot that also follows `RelativeTo`. In a fragment shader, include [Fog.glsl](../include/foundry/graphics/Fog.glsl) and declare a `FoundryFog` member in the std140 fragment block at set 1, binding 1. Copy `view.Fog` into the matching 32 bytes of fragment uniforms. After lighting, call `FoundryApplyFog(fog, color.rgb)` for geometry using a zero-to-one depth viewport. Particle or overlay shaders may choose their own blend.
 
 The USA fog function at 0x16FAB0 receives RGB, density and view distance. [SceneFog](../src/display/SceneView.cpp) computes the linear ramp starting at 1% of this distance. The shader recovers pre-divide clip Z from fragment depth and reciprocal W and clamps the blend to the opacity at the distance limit. The native path uses full-precision RGB. It needs neither a separate depth texture nor an extra fullscreen pass.
 

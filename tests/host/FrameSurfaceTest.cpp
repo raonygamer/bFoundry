@@ -27,6 +27,7 @@ namespace foundry::host::tests
             unsigned Retired = 0;                      ///< Attachments released.
             unsigned Clears = 0;                       ///< Complete clears of both attachments.
             unsigned Uploads = 0;                      ///< Accepted image uploads.
+            std::vector<render::TextureHandle> Images; ///< Image bound to the first sampling slot.
             std::vector<render::DrawState> Draws;      ///< Native triangle batches.
             std::vector<render::PresentInfo> Frames;   ///< One record per swap.
 
@@ -69,6 +70,7 @@ namespace foundry::host::tests
                     std::memcpy(&curve, call.FragmentUniforms.Bytes.data() + 12 * sizeof(float), sizeof(curve));
                     Curves.push_back(curve);
                 }
+                Images.push_back(call.Textures[0].Texture);
                 Draws.push_back(call.State);
             }
 
@@ -277,6 +279,12 @@ namespace foundry::host::tests
                     surface.DrawImage(image, triangle, { 10, 20, 650, 500 }, render::NativeDepth::Write);
                     surface.DrawImage(image, triangle, { 0, 0, 0, 0 }, render::NativeDepth::Overlay);
                     surface.DrawImage(image, triangle, { 0, 0, 640, 480 }, render::NativeDepth::Overlay);
+                    const auto borrowed = renderer.CreateTexture({ .Size = { 2, 2 } });
+                    surface.DrawTexture(borrowed, triangle, { 4, 8, 100, 80 });
+                    surface.DrawTexture({}, triangle, { 0, 0, 640, 480 });
+                    surface.DrawTexture(borrowed, triangle, { 1, 0, 1, 80 });
+                    surface.DrawTexture(borrowed, std::span(triangle).first(2), { 0, 0, 640, 480 });
+                    renderer.DestroyTexture(borrowed);
                     surface.DestroyImage(image);
                     surface.DrawImage(image, triangle, { 0, 0, 640, 480 }, render::NativeDepth::Test);
                     surface.Present();
@@ -290,7 +298,11 @@ namespace foundry::host::tests
                 RUNNER_CHECK(log->Frames.at(1).Source != log->Frames.at(2).Source);
                 RUNNER_CHECK(log->Frames.at(2).Source == log->Frames.at(3).Source);
                 RUNNER_CHECK(log->Created == 4 && log->Retired == 4);
-                RUNNER_CHECK(log->Uploads == 1 && log->Draws.size() == 2);
+                RUNNER_CHECK(log->Uploads == 1 && log->Draws.size() == 3);
+                RUNNER_CHECK(log->Images[0] == log->Images[1] && log->Images[2] && log->Images[2] != log->Images[0]);
+                const auto& overlay = log->Draws.at(2);
+                RUNNER_CHECK(!overlay.DepthWrite && !overlay.DepthTest);
+                RUNNER_CHECK(overlay.Scissor.X == 8 && overlay.Scissor.Y == 12 && overlay.Scissor.Width == 192 && overlay.Scissor.Height == 108);
                 const auto& state = log->Draws.at(0);
                 RUNNER_CHECK(state.DepthWrite && state.DepthTest);
                 RUNNER_CHECK(state.Scissor.X == 20 && state.Scissor.Y == 30 && state.Scissor.Width == 1260 && state.Scissor.Height == 690);

@@ -91,6 +91,7 @@ namespace foundry::host::tests
             bjit::guest::Store(Base + 512, 0xff112233u);
             const auto first = images.Bind(image);
             RUNNER_CHECK(first.Texture && record.Pixel == 0xff112233u);
+            RUNNER_CHECK(!images.BindCanvas(image.As<const d3d::layout::Texture>()));
             recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
             RUNNER_CHECK(images.Bind(image).Texture == first.Texture && record.Uploads == 1);
             recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
@@ -116,6 +117,26 @@ namespace foundry::host::tests
             RUNNER_CHECK(images.Bind(image, 1).Texture == second.Texture && record.Uploads == 4);
             RUNNER_CHECK(!images.Bind(image, -1).Texture);
             RUNNER_CHECK(images.Bind(image).Texture == active.Texture && image->Active == 0 && record.Uploads == 4);
+            // A runtime prompt contains only an XDK header. Never inspect the fields
+            // beyond it, even if the adjacent memory would suggest a palette.
+            const GPointer<d3d::layout::Texture> prompt(Base + 4096 - sizeof(d3d::layout::Texture));
+            prompt->Common = d3d::layout::Texture::TypeTexture;
+            prompt->Format = 0x02211921;
+            prompt->Data = 3072;
+            bjit::guest::Store(Base + 3072, 0x80808080u);
+            const auto alpha = images.BindCanvas(prompt);
+            RUNNER_CHECK(alpha && record.Uploads == 5 && record.Pixel == 0x80ffffffu);
+            RUNNER_CHECK(images.BindCanvas(prompt) == alpha && record.Uploads == 5);
+            image->Count = 0;
+            image->Header.Format = 0x02210E29;
+            const auto font = images.BindCanvas(image.As<const d3d::layout::Texture>());
+            RUNNER_CHECK(font && images.Bind(image).Texture == font && record.Uploads == 6);
+            for (unsigned frame = 0; frame < 2; ++frame)
+            {
+                recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
+                RUNNER_CHECK(images.BindCanvas(prompt) == alpha);
+            }
+            RUNNER_CHECK(images.BindCanvas(image.As<const d3d::layout::Texture>()) && record.Uploads == 7);
             recorder.DestroyTarget(target);
         });
     }
