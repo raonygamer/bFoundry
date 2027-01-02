@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <optional>
 
 namespace foundry::display
 {
@@ -54,6 +55,7 @@ namespace foundry::display
         render::Renderer& Recorder;                    ///< Device resource owner.
         graphics::Composition& Composition;            ///< Shared producer registrations.
         MemoryWatch Watch;                             ///< Guest write generations shared across strips.
+        std::optional<std::uint64_t> LastPicture;      ///< Most recent scene admission, independent of mesh count.
         MeshCache Meshes;                              ///< Shared resident vertex and index ranges.
         MaterialImages Images;                         ///< Resident title textures.
         InterfaceBatch Interface;                      ///< Title HUD, captions and menu layers.
@@ -184,6 +186,21 @@ namespace foundry::display
             Picture = nullptr;
         }
 
+        /// @param frame Admitted picture. Meshes and images share the same recording lifetime.
+        void Advance(std::uint64_t frame)
+        {
+            if (frame == LastPicture)
+                return;
+            if (LastPicture && frame - *LastPicture > 1)
+            {
+                Reflected = {};
+                Glow.Reset();
+            }
+            LastPicture = frame;
+            Meshes.EndFrame();
+            Images.EndFrame();
+        }
+
         /// Submit the ready part of the scene before the title changes its inputs.
         /// @param input Current simulation boundary.
         /// @param surface Admitted native picture.
@@ -196,8 +213,12 @@ namespace foundry::display
                 return;
             const auto frame = surface.GetPictureIndex();
             auto& filters = Composition.GetFilters();
-            if (input == SceneSchedule::MainCamera && !filters.IsEmpty())
-                filters.Begin(frame, size);
+            if (input == SceneSchedule::MainCamera)
+            {
+                Advance(frame);
+                if (!filters.IsEmpty())
+                    filters.Begin(frame, size);
+            }
             for (auto id : Schedule.Get(Focused, input))
             {
                 switch (id.Value)
@@ -293,10 +314,55 @@ namespace foundry::display
             Programs.Sky.Textures[1] = Images.Bind(planar ? *black::Sky::Overcast : *black::Sky::Clouds);
         }
 
+        /// @param device Frame recorder synchronized with presentation.
+        /// @param scheduled Both sky calls are inside verified drawing regions.
+        /// @return Whether the dome and its texture initialization are available.
+        bool BindSky(host::d3d::Direct3D& device, bool scheduled)
+        {
+            using black::Sky;
+            if (!Sky::Gradient || !Sky::Clouds || !Sky::Overcast || !Sky::Planar || !Sky::Initialize)
+                return false;
+            if (!scheduled)
+            {
+                if (!Sky::Draw || !Sky::Prepare)
+                    return false;
+                if (!Hooks.HookFunction(Sky::Prepare, [this, &device](auto&, GPointer<const std::array<float, 3>> tint)
+                {
+                    device.RecordFrame([&](auto&)
+                    {
+                        Dome.Prepare(*tint);
+                    });
+                }))
+                    return false;
+                if (!Hooks.HookFunction(Sky::Draw, [this, &device](auto&, GPointer<const std::array<float, 3>> tint)
+                {
+                    const auto* display = black::Display::Get();
+                    if (!display)
+                        return;
+                    device.RecordFrame([&](auto& surface)
+                    {
+                        const auto size = surface.Begin();
+                        if (!size.Width)
+                            return;
+                        SelectSky(*tint);
+                        EffectView(*display, graphics::Sky, size, SkyFailed);
+                    });
+                }))
+                    return false;
+            }
+            return Hooks.HookFunction(Sky::Initialize, [](auto&)
+            {
+                *Sky::Gradient = nullptr;
+                *Sky::Clouds = nullptr;
+                *Sky::Overcast = nullptr;
+            });
+        }
+
         /// Install both drawing regions as a unit. BLACK retains the mirror transform, camera restore,
         /// animation clock and environment update between them.
         /// @param session Host providing the executable and recorder.
-        void BindWater(host::Context& session)
+        /// @return Whether both secondary drawing regions were replaced.
+        bool BindWater(host::Context& session)
         {
             constexpr game::CodeSite Reflection = { 0x0017903F, "8B FB E8 ? ? ? ? 85 DB 74 21 8D 4B 28 51 8D 53 10 52" };
             constexpr game::CodeSite Restore = { 0x0017941F, "A1 ? ? ? ? 8B 3D ? ? ? ? 05 40 07 00 00 81 C7 50 D4 00 00" };
@@ -304,7 +370,7 @@ namespace foundry::display
             constexpr game::CodeSite Done = { 0x00177BE0, "5F 5E 5B 8B E5 5D C2 04 00" };
             constexpr std::array Sites = { Reflection, Restore, Plane, Done };
             if (!game::Present(game::CodeSearch(*session.Runner.Machine), "water rendering", Sites))
-                return;
+                return false;
 
             using bjit::guest::Register;
             Hooks.HookInstruction(Reflection.Address, [this, device = session.Direct3D, resume = Restore.Address](bjit::hook::InstructionContext& context)
@@ -351,6 +417,7 @@ namespace foundry::display
                 }
                 context.ContinueAt(resume);
             });
+            return true;
         }
 
         /// @param view Restored scene camera, after the reflected view has finished.
@@ -463,14 +530,15 @@ namespace foundry::display
 
         /// @param device Frame recorder synchronized with presentation.
         /// @param producer Registered title producer.
+        /// @param mirrored The secondary schedule consumes its own particle queues.
         /// @return Whether the main and secondary scene particle entry points were bound.
-        bool BindEffects(host::d3d::Direct3D& device, const graphics::Producer& producer)
+        bool BindEffects(host::d3d::Direct3D& device, const graphics::Producer& producer, bool mirrored)
         {
             using List = black::ParticleQueues;
-            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Update)
+            if ((!mirrored && !List::Draw) || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Update)
                 return false;
-            // The secondary camera enters the particle routine independently of the main scene.
-            return Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
+            // USA 0x178CCB is covered by SceneEffects::Draw. Only an independent mirror needs 0x179370.
+            if (!mirrored && !Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
             {
                 const bool secondary = (mode & 0xFF) != 0;
                 const auto* display = black::Display::Get();
@@ -484,7 +552,9 @@ namespace foundry::display
                     });
                 }
                 ParticleBatch::Consume(*List::Current, secondary);
-            }) && Hooks.HookFunction(black::SceneEffects::Draw, [this, &device, &producer](auto&, GPointer<black::SceneEffects> effects)
+            }))
+                return false;
+            return Hooks.HookFunction(black::SceneEffects::Draw, [this, &device, &producer](auto&, GPointer<black::SceneEffects> effects)
             {
                 const auto* display = black::Display::Get();
                 if (!display || !effects)
@@ -586,21 +656,27 @@ namespace foundry::display
         }
 
         /// @param device Frame recorder synchronized with presentation.
+        /// @param scheduled The scene driver consumes the three groups together.
         /// @return Whether all three consecutive groups can share one submission.
-        bool BindDecals(host::d3d::Direct3D& device)
+        bool BindDecals(host::d3d::Direct3D& device, bool scheduled)
         {
             using black::DecalList;
-            if (!DecalList::Initialize || !DecalList::TextureName || !DecalList::Atlas || !black::Resources::FindTexture ||
-                !DecalList::Begin || !DecalList::World || !DecalList::Props || !DecalList::Parts)
+            if (!DecalList::Initialize || !DecalList::TextureName || !DecalList::Atlas || !black::Resources::FindTexture)
                 return false;
 
             // USA 0x164850 also prefills 512 temporary quad vertices. Only the atlas survives in this path.
-            return Hooks.HookFunction(DecalList::Initialize, [](auto&)
+            if (!Hooks.HookFunction(DecalList::Initialize, [](auto&)
             {
                 const auto resources = black::Resources::Get();
                 *DecalList::Atlas = resources ? black::Resources::FindTexture(resources, DecalList::TextureName.GetPointer()).As<const black::DrawTexture>() : nullptr;
                 return true;
-            }) && Hooks.HookFunction(DecalList::Begin, [this](auto&, GPointer<const black::GameCamera> camera)
+            }))
+                return false;
+            if (scheduled)
+                return true;
+            if (!DecalList::Begin || !DecalList::World || !DecalList::Props || !DecalList::Parts)
+                return false;
+            return Hooks.HookFunction(DecalList::Begin, [this](auto&, GPointer<const black::GameCamera> camera)
             {
                 const auto* display = black::Display::Get();
                 Impacts.Begin(display ? display->View.Position : std::array<float, 3>{}, display && camera ? camera->DistanceScale : 0.f);
@@ -711,7 +787,7 @@ namespace foundry::display
             Logger::Warn("graphics: interface batches unavailable");
         data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
         data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
-        data.BindWater(session);
+        const bool mirrored = data.BindWater(session);
         const bool scheduled = InstallSceneDriver(session, data.Hooks, [this, device = session.Direct3D](SceneSchedule::Input input, black::Display& display, const black::SceneEffects& effects)
         {
             const auto* environment = black::FogSettings::Get();
@@ -728,13 +804,20 @@ namespace foundry::display
                 state->RecordScene(input, surface, display, effects);
             });
         });
-        if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
+        // The main, reflected and glow schedules cover all reachable list calls when installed.
+        const bool effectsBound = data.BindEffects(*session.Direct3D, *this, mirrored);
+        if (!effectsBound)
+            Logger::Warn("graphics: scene effects unavailable");
+        if ((!scheduled || !mirrored || !effectsBound) && !state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
             if (!display || !list)
                 return;
             device->RecordFrame([&](auto& surface)
             {
+                if (!surface.Begin().Width)
+                    return;
+                state->Advance(surface.GetPictureIndex());
                 if (list.Get() != &display->Viewmodel || !state->Visible || state->Visible())
                     state->Geometry.RenderList(surface, *display, *list);
             });
@@ -774,36 +857,7 @@ namespace foundry::display
             black::UnitGrass::Collect(unit);
         }))
             Logger::Warn("graphics: ground cover routines unavailable");
-        // Keep the allocation and both consumers together. The native dome needs no XDK resources.
-        using black::Sky;
-        if (!Sky::Gradient || !Sky::Clouds || !Sky::Overcast || !Sky::Planar || !Sky::Draw || !Sky::Prepare || !Sky::Initialize ||
-            !data.Hooks.HookFunction(Sky::Draw, [this, device = session.Direct3D](auto&, GPointer<const std::array<float, 3>> tint)
-        {
-            const auto* display = black::Display::Get();
-            if (!display)
-                return;
-            device->RecordFrame([&](auto& surface)
-            {
-                const auto size = surface.Begin();
-                if (!size.Width || !size.Height)
-                    return;
-                state->SelectSky(*tint);
-                state->EffectView(*display, graphics::Sky, size, state->SkyFailed);
-            });
-        }) ||
-            !data.Hooks.HookFunction(Sky::Prepare, [this, device = session.Direct3D](auto&, GPointer<const std::array<float, 3>> tint)
-        {
-            device->RecordFrame([&](auto&)
-            {
-                state->Dome.Prepare(*tint);
-            });
-        }) ||
-            !data.Hooks.HookFunction(Sky::Initialize, [](auto&)
-        {
-            *Sky::Gradient = nullptr;
-            *Sky::Clouds = nullptr;
-            *Sky::Overcast = nullptr;
-        }))
+        if (!data.BindSky(*session.Direct3D, scheduled && mirrored))
             Logger::Warn("graphics: sky routines unavailable");
         using black::ShadowList;
         if (!ShadowList::Draw || !ShadowList::Visit || !ShadowList::Query || !ShadowList::TextureName || !black::Resources::FindTexture ||
@@ -831,9 +885,9 @@ namespace foundry::display
             return true;
         }))
             Logger::Warn("graphics: contact shadow routines unavailable");
-        if (!data.BindDecals(*session.Direct3D))
+        if (!data.BindDecals(*session.Direct3D, scheduled))
             Logger::Warn("graphics: impact decal routines unavailable");
-        if (!black::CasingList::Draw || !data.Hooks.HookFunction(black::CasingList::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::CasingList> pool)
+        if (!scheduled && (!black::CasingList::Draw || !data.Hooks.HookFunction(black::CasingList::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::CasingList> pool)
         {
             const auto* display = black::Display::Get();
             const auto* world = black::World::Get();
@@ -843,14 +897,12 @@ namespace foundry::display
             {
                 state->Geometry.RenderCasings(surface, *display, *pool, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
             });
-        }))
+        })))
             Logger::Warn("graphics: casing pool unavailable");
         if (!data.BindWeaponEffects(*session.Direct3D))
             Logger::Warn("graphics: weapon effect initialization unavailable");
         if (!data.BindTracers())
             Logger::Warn("graphics: tracer routines unavailable");
-        if (!data.BindEffects(*session.Direct3D, *this))
-            Logger::Warn("graphics: scene effects unavailable");
         if (!scheduled && !data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
         constexpr std::array Views = { graphics::Water, graphics::ReflectedSky, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::GroundCover };

@@ -15,6 +15,9 @@ namespace foundry::display
         SceneGlow(const SceneGlow&) = delete;
         SceneGlow& operator=(const SceneGlow&) = delete;
 
+        /// Retire scene targets and temporal history together, preserving installed shaders.
+        void Reset();
+
         /// Install the offline fragment programs before the first picture. Transfers ownership.
         /// @param blur Separable blur and accumulation.
         /// @param scale Full-screen texture sampling.

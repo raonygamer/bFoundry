@@ -187,15 +187,14 @@ namespace foundry::display
         /// separately at quarter resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
         std::array<Layer, 7> Lists = { Layer(graphics::World), Layer(graphics::Characters), Layer(graphics::Translucent),
                                        Layer(graphics::SecondaryLightVolumes), Layer(graphics::SecondaryEmissions), Layer(graphics::Viewmodel), Layer(graphics::LateWorld) };
-        Layer* Active = nullptr;                                           ///< Current list during synchronous producer callbacks, null for procedural views.
-        Layer Volumes = Layer(graphics::LightVolumes);                     ///< Additive meshes sharing scene depth.
-        Layer Cartridges = Layer(graphics::Casings);                       ///< Live and settled cases.
-        std::vector<CasingDraw> Cases;                                     ///< Pool references and world poses in material order.
-        std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max(); ///< Last resource collection.
-        std::vector<Submission> Pending;                                   ///< Visible meshes and instance handles.
-        std::span<const black::DrawEntry> Entries;                         ///< Borrowed only during synchronous recording.
-        bool Illuminated = false;                                          ///< Muzzle lighting of the current first-person view.
-        bool Local = false;                                                ///< Whether the common transform is folded into the camera.
+        Layer* Active = nullptr;                       ///< Current list during synchronous producer callbacks, null for procedural views.
+        Layer Volumes = Layer(graphics::LightVolumes); ///< Additive meshes sharing scene depth.
+        Layer Cartridges = Layer(graphics::Casings);   ///< Live and settled cases.
+        std::vector<CasingDraw> Cases;                 ///< Pool references and world poses in material order.
+        std::vector<Submission> Pending;               ///< Visible meshes and instance handles.
+        std::span<const black::DrawEntry> Entries;     ///< Borrowed only during synchronous recording.
+        bool Illuminated = false;                      ///< Muzzle lighting of the current first-person view.
+        bool Local = false;                            ///< Whether the common transform is folded into the camera.
 
         /// @param recorder Device for frame tracking.
         /// @param composition Shared scene.
@@ -357,12 +356,6 @@ namespace foundry::display
             Active = nullptr;
             Entries = {};
             Pending.clear();
-            if (Cleaned != frame)
-            {
-                Cleaned = frame;
-                Images.EndFrame();
-                Meshes.EndFrame();
-            }
             if (!result && !layer.Failed)
             {
                 Logger::Warn("graphics: scene unavailable ({})", static_cast<unsigned>(result.error()));

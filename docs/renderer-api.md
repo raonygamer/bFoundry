@@ -56,9 +56,11 @@ flowchart TD
 | Updated projection | Camera blur, muzzle flash |
 | Foreground | Deferred weapon for screen effect one, screen tint, resolve to the interface |
 
-[SceneDriver](../src/display/SceneDriver.cpp) checks the entry and resume signatures together before replacing four drawing regions. Other entry points still handle independent calls. BLACK retains visibility, camera changes, particle simulation and camera teardown. Each stage records while its inputs are valid. A reflected camera or a per-unit grass buffer can be overwritten as soon as recording returns. The renderer finishes the scene before HUD recording. Presentation and display correction stay with the frame surface and playback path.
+[SceneDriver](../src/display/SceneDriver.cpp) checks the entry and resume signatures together before replacing four drawing regions. When the main, reflection and effects regions match, the driver omits the redundant list, particle, sky, decal, casing and tint hooks. On revisions missing a region the corresponding native function handlers remain available. BLACK retains visibility, camera changes, particle simulation and camera teardown. Each stage records while its inputs are valid. A reflected camera or a per-unit grass buffer can be overwritten as soon as recording returns. The renderer finishes the scene before HUD recording. Presentation and display correction stay with the frame surface and playback path.
 
 In a USA Treneska run at 384 × 216, an external producer observed the weapon before characters normally and between muzzle flash and tint with screen effect one forced. Hiding it removed the view and restoring it returned the normal order. None of the eight instrumented original draw sites ran. The interface target was 1920 pixels wide at USA 0x1EEB49 in all four samples. The USA addresses in the conversion notes below identify the original operations, including sites the driver now skips.
+
+The renderer advances mesh and image residency on admission of a scene, including pictures with empty display lists. A gap in scene pictures also releases the reflection and emission attachments and temporal glow history. The interface can retire unused images independently during a long run of menus. Resource owners queue destruction after the last command using each handle.
 
 ### Indexed visibility
 
@@ -124,7 +126,7 @@ Native interface drawing and HUD placement both use the 640 × 480 logical canva
 
 ### Display lists
 
-BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. The scene schedule selects each list by view in [MeshRenderer](../src/display/MeshRenderer.cpp). Independent calls at USA 0x176F60 use the same producer. Its nine views cover the seven lists, main light volumes and casings. It shares [programs and layouts](../src/display/ScenePrograms.cpp), textures and resident geometry with the procedural producer. Each shader module has one owner even when multiple pipelines use it. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
+BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. The scene schedule selects each list by view in [MeshRenderer](../src/display/MeshRenderer.cpp). On a release requiring the individual list hook, USA 0x176F60 uses the same producer. Its nine views cover the seven lists, main light volumes and casings. It shares [programs and layouts](../src/display/ScenePrograms.cpp), textures and resident geometry with the procedural producer. Each shader module has one owner even when multiple pipelines use it. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
 
 | List | Direct submission | Ordering |
 | --- | --- | --- |

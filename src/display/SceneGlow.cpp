@@ -61,10 +61,21 @@ namespace foundry::display
 
     SceneGlow::~SceneGlow()
     {
+        Reset();
+        SetShaders({}, {});
+    }
+
+    void SceneGlow::Reset()
+    {
         Release(glow);
         Release(halo);
         recorder.DestroyTarget(history);
-        SetShaders({}, {});
+        history = {};
+        sceneDepth = {};
+        size = {};
+        resolved = false;
+        fresh = true;
+        wide = false;
     }
 
     void SceneGlow::SetShaders(ShaderHandle blur, ShaderHandle scale)
@@ -160,11 +171,7 @@ namespace foundry::display
             return {};
         if (requested != size || colorFormat != surface.GetColorFormat())
         {
-            Release(glow);
-            Release(halo);
-            recorder.DestroyTarget(history);
-            history = {};
-            fresh = true;
+            Reset();
             size = requested;
             colorFormat = surface.GetColorFormat();
         }

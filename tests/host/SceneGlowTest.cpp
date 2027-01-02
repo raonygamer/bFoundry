@@ -88,6 +88,33 @@ namespace foundry::host::tests
             RUNNER_CHECK(!log.Feedback && log.Reflections == 1 && log.Retired == log.Created);
         });
 
+        const TestCase SceneGap("A scene gap retires temporal storage without dropping installed programs", []
+        {
+            auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
+            const auto& log = *device;
+            render::Renderer renderer(std::move(device), true);
+            {
+                render::FrameSurface surface(renderer);
+                surface.SetFilterVertex({ 1 });
+                surface.SetDepthShader({ 2 });
+                display::SceneGlow glow(renderer);
+                glow.SetShaders({ 3 }, { 4 });
+                for (unsigned i = 0; i < 2; ++i)
+                {
+                    const auto size = surface.Begin();
+                    RUNNER_CHECK(glow.Begin(surface).Width);
+                    RUNNER_CHECK(glow.Resolve(surface, false) == size);
+                    glow.Composite(surface, 0.f);
+                    surface.Present();
+                    glow.Reset();
+                }
+            }
+            renderer.Finish();
+            RUNNER_CHECK(log.Created == log.Retired && log.History.size() == 2);
+            RUNNER_CHECK(log.History.at(0) != log.History.at(1));
+            RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false }));
+        });
+
         /// A change in draw order starts new history even if the same allocation is retained.
         const TestCase Glow("Glow reuses the reduced attachments and resets history on camera cuts and resize", []
         {
