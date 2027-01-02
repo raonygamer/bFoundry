@@ -4,7 +4,7 @@
 #include <foundry/display/SceneRenderer.hpp>
 #include <foundry/game/Services.hpp>
 #include <foundry/graphics/Composition.hpp>
-#include <foundry/graphics/SceneAPI.hpp>
+#include <foundry/graphics/SceneServices.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
 #include <foundry/ui/screens/UpdatePrompt.hpp>
@@ -107,7 +107,7 @@ namespace foundry
     {
         game::InstallServices(activation, context);
         if (composition)
-            graphics::SceneAPI::Install(activation, *composition);
+            graphics::InstallSceneServices(activation, *composition, *context.Host.Direct3D);
     }),
         gameplay(*session.Runner.Machine, mods),
         imports(mods, session.Window)

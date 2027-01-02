@@ -73,6 +73,43 @@ The runtime and SDK release is 2.0.0. Use `"api_version": "@MOD_API_VERSION@"` i
 
 Use `Memory::Read` to copy a mapped title value into caller storage. Register `Hooks::Before(address, handler)` during startup. The callable must accept `const foundry::Instruction&` without throwing. Its register pointers are live only during that invocation. Keep the callable alive until unload and account for concurrent title threads. Hook callbacks may begin immediately. Use the linked engine for full typed guest calls and replacement functions.
 
+## Package files and drawing
+
+[Package](../sdk/include/foundry/Package.hpp) provides the UUID, UTF-8 data directory and relative reads inside an installed folder or archive. Use forward slashes. The host opens the file and reads directly into storage allocated by the calling module. An absent file, incomplete read or partial element raises a local exception.
+
+The [device](../sdk/include/foundry/graphics/Device.hpp), [scene](../sdk/include/foundry/graphics/SceneAPI.hpp) and [filter](../sdk/include/foundry/graphics/FilterAPI.hpp) tables are independently negotiable. Declare just the required services. Upload persistent resources and attach callbacks synchronously during `OnLoad`. Each activation has its own handles. The loader drains filters, detaches producers and retires resources before destroying the instance, including failed starts.
+
+This example adds a static pass after the screen tint. The package supplies both SPIR-V files at build time. The vertex program draws the fullscreen triangle and the fragment program samples the incoming colour at set 0, binding 2.
+
+```cpp
+#include <foundry/Mod.hpp>
+#include <foundry/Package.hpp>
+#include <foundry/graphics/Device.hpp>
+#include <foundry/graphics/FilterAPI.hpp>
+
+class Grade final : public foundry::Mod
+{
+public:
+    static constexpr auto Required = foundry::Require<foundry::Package, foundry::graphics::Device, foundry::graphics::FilterAPI>;
+
+    void OnLoad() override
+    {
+        using namespace foundry::graphics;
+        const auto& files = services.Get<foundry::Package>();
+        const auto& device = services.Get<Device>();
+        const auto vertex = device.Program(files.Read<std::uint32_t>("assets/shaders/Grade.vert.spv"), false);
+        const auto fragment = device.Program(files.Read<std::uint32_t>("assets/shaders/Grade.frag.spv"), true);
+        const FilterNode pass = { foundry::Identifier(FOUNDRY_MOD_NAMESPACE, "grade"), { SceneColor }, fragment };
+        if (!services.Get<FilterAPI>().Attach(ScreenTint, pass.Name, vertex, std::span(&pass, 1)))
+            throw std::runtime_error("grade registration failed");
+    }
+};
+
+FOUNDRY_MOD(Grade)
+```
+
+See [scene registration](renderer-api.md#registering-scene-filters) for ordering, motion demand and callback lifetimes. The old scene contract carried C++ objects across library boundaries. Its consumers require a rebuild for scene 2.0.0. A mod using only logging or title hooks has no scene dependency.
+
 ## Porting native mods
 
 The following facilities depend on native C++ layouts and a compatible compiler and SDK. These contracts have separate revisions. A revision change may require rebuilding their consumers. The loader cannot repair missing symbols from a directly linked shared library.
@@ -81,8 +118,8 @@ The following facilities depend on native C++ layouts and a compatible compiler 
 | --- | --- |
 | Manual query, Start, Stop and global instance | Derive from `foundry::Mod`, implement `OnLoad`, optionally implement `OnUnload`, export with `FOUNDRY_MOD` |
 | `Mod::Initialize(context)` | Require [Native](../include/foundry/Native.hpp) and call `auto& context = services.Get<foundry::Native>().Open();` once in `OnLoad` |
-| `context.Graphics`, `DrawOrder`, `DrawViews` | Require [SceneAPI](../include/foundry/graphics/SceneAPI.hpp) and call `services.Get<foundry::graphics::SceneAPI>().Attach(producer, order, views)` |
-| `context.Filters` | Call `services.Get<foundry::graphics::SceneAPI>().Attach(filters, order)` |
+| `context.Graphics`, `DrawOrder`, `DrawViews` | Require [SceneAPI](../sdk/include/foundry/graphics/SceneAPI.hpp) and call `services.Get<foundry::graphics::SceneAPI>().Attach(producer, order, views)` |
+| `context.Filters` | Require `graphics::FilterAPI` and call `Attach` once for each layer |
 
 Link `bFoundry::Engine` for direct access to the engine libraries. The native context still provides the package paths, title hooks, symbols, identity, runner and host. Check the result of each scene attachment and retain producers and filters as members. BLACK and mods submit through the same [scene composition](renderer-api.md).
 

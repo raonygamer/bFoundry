@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/graphics/SceneTypes.hpp>
+
 #include <foundry/Export.hpp>
 #include <foundry/host/render/DrawTypes.hpp>
 
@@ -34,34 +36,12 @@ namespace foundry::graphics
     template <typename T>
     using Result = std::expected<T, Error>;
 
-    /// Three rows of a 3 by 4 transform applied to a column vector, with translation last in each row.
-    struct Affine
-    {
-        std::array<float, 12> Rows = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 }; ///< Identity by default.
-    };
-
     /// Snapshot of a rigid or skinned instance. The scene copies these matrices during the call.
     struct Pose
     {
         Affine World;                 ///< Object to world transform.
         std::span<const Affine> Skin; ///< Bind space to animated object space, empty for rigid instances.
         bool Teleport = false;        ///< Invalidate motion for the next rendered frame.
-    };
-
-    /// Stable instance identity. Reusing its storage never revives a released handle.
-    struct Instance
-    {
-        std::uint32_t Slot = 0;       ///< Index of the first matrix.
-        std::uint64_t Generation = 0; ///< Nonzero allocation identity.
-    };
-
-    /// One mesh section in authored drawing order.
-    struct Section
-    {
-        Instance Object;               ///< Owner of the transform and optional joint palette.
-        std::uint32_t Count = 0;       ///< Number of indices to draw.
-        std::uint32_t FirstIndex = 0;  ///< Starting index in element units.
-        std::int32_t VertexOffset = 0; ///< Base vertex added to each fetched index.
     };
 
     /// Column-major world to clip transform.

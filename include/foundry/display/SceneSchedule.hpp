@@ -29,9 +29,9 @@ namespace foundry::display
         /// Resolve emission and optional halo to temporal history.
         static constexpr Identifier ResolveGlow = Identifier("foundry:resolve_glow");
         /// Blend history over the completed particle view.
-        static constexpr Identifier CompositeGlow = Identifier("foundry:composite_glow");
+        static constexpr Identifier CompositeGlow = graphics::CompositeGlow;
         /// Apply the current camera projection to the lit scene.
-        static constexpr Identifier CameraBlur = Identifier("foundry:camera_blur");
+        static constexpr Identifier CameraBlur = graphics::CameraBlur;
 
         /// Resolve scene colour and publish optional outputs before any interface work.
         static constexpr Identifier Interface = Identifier("foundry:interface");

@@ -1,53 +1,12 @@
 #pragma once
 
+#include <foundry/graphics/SceneTypes.hpp>
+
 #include <foundry/Export.hpp>
 #include <foundry/host/render/DrawTypes.hpp>
 
 namespace foundry::graphics
 {
-    /// Offline scene materials available to every producer.
-    enum class Shading : std::uint8_t
-    {
-        VertexColor, ///< Tinted diffuse image, using ColorVertex.
-        Lightmap,    ///< Subtractive RGB and intensity alpha in the second image, using LightmapVertex.
-        Diffuse,     ///< Quadratic world lighting, using LitVertex.
-        Skinned      ///< Skin-local lighting, using SkinVertex.
-    };
-
-    /// Vertex tint in BGRA byte order.
-    struct ColorVertex
-    {
-        std::array<float, 3> Position; ///< Object position.
-        std::uint32_t Tint;            ///< Normalized BGRA. The shader uses half-intensity RGB.
-        std::array<float, 2> UV;       ///< Diffuse coordinates.
-    };
-
-    /// Rigid vertex with two texture coordinate sets.
-    struct LightmapVertex
-    {
-        std::array<float, 3> Position; ///< Object position.
-        std::array<float, 2> UV;       ///< Diffuse coordinates.
-        std::array<float, 2> LightUV;  ///< Lighting coordinates.
-    };
-
-    /// Rigid vertex with a packed surface normal.
-    struct LitVertex
-    {
-        std::array<float, 3> Position; ///< Object position.
-        std::uint32_t Normal;          ///< Signed normalized 11/11/10 XYZ.
-        std::array<float, 2> UV;       ///< Diffuse coordinates.
-    };
-
-    /// Four-influence animated vertex.
-    struct SkinVertex
-    {
-        std::array<float, 3> Position;         ///< Bind position.
-        std::array<std::uint8_t, 4> Weights;   ///< Normalized weights.
-        std::array<std::int16_t, 4> JointRows; ///< First palette row for each joint, three times its index.
-        std::uint32_t Normal;                  ///< Signed normalized 11/11/10 XYZ.
-        std::array<float, 2> UV;               ///< Diffuse coordinates.
-    };
-
     /// Quadratic irradiance in world space for rigid surfaces or skin space for animated surfaces.
     struct Irradiance
     {
@@ -55,15 +14,6 @@ namespace foundry::graphics
         std::array<float, 4> Linear = {}; ///< XYZ and constant.
         std::array<float, 4> Square = {}; ///< Squared X, Y and Z.
         std::array<float, 4> Cross = {};  ///< XY, YZ and ZX.
-    };
-
-    /// Scene blending with source alpha as the weight.
-    enum class MeshBlend : std::uint8_t
-    {
-        Opaque,  ///< Overwrite the target.
-        Alpha,   ///< Interpolate between destination and source.
-        Add,     ///< Add the weighted source.
-        Subtract ///< Subtract the weighted source.
     };
 
     /// Surface state independent of any title material flags.

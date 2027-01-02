@@ -208,7 +208,7 @@ add_library(bFoundry SHARED
     src/graphics/FrameGraph.cpp
     src/graphics/Shader.cpp
     src/graphics/Scene.cpp
-    src/graphics/SceneAPI.cpp
+    src/graphics/SceneServices.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp

@@ -5,7 +5,11 @@
 #include <runner/platform/SharedLibrary.hpp>
 #include <runner/runtime/RuntimePackage.hpp>
 
+#include <cstring>
 #include <foundry/Logger.hpp>
+#include <foundry/Package.hpp>
+#include <limits>
+#include <runner/package/Input.hpp>
 
 #include <bjit/hook/Manager.hpp>
 #include <foundry/host/Presentation.hpp>
@@ -22,6 +26,60 @@
 
 namespace foundry::mods
 {
+    namespace
+    {
+        /// File access rooted at one installed mod. The context outlives this table.
+        struct PackageAccess
+        {
+            std::u8string Data; ///< Stable UTF-8 path through module destruction.
+            Package Table;      ///< Borrowed by the module.
+
+            /// @param context Installed roots and UUID.
+            explicit PackageAccess(ModContext& context) :
+                Data(context.DataDirectory.u8string()),
+                Table{ &context.Directory, context.Self.UUID.data(), reinterpret_cast<const char*>(Data.c_str()), Load }
+            {
+            }
+
+            /// @param owner Installed package root.
+            /// @param name Relative UTF-8 file.
+            /// @param target Caller-owned destination.
+            /// @param allocate Synchronous storage request.
+            /// @return One for a complete read.
+            static std::uint32_t Load(void* owner, const char* name, void* target, Package::Allocate allocate) noexcept
+            {
+                if (!name || !*name || !allocate)
+                    return 0;
+                try
+                {
+                    const std::string_view bytes(name);
+                    if (bytes.find_first_of(":\\") != std::string_view::npos)
+                        return 0;
+                    std::u8string text(bytes.size(), u8'\0');
+                    std::memcpy(text.data(), bytes.data(), bytes.size());
+                    const std::filesystem::path relative(text);
+                    if (relative.has_root_path() || std::ranges::contains(relative, ".."))
+                        return 0;
+                    const auto file = *static_cast<const runner::package::Path*>(owner) / relative;
+                    if (!file.IsFile())
+                        return 0;
+                    const auto size = file.GetSize();
+                    runner::package::Input stream(file);
+                    if (!stream || size > std::numeric_limits<std::streamsize>::max())
+                        return 0;
+                    if (!size)
+                        return 1;
+                    auto* output = static_cast<char*>(allocate(target, size));
+                    return output && stream.read(output, static_cast<std::streamsize>(size));
+                }
+                catch (...)
+                {
+                    return 0;
+                }
+            }
+        };
+    }
+
     ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&, ModContext&)> configure) :
         hostContext(session),
         mods(std::move(modsFolder)),
@@ -645,6 +703,8 @@ namespace foundry::mods
         starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
         starting->Session = std::make_unique<ModSession>(name, starting->Package.Info.Namespace);
         auto& session = *starting->Session;
+        auto files = std::make_shared<PackageAccess>(*starting->Context);
+        session.Provide(std::shared_ptr<Package>(files, &files->Table));
         session.Provide(std::make_shared<Native>(starting->Context.get()));
         if (configureServices)
             configureServices(session, *starting->Context);

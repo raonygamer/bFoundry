@@ -40,6 +40,8 @@ namespace foundry::mods
         /// @return True if every required contract resolved and activation succeeded.
         /// @note Call Stop even on failure, after withdrawing title hooks.
         bool Start(const ModModule& entry);
+        /// @return True only on the thread inside this activation's synchronous startup callback.
+        bool IsStarting() const noexcept;
         /// Stop subsystem dispatch while retaining callback storage for outstanding title hooks.
         void Withdraw() noexcept;
         /// Withdraw callbacks in reverse order, then destroy the library-local instance.
@@ -85,7 +87,6 @@ namespace foundry::mods
         std::vector<Owner> owners;            ///< Runtime services owned through destruction.
         const ModModule* callbacks = nullptr; ///< Borrowed callback table.
         void* instance = nullptr;             ///< Opaque instance destroyed by its own library.
-        bool loading = false;                 ///< Publication is limited to synchronous startup.
         bool withdrawn = false;               ///< Subsystem callbacks have already been detached.
         bool running = false;                 ///< Failed starts never expose tables.
     };

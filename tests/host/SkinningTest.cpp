@@ -5,6 +5,7 @@
 #include <foundry/display/Skinning.hpp>
 #include <foundry/display/Surface.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -167,20 +168,20 @@ namespace foundry::host::tests
             graphics::Affine palette[2];
             RUNNER_CHECK(display::BuildSkinPalette(skeleton, remap, bind, palette));
             const std::array<float, 12> expected = { 0, -1, 0, 2, 1, 0, 0, 8, 0, 0, 1, 11 };
-            RUNNER_CHECK(palette[0].Rows == expected);
-            RUNNER_CHECK(palette[1].Rows == display::SceneTransform(skeleton[0]).Rows);
+            RUNNER_CHECK(std::ranges::equal(palette[0].Rows, expected));
+            RUNNER_CHECK(std::ranges::equal(palette[1].Rows, display::SceneTransform(skeleton[0]).Rows));
             remap[0] = 0;
             remap[1] = UINT32_MAX;
             RUNNER_CHECK(display::BuildSkinPalette(skeleton, -1, remap, bind, palette));
-            RUNNER_CHECK(palette[0].Rows == expected);
-            RUNNER_CHECK(palette[1].Rows == display::SceneTransform(skeleton[0]).Rows);
+            RUNNER_CHECK(std::ranges::equal(palette[0].Rows, expected));
+            RUNNER_CHECK(std::ranges::equal(palette[1].Rows, display::SceneTransform(skeleton[0]).Rows));
             remap[1] = UINT32_MAX - 1;
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, -1, remap, bind, palette));
             remap[1] = 2;
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, remap, bind, palette));
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, remap, std::span(bind).first(1), palette));
             RUNNER_CHECK(!display::BuildSkinPalette(skeleton, remap, bind, std::span(palette).first(1)));
-            RUNNER_CHECK(palette[0].Rows == expected);
+            RUNNER_CHECK(std::ranges::equal(palette[0].Rows, expected));
         });
 
         /// The packed data must be consumed in place, with no stale bindings left from a prior layout.

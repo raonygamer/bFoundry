@@ -64,18 +64,27 @@ namespace foundry::game
             }
         }
 
-        /// @param owner Active module context.
+        /// Retain the startup gate alongside the borrowed hook group.
+        struct HookRegistration
+        {
+            mods::ModSession& Session; ///< Registration scope.
+            HookGroup& Group;          ///< Drained before module destruction.
+            Hooks Table;               ///< Borrowed until unload.
+        };
+
+        /// @param owner Hook registration scope.
         /// @param address Verified instruction.
         /// @param object Callback state.
         /// @param callback Register observer.
         /// @return One after registration.
         std::uint32_t Add(void* owner, std::uint32_t address, void* object, Hooks::Callback callback) noexcept
         {
-            if (!address || !callback)
+            auto& registration = *static_cast<HookRegistration*>(owner);
+            if (!address || !callback || !registration.Session.IsStarting())
                 return 0;
             try
             {
-                static_cast<ModContext*>(owner)->Hooks.HookInstruction(address, [object, callback](bjit::hook::InstructionContext& state)
+                registration.Group.HookInstruction(address, [object, callback](bjit::hook::InstructionContext& state)
                 {
                     using enum bjit::guest::Register;
                     const Instruction current = {
@@ -98,6 +107,8 @@ namespace foundry::game
     {
         activation.Provide(std::make_shared<Symbols>(&context, Lookup, Map));
         activation.Provide(std::make_shared<Memory>(&context, Copy));
-        activation.Provide(std::make_shared<Hooks>(&context, Add));
+        auto registration = std::make_shared<HookRegistration>(activation, context.Hooks, Hooks{});
+        registration->Table = { registration.get(), Add };
+        activation.Provide(std::shared_ptr<Hooks>(registration, &registration->Table));
     }
 }

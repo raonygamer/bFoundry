@@ -1,6 +1,6 @@
 # Native renderer API
 
-BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use [loader ABI 94.0.0](mod-sdk.md) and the matching native scene contract. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
+BLACK and mods share a recorder, a scene for each view and a compiled schedule. The [standalone SDK](mod-sdk.md#package-files-and-drawing) exposes mesh and filter callbacks to mods. The lower-level engine interfaces in this document require the linked `bFoundry::Engine` target. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
 
 ## Recording and playback
 
@@ -117,15 +117,15 @@ On an RX 7600 an offscreen test drew 193 overlapping ranges. A visible and a tan
 
 ### Registering scene filters
 
-Register a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) with `services.Get<graphics::SceneAPI>().Attach(filters, order)` in `OnLoad`. Check the result. Its order is independent of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+Use [FilterAPI](../sdk/include/foundry/graphics/FilterAPI.hpp) in `OnLoad`. Call `Attach(after, output, vertex, nodes, callbacks, order)` for each layer and check the return value. The engine copies the declarations into its [filter stack](../include/foundry/graphics/FilterStack.hpp). The final output must be full resolution. Choose a scene colour boundary or registered output as the dependency. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects that attachment. Throw from OnLoad to withdraw earlier attachments too. The runtime drains recording and withdraws the provider before Stop. Device handles retire automatically.
 
 The scene publishes colour after `Sky`, `World`, `Viewmodel`, `Characters`, `Translucent`, `Decals`, `Casings`, `LateWorld`, `Glass`, `Sparks`, `Tracers`, `Particles`, `CompositeGlow`, `CameraBlur`, `MuzzleFlash` and `ScreenTint`. A dependency on `Viewmodel` follows the weapon between the normal and focused schedules. Secondary cameras, reduced emission targets, conditional water and shadow work, repeated grass submissions and the interface have different attachment or execution lifetimes.
 
 A layer can import `SceneColor`, `SceneDepth` and `SceneVelocity`. Its selected result determines every intermediate draw and the required imports. Even a registered velocity reader incurs no motion cost if its result cannot reach the output. On hardware without motion support the runtime omits velocity readers from callback scheduling. Subsequent colour layers still see the incoming colour. A missing motion attachment at submission skips its reader before waiting for the recording worker. Depth and motion stay out of the replacement colour pass so shaders can sample them directly. The renderer restores both before continuing the scene. Vulkan transitions declared reads before opening dynamic rendering. Draws with late bindings still use the backend's per-draw dependency tracking.
 
-Override `IsEnabled(picture, output)` to select a layer before attachment allocation. It runs on the scene thread. Disabled layers pass through incoming colour and request no resources or recording work. Independent observers can still require velocity. The index may repeat after a rejected picture. ABI 91 moves this decision out of `Record`, which now returns void.
+Set `FilterCallbacks::Enabled` to select a layer before attachment allocation. It runs on the scene thread. Disabled layers pass through incoming colour and request no resources or recording work. Independent observers can still require velocity. The picture number may repeat after a rejected picture.
 
-For a dynamic layer, implement `Record` to populate the runtime-owned byte vectors of each reachable pass in dependency order. A single worker records the live draws, including shader selection, viewport, scissor, blend state and uniform bindings, while the title submits the scene. It publishes each layer independently. The recorder resolves live attachments and submits draws in dependency order. Recording falls back to inline execution if worker creation fails. Static layers use no worker. Use the supplied picture snapshot and thread-safe application data. Device commands and title memory stay on their owning threads. A provider that throws during recording loses that layer until re-registration.
+For a dynamic layer, set `FilterCallbacks::Record`. Supply vertex and fragment uniform pointers and sizes for each reachable pass. Keep the bytes alive until the next invocation. The host copies them into reusable storage after each callback returns. A single worker records the live draws, including shader selection, viewport, scissor, blend state and uniform bindings, while the title submits the scene. It publishes each layer independently. The recorder resolves live attachments and submits draws in dependency order. Recording falls back to inline execution if worker creation fails. Static layers use no worker. Use the supplied picture snapshot and thread-safe application data. Device commands and title memory stay on their owning threads. A provider that throws during recording loses that layer until re-registration.
 
 For a standalone graph, call `Prepare` with explicit reference dimensions and empty `Inputs`. Keep uniform storage valid until `Submit` binds the imported images on the recording thread. Synchronize access to each graph. Each submit attempt consumes the prepared work, including failures such as a changed scene size. Use `Record` for immediate execution on the recording thread.
 
@@ -413,13 +413,32 @@ At the USA Veblensk test camera the title selected a start distance of 1, a ramp
 
 ### Registering a producer (introduced in mod ABI 77)
 
-Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and require [graphics::SceneAPI](../include/foundry/graphics/SceneAPI.hpp). Call `services.Get<graphics::SceneAPI>().Attach(producer, order, views)` in `OnLoad`. Check the return value and keep the producer alive as a member until the loader withdraws it. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod.
+Require [graphics::SceneAPI](../sdk/include/foundry/graphics/SceneAPI.hpp). Call `services.Get<graphics::SceneAPI>().Attach(producer, order, views)` in `OnLoad`. Check the return value and keep the producer alive as a member until the loader withdraws it. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod.
 
 Pass a span of stable camera identifiers to `Attach`. An empty span selects only `graphics::Viewmodel`. To subscribe to the primary and first-person views, declare `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and pass `Views` as the third argument. The scene consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
 
-The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/SceneRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
+The producer implements two nonthrowing methods. Check `camera.ID == graphics::Viewmodel` for the first-person pass. Each producer and view pair owns independent instances. Store one instance per view and keep its generation for future edits.
 
-Both callbacks execute synchronously on the recording thread under the device lock. Do not call title code, reenter Direct3D or change registrations. Keep per-frame references local to callbacks. The loader withdraws a producer and releases its instance slots before calling `Stop`, including during live disable. The mod owns its buffers and shaders. A callback exception disables that producer for the affected view until reload.
+```cpp
+void Prepare(const graphics::SceneUpdate& update, const graphics::Camera&) noexcept
+{
+    if (!object.Generation)
+        object = update.Spawn(transform);
+    else if (!update.Update(object, transform))
+        object = {};
+}
+
+void Record(const graphics::SceneDraw& draw, const graphics::Camera&) noexcept
+{
+    const graphics::Section section = { object, indexCount };
+    if (object.Generation)
+        accepted = draw.DrawMesh(mesh, std::span(&section, 1));
+}
+```
+
+Here `object` is a `graphics::Instance`, `transform` a `graphics::Affine` and `mesh` a `graphics::Mesh` with vertex and index buffers uploaded through `Device::Geometry` and a BGRA image from `Device::Texture`. Supply a joint span on spawn and update for skinned meshes. The recorder seals poses between the two callbacks. BLACK and the module submit through the same `Provider::DrawMesh`. The first-person camera includes the common weapon parent when present. History is off until a consumer requests it.
+
+Both callbacks execute synchronously on the recording thread under the device lock. Do not call title code, reenter Direct3D or change registrations. Keep per-frame references local to callbacks. The loader withdraws a producer and releases its instance slots before calling `Stop`, including during live disable. The host retires the module’s resource handles after detachment.
 
 ### Opaque and translucent world
 

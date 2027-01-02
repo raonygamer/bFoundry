@@ -1,6 +1,10 @@
 #include <black/Symbols.hpp>
 #include <foundry/Game.hpp>
 #include <foundry/Mod.hpp>
+#include <foundry/Package.hpp>
+#include <foundry/graphics/Device.hpp>
+#include <foundry/graphics/FilterAPI.hpp>
+#include <foundry/graphics/SceneAPI.hpp>
 
 #if __has_include(<foundry/Native.hpp>)
 #error The standalone SDK must not include the linked engine
@@ -27,13 +31,8 @@ namespace
         void (*Record)(void*, std::uint32_t) noexcept;
     };
 
-    /// Optional service absent from the first runtime and incompatible in the next.
-    struct Optional
-    {
-        static constexpr const char* Name = "example:optional";
-        static constexpr foundry::Version Version = { 1, 0, 0 };
-        std::uint32_t Value;
-    };
+    // Keep the standalone tables usable without any engine headers.
+    static_assert(ServiceOf<Package>().Size && ServiceOf<graphics::Device>().Size && ServiceOf<graphics::FilterAPI>().Size);
 
     /// Built without linking bFoundry, bRunner or bJIT.
     class Client final : public Mod
@@ -48,7 +47,7 @@ namespace
             constexpr black::symbols::Symbol Local = { "client::local", 0x100000, "AA BB", true };
             if (!symbols.Resolve(black::symbols::Game::Current) || symbols.Resolve(Local) != Local.Address + 32 || symbols.Resolve(Local.Address, "CC"))
                 throw std::runtime_error("incorrect symbol resolution");
-            counter.Record(counter.Owner, services.Find<Optional>() ? 9 : 1);
+            counter.Record(counter.Owner, services.Find<graphics::SceneAPI>() ? 9 : 1);
         }
 
         void OnUnload() noexcept override

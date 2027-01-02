@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <thread>
 
 namespace
 {
@@ -21,11 +22,12 @@ namespace
         void (*Reset)(void*) noexcept;
     };
 
-    struct Optional
+    /// Old scene ABI with a larger table. Its incompatible major must still hide it.
+    struct PreviousScene
     {
-        static constexpr const char* Name = "example:optional";
-        static constexpr foundry::Version Version = { 2, 0, 0 };
-        std::uint32_t Value;
+        static constexpr const char* Name = "foundry:scene";
+        static constexpr foundry::Version Version = { 1, 0, 0 };
+        void* Slots[3] = {};
     };
 
     const runner::tests::Suite Versions(BRUNNER_TEST_NAME, "Contract versions round trip without truncation", []
@@ -75,7 +77,7 @@ namespace
                 return !*code || std::string_view(code) == "AA BB" ? address + 32 : 0;
             }));
             if (extra)
-                session.Provide(std::make_shared<Optional>());
+                session.Provide(std::make_shared<PreviousScene>());
             RUNNER_CHECK(session.Start(*entry));
             RUNNER_CHECK(sequence == 1);
             session.Withdraw();
@@ -129,7 +131,15 @@ namespace
 
         void OnLoad() override
         {
-            Optional foreign = {};
+            bool background = false;
+            std::thread worker([&]
+            {
+                background = services.Publish(value);
+            });
+            worker.join();
+            if (background)
+                throw std::runtime_error("worker published during startup");
+            PreviousScene foreign = {};
             if (!services.Publish(value) || services.Publish(value) || services.Publish(foreign))
                 throw std::runtime_error("incorrect service publication");
         }
@@ -204,7 +214,7 @@ namespace
     const runner::tests::Suite Failed(BRUNNER_TEST_NAME, "Failed startup withdraws callbacks before destruction", []
     {
         ModSession session("failure", "failure");
-        session.Provide(std::make_shared<Optional>(), []
+        session.Provide(std::make_shared<PreviousScene>(), []
         {
             Failing::Sequence = Failing::Sequence * 10 + 2;
         });

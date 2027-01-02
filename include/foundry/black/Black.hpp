@@ -26,7 +26,7 @@ namespace foundry::apt
 /// BLACK's game layouts and symbol inventory.
 ///
 /// @note The game's functions and data the runtime has inventoried, each at its place in the USA release
-///       (src/black/Black.cpp), a function with the code that shows it is there, by the game's own names where
+///       (symbols/include/black/Symbols.hpp), a function with the code that shows it is there, by the game's own names where
 ///       they are known and otherwise named for what they do. The runtime finds them as it starts; each is null
 ///       where the release being run differs. Every one is also named in the symbol table by its name here, as
 ///       "FrontEnd::draw", for mods that look the game up by name.

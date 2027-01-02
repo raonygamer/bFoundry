@@ -594,7 +594,7 @@ namespace foundry::display
                 {
                     // USA 0x17173A uses the weapon frame even when the projection already incorporates it.
                     const auto& transform = *item.Entry.Transform;
-                    std::copy_n(transform.Rows.begin(), 3, reflection.Basis.begin());
+                    std::copy_n(std::begin(transform.Rows), 3, reflection.Basis.begin());
                     reflection.Lighting = WeaponLight(light, transform, data.Illuminated);
                 }
                 else

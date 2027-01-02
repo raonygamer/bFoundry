@@ -1,17 +1,12 @@
 #pragma once
 
+#include <foundry/graphics/SceneTypes.hpp>
+
 #include <foundry/graphics/FilterGraph.hpp>
 #include <foundry/graphics/FrameGraph.hpp>
 
 namespace foundry::graphics
 {
-    /// Colour after preceding layers at the same boundary.
-    inline constexpr Identifier SceneColor = Identifier("foundry:scene_color");
-    /// Depth from the current view, sampled without modifying the attachment.
-    inline constexpr Identifier SceneDepth = Identifier("foundry:scene_depth");
-    /// Optional motion image. Only live reads request it.
-    inline constexpr Identifier SceneVelocity = Identifier("foundry:scene_velocity");
-
     /// A host operation declares when its main scene attachments can be consumed.
     struct ScenePass
     {

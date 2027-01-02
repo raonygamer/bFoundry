@@ -9,6 +9,17 @@
 
 namespace foundry::mods
 {
+    namespace
+    {
+        /// Only synchronous startup can lend new callbacks to the runtime or other packages.
+        thread_local const ModSession* Starting = nullptr;
+    }
+
+    bool ModSession::IsStarting() const noexcept
+    {
+        return Starting == this;
+    }
+
     ModSession::ModSession(std::string packageID, std::string packageNamespace) :
         id(std::move(packageID)),
         space(std::move(packageNamespace)),
@@ -64,7 +75,7 @@ namespace foundry::mods
     std::uint32_t ModSession::Publish(void* owner, const ServiceID* contract, const void* table) noexcept
     {
         auto& session = *static_cast<ModSession*>(owner);
-        if (!session.loading || !contract || !contract->Name)
+        if (!session.IsStarting() || !contract || !contract->Name)
             return 0;
         const std::string_view name = contract->Name;
         if (name.substr(0, name.find(':')) != session.space)
@@ -96,9 +107,9 @@ namespace foundry::mods
         instance = entry.Create();
         if (!instance)
             return false;
-        loading = true;
+        const auto* previous = std::exchange(Starting, this);
         running = entry.Start(instance, &services) != 0;
-        loading = false;
+        Starting = previous;
         return running;
     }
 
