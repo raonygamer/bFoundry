@@ -58,6 +58,12 @@ Subscribe to `graphics::Sparks` to draw alongside spark effects in the scene cam
 
 A Veblensk capture contained 29 quads. With a uniform test texture, replaying the recorded positions and running the procedural shader produced identical 2048 × 1024 images in both playback modes, covering 914 pixels. A separate debugger run with a mod drawing in six views measured zero guest bytes from 0x178C93 to 0x178C9E in two consecutive frames. The adjacent effects still issued commands.
 
+### Breakable glass
+
+Subscribe to `graphics::Glass` after impact decals and before sparks. [GlassBatch](../src/display/GlassBatch.cpp) reads the unit groups and shard lists at USA 0x16FD60. Each streamed pane table stays in vertex storage. Breaking a window changes a bit in the per-view visibility mask. The title still simulates the shards. All active materials share one bounded pose and geometry upload for moving pieces. No title pointers cross to playback.
+
+[Glass.vert](../assets/shaders/Glass.vert) applies the shard pose, projects the reflection and computes the angle-dependent opacity and highlight from the full-precision plane normal. The projected coordinates cancel perspective correction for the reflection. Plain surfaces retain their authored UVs. [Glass.frag](../assets/shaders/Glass.frag) combines the texture, highlight and fog before source-alpha blending with depth writes disabled.
+
 ### Projectile tracers and sights
 
 Subscribe to `graphics::Tracers` for the additive beam pass. [TracerBatch](../src/display/TracerBatch.cpp) keeps two endpoints per segment. The USA initialization hook at 0x165890 resolves the three textures, the builder at 0x165450 captures the endpoints and 0x159AA0 advances the timers. The title still chooses the projectile slot and sound. The first sprite draws at zero remaining ticks and the second expires one tick earlier. Sight requests last one picture, including a dropped picture.

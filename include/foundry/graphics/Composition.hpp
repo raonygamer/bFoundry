@@ -30,6 +30,9 @@ namespace foundry::graphics
     /// Impact marks on world geometry, rigid props and individual components.
     inline constexpr Identifier Decals = Identifier("foundry:decals");
 
+    /// Intact window panes and simulated glass shards before sparks.
+    inline constexpr Identifier Glass = Identifier("foundry:glass");
+
     /// Additive spark trails in the scene camera.
     inline constexpr Identifier Sparks = Identifier("foundry:sparks");
 

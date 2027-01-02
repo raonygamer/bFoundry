@@ -11,6 +11,7 @@
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/ContactShadows.hpp>
 #include <foundry/display/DecalBatch.hpp>
+#include <foundry/display/GlassBatch.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
@@ -238,6 +239,11 @@ namespace foundry::display
         render::DrawCall Decals;                                                        ///< Atlas and packaged impact shaders.
         bool DecalsReported = false;                                                    ///< First nonempty batch logged.
         bool DecalsFailed = false;                                                      ///< First unavailable pass logged.
+        GlassBatch Windows;                                                             ///< Streamed panes and moving shards.
+        render::DrawCall Glass;                                                         ///< Shared glass shaders.
+        const black::Glass* Panes = nullptr;                                            ///< Borrowed only while composing glass.
+        bool GlassReported = false;                                                     ///< Logged the first nonempty view.
+        bool GlassFailed = false;                                                       ///< Logged the first unavailable view.
         TracerBatch Beams;                                                              ///< Projectile endpoints retained across simulation steps.
         render::DrawCall Tracers;                                                       ///< Sprites and beam shaders.
         const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
@@ -278,6 +284,7 @@ namespace foundry::display
             Images(Recorder, Watch),
             Dome(Recorder),
             Impacts(Recorder),
+            Windows(Recorder, Watch),
             Beams(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
@@ -429,7 +436,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Tracers, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -647,6 +654,7 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));
         setup(data.Tracers, vertex("Tracer.vert.spv"), fragment("Tracer.frag.spv"));
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
@@ -845,11 +853,34 @@ namespace foundry::display
             return true;
         }))
             Logger::Warn("graphics: contact shadow routines unavailable");
+        if (!black::Glass::Draw || !data.Hooks.HookFunction(black::Glass::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::Glass> list)
+        {
+            const auto* display = black::Display::Get();
+            if (!display || !list)
+                return;
+            device->RecordFrame([&](auto& surface)
+            {
+                const auto size = surface.Begin();
+                if (!size.Width || !size.Height)
+                    return;
+                state->Panes = list.Get();
+                auto view = SceneView(*display, graphics::Glass.Value, size);
+                view.Fog = state->Fog;
+                const auto result = state->Composition.Render(view, false);
+                state->Panes = nullptr;
+                if (!result && !state->GlassFailed)
+                {
+                    Logger::Warn("graphics: glass unavailable ({})", static_cast<unsigned>(result.error()));
+                    state->GlassFailed = true;
+                }
+            });
+        }))
+            Logger::Warn("graphics: glass routine unavailable");
         if (!data.BindDecals(*session.Direct3D))
             Logger::Warn("graphics: impact decal routines unavailable");
         if (!data.BindTracers(*session.Direct3D))
             Logger::Warn("graphics: tracer routines unavailable");
-        constexpr std::array Views = { graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -866,7 +897,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -963,6 +994,20 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Glass.Value)
+        {
+            const auto* display = black::Display::Get();
+            if (!data.Panes || !display)
+                return;
+            const auto& camera = display->View;
+            const auto count = data.Windows.Record(data.Images, *data.Panes, camera.Position, { -camera.WorldToView[0], -camera.WorldToView[8] }, view, data.Glass);
+            if (count && !data.GlassReported)
+            {
+                Logger::Info("graphics: {} glass surfaces submitted", count);
+                data.GlassReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Tracers.Value)
         {
             const auto count = data.Shots ? data.Beams.Record(data.Images, *data.Shots, view, data.Tracers) : 0;
