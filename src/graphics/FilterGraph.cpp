@@ -1,4 +1,5 @@
 #include <foundry/graphics/FilterGraph.hpp>
+#include <foundry/graphics/FrameGraph.hpp>
 
 #include <algorithm>
 #include <unordered_map>
@@ -150,49 +151,38 @@ namespace foundry::graphics
     {
         if (outputs.empty())
             return false;
+        std::vector<Identifier> imports;
+        std::vector<FramePass> nodes;
+        for (const auto& input : inputs)
+            imports.push_back(input.Name);
+        for (const auto& pass : passes)
+        {
+            if (!pass.Fragment || !pass.Divisor)
+                return false;
+            nodes.push_back({ pass.Name, pass.Reads });
+        }
+        FrameGraph graph;
+        if (!graph.Compile(nodes, imports))
+            return false;
+
         auto next = std::make_unique<Plan>(recorder, inputs, passes);
         std::unordered_map<Identifier, std::size_t> names;
-        for (const auto& input : inputs)
-            if (!input.Name || !names.emplace(input.Name, names.size() + 1).second)
-                return false;
-        for (const auto& pass : passes)
-            if (!pass.Name || !pass.Fragment || !pass.Divisor || !names.emplace(pass.Name, names.size() + 1).second)
-                return false;
+        for (auto input : imports)
+            names.emplace(input, names.size() + 1);
+        for (const auto& node : nodes)
+            names.emplace(node.Name, names.size() + 1);
 
         const auto first = next->FirstTransient;
         std::vector<Sources> sources(names.size() + 1);
-        for (std::size_t i = first; i < sources.size(); ++i)
-        {
-            const auto& reads = passes[i - first].Reads;
-            for (std::size_t j = 0; j < reads.size(); ++j)
-            {
-                if (!reads[j])
-                    continue;
-                const auto found = names.find(reads[j]);
-                if (found == names.end())
-                    return false;
-                sources[i][j] = found->second;
-            }
-        }
-
-        // Stable tie breaking makes the schedule independent of registration order.
         std::vector<std::size_t> order;
-        std::vector<bool> ready(sources.size());
-        std::fill_n(ready.begin(), first, true);
-        while (order.size() < passes.size())
+        for (auto name : graph.GetStage(0))
         {
-            std::size_t selected = 0;
-            for (std::size_t i = first; i < sources.size(); ++i)
-                if (!ready[i] && (!selected || passes[i - first].Name < passes[selected - first].Name) &&
-                    std::ranges::all_of(sources[i], [&](auto read)
-                {
-                    return ready[read];
-                }))
-                    selected = i;
-            if (!selected)
-                return false;
-            ready[selected] = true;
-            order.push_back(selected);
+            const auto index = names.at(name);
+            order.push_back(index);
+            const auto& reads = passes[index - first].Reads;
+            for (std::size_t j = 0; j < reads.size(); ++j)
+                if (reads[j])
+                    sources[index][j] = names.at(reads[j]);
         }
         for (const auto output : outputs)
         {
