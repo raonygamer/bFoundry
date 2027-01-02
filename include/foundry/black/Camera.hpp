@@ -92,22 +92,55 @@ namespace black
 
     static_assert(offsetof(CameraFrame, Local) == 0x10 && offsetof(CameraFrame, World) == 0x50);
 
+    /// Drawable area of a RenderWare raster, read at USA 0x2B790.
+    struct CameraRaster
+    {
+        Padding<0xC> Unknown0; ///< Parent raster and pixel storage.
+        std::uint32_t Width;   ///< Raster width in title pixels.
+        std::uint32_t Height;  ///< Raster height in title pixels.
+        Padding<8> Unknown14;  ///< Depth and stride.
+        std::int16_t X;        ///< Horizontal sub-raster offset.
+        std::int16_t Y;        ///< Vertical sub-raster offset.
+    };
+
+    static_assert(offsetof(CameraRaster, Width) == 0xC && offsetof(CameraRaster, X) == 0x1C);
+
+    /// RenderWare frustum plane at USA 0xCF5C9.
+    struct CameraPlane
+    {
+        std::array<float, 4> Equation; ///< XYZ normal and distance.
+        Padding<4> Unknown10;          ///< Axis selectors.
+    };
+
+    static_assert(sizeof(CameraPlane) == 20);
+
     /// Renderer object linking the camera to its spatial frame.
     struct RenderCamera
     {
         Padding<0x04> Unknown0;      ///< Unmapped bytes before Frame.
         GPointer<CameraFrame> Frame; ///< Frame whose transform places the view in the scene.
-        Padding<0x20 - 8> Unknown8;  ///< Update callbacks and camera mode.
+        Padding<0x14 - 8> Unknown8;  ///< RenderWare object header.
+        std::uint32_t Mode;          ///< Two selects parallel projection at USA 0x2B935.
+        Padding<8> Unknown18;        ///< Begin and end update callbacks.
         /// World to homogeneous viewport coordinates. Divide X and Y by Z for the screen fraction.
         /// @note The world camera stores this at 0x20 and mirrors it at Display::Camera, before drawing the world.
         std::array<CameraAxis, 4> Projection;
-        Padding<8> Unknown60;            ///< Colour and depth raster references.
-        std::array<float, 2> ViewWindow; ///< Half extents one unit in front of the camera.
-        Padding<0x80 - 0x70> Unknown70;  ///< Reciprocal view window and offset.
-        float NearPlane;                 ///< First visible distance in world units.
-        float FarPlane;                  ///< Last visible distance in world units.
+        GPointer<const CameraRaster> Raster; ///< Colour raster supplying the logical viewport.
+        Padding<4> Unknown64;                ///< Depth raster.
+        std::array<float, 2> ViewWindow;     ///< Half extents one unit in front of the camera.
+        std::array<float, 2> Reciprocal;     ///< Reciprocal half extents at USA 0x2B8C2.
+        std::array<float, 2> Offset;         ///< Off-axis projection shift.
+        float NearPlane;                     ///< First visible distance in world units.
+        float FarPlane;                      ///< Last visible distance in world units.
+        Padding<0x94 - 0x88> Unknown88;      ///< Fog distance and screen depth coefficients.
+        std::array<CameraPlane, 6> Planes;   ///< Far, near and four side planes in world space.
+
+        /// RenderWare device callback at USA 0x2B830, invoked by 0x2DA8A with the camera as its second argument.
+        FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, GPointer<const RenderCamera>, std::uint32_t)>::Resolved Begin;
     };
 
+    static_assert(offsetof(RenderCamera, Mode) == 0x14 && offsetof(RenderCamera, Raster) == 0x60 && offsetof(RenderCamera, Reciprocal) == 0x70);
+    static_assert(offsetof(RenderCamera, Offset) == 0x78 && offsetof(RenderCamera, Planes) == 0x94);
     static_assert(offsetof(RenderCamera, Projection) == 0x20 && offsetof(RenderCamera, ViewWindow) == 0x68 && offsetof(RenderCamera, NearPlane) == 0x80);
 
     /// The camera the display draws the world through (Display::Camera).
@@ -134,6 +167,33 @@ namespace black
     };
 
     static_assert(offsetof(GameCamera, Render) == 0x58 && offsetof(GameCamera, Target) == 0x68);
+
+    /// Display camera data shared by title visibility, projection and drawing.
+    /// @note USA 0x16F770 selects a GameCamera in EDX and writes the view at Display + 0xCF00 in EBX.
+    struct CameraState
+    {
+        Padding<0x10> Unknown0;                      ///< Camera header.
+        std::array<std::array<float, 4>, 6> Frustum; ///< Two plane equations followed by four transposed side planes.
+        std::array<float, 16> WorldToView;           ///< Mirrored eye transform at USA 0x16D8B8.
+        std::array<float, 16> ViewToClip;            ///< Projection of eye-space vertices at USA 0x16DE2A.
+        std::array<float, 16> WorldToClip;           ///< Base view-projection at USA 0x16F80B.
+        std::array<float, 16> ObjectToClip;          ///< Current transform, including any local pose from USA 0x16F690.
+        std::array<std::int32_t, 4> Viewport;        ///< X, Y, width and height in title pixels.
+        std::array<float, 2> Depth;                  ///< Normalized depth interval.
+        Padding<8> Unknown188;                       ///< Alignment before screen projection.
+        CameraMatrix Screen;                         ///< World to homogeneous screen fractions.
+        std::array<float, 3> Position;               ///< Camera origin in world space.
+        Padding<0x1F0 - 0x1DC> Unknown1DC;           ///< Remaining camera state.
+        CameraMatrix Object;                         ///< Local pose of the active draw.
+        std::uint8_t Identity;                       ///< One for world-space draws.
+
+        /// Publish the camera for simulation and rendering at USA 0x16F770. Plain ret at 0x16F918.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<CameraState>>, InRegister<bjit::guest::Register::EDX, GPointer<const GameCamera>>)>::Resolved Select;
+    };
+
+    static_assert(offsetof(CameraState, Frustum) == 0x10 && offsetof(CameraState, WorldToView) == 0x70 && offsetof(CameraState, ViewToClip) == 0xB0);
+    static_assert(offsetof(CameraState, WorldToClip) == 0xF0 && offsetof(CameraState, ObjectToClip) == 0x130 && offsetof(CameraState, Viewport) == 0x170);
+    static_assert(offsetof(CameraState, Screen) == 0x190 && offsetof(CameraState, Position) == 0x1D0 && offsetof(CameraState, Object) == 0x1F0 && offsetof(CameraState, Identity) == 0x230);
 
     /// View parameters used to size particles.
     ///

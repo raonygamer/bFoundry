@@ -7,6 +7,8 @@
 
 namespace black
 {
+    struct CameraState;
+    struct RenderCamera;
     struct Display;
 }
 
@@ -17,6 +19,12 @@ namespace foundry::host
 
 namespace foundry::display
 {
+    /// Derive the active view from RenderWare's synchronized frame and raster.
+    /// @param state Destination used by projection, visibility and the scene.
+    /// @param camera Source camera after the RenderWare hierarchy update.
+    /// @return True for a drawable camera. On failure the previous view is unchanged.
+    FOUNDRY_API bool BuildCamera(black::CameraState& state, const black::RenderCamera& camera) noexcept;
+
     /// Read the title's display response without constructing a lookup table.
     /// @param display Active picture settings.
     /// @return Display-referred RGB factors and exponent for the output shader.

@@ -11,6 +11,8 @@
 #include <foundry/Runner.hpp>
 
 #include <foundry/host/Presentation.hpp>
+#include <foundry/host/d3d/Direct3D.hpp>
+#include <foundry/host/render/FrameSurface.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -76,7 +78,12 @@ namespace foundry::interface
 
     std::array<std::uint32_t, 2> GameCanvas::GetViewport() noexcept
     {
-        const black::Viewport& view = (*black::Display::ActiveViewport);
+        if (const auto* device = GetHost().Direct3D; device && device->GetFrameSurface())
+        {
+            constexpr auto Canvas = host::render::FrameSurface::Canvas;
+            return { Canvas.Width, Canvas.Height };
+        }
+        const black::Viewport& view = *black::Display::ActiveViewport;
         return { view.Width, view.Height };
     }
 

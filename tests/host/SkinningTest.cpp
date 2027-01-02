@@ -72,9 +72,9 @@ namespace foundry::host::tests
         const TestCase ViewProjection("Scene views snapshot the active camera and keep zero-to-one depth", []
         {
             black::Display source{};
-            source.WorldToClip = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+            source.View.WorldToClip = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
             const auto view = display::SceneView(source, 7, { 640, 480 }, true);
-            source.WorldToClip = {};
+            source.View.WorldToClip = {};
             const graphics::Projection expected = { 1, -2, 3, 4, 5, -6, 7, 8, 9, -10, 11, 12, 13, -14, 15, 16 };
             RUNNER_CHECK(view.Clip == expected);
             const graphics::Affine parent = { .Rows = { 0, -1, 0, 2, 1, 0, 0, 3, 0, 0, 1, 4 } };

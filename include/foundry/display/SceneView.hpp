@@ -16,7 +16,7 @@ namespace foundry::display
     FOUNDRY_API graphics::LinearFog SceneFog(float distance, const std::array<float, 3>& color, float density) noexcept;
 
     /// Snapshot the active BLACK projection before recording any draws for this camera.
-    /// @note USA 0x16F690 reads Display::WorldToClip for the current view. In Veblensk the mirrored
+    /// @note USA 0x16F690 reads CameraState::WorldToClip for the current view. In Veblensk the mirrored
     ///       camera's homogeneous screen fractions are (W + X) / 2 and (W - Y) / 2, divided by W.
     /// @param display Title display while the relevant view is active.
     /// @param id Stable nonzero camera identity, independent of the current render target.

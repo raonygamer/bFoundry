@@ -636,11 +636,11 @@ namespace foundry::display
             {
                 const bool frozen = game->Paused || game->Stalled || game->FreezeEffects == 1;
                 const auto* camera = frozen ? black::Camera::Get() : nullptr;
-                state->Trails.Sample(display->WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
+                state->Trails.Sample(display->View.WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
                 const auto size = surface.Begin();
                 if (!size.Width || !size.Height)
                     return;
-                state->SparkProjection = display->ViewToClip;
+                state->SparkProjection = display->View.ViewToClip;
                 if (system->Emitters)
                     state->Emitters = { system->Emitters.Get(), system->Count };
                 auto view = SceneView(*display, graphics::Sparks.Value, size, false);

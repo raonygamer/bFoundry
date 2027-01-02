@@ -472,6 +472,8 @@ namespace black
 
     /// @note The world's camera: the camera's view at +0x740 is the display's camera's target while the player
     ///       plays (0x15A960); the zoom's update reads Active (0x1BB2BF).
+    constinit decltype(RenderCamera::Begin) RenderCamera::Begin = { "RenderCamera::begin", Cdecl, { 0x0002B830, "55 8B EC 83 E4 F0 83 EC 4C 56 8B 75 0C 89 35 ? ? ? ? 8B 46 04 50" } };
+    constinit decltype(CameraState::Select) CameraState::Select = { "CameraState::select", Cdecl, { 0x0016F770, "55 8B EC 83 E4 F0 83 EC 48 8B 42 58 89 44 24 04 8B 40 04 8B 88 80 00 00 00" } };
     constinit decltype(Camera::Current) Camera::Current = { "Camera::current", 0x002D12B8 };
     /// @note and esp, -16; sub esp, 0x98; the display's camera in EDI.
     constinit GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<GameCamera>>)>::Resolved GameCamera::Update = { "GameCamera::update", Cdecl, { 0x000D2F40, "55 8B EC 83 E4 F0 81 EC 98 00 00 00 53" } };
@@ -1085,6 +1087,8 @@ namespace black
             &Character::DeathManager,
             &CharacterPool::Current,
             &AIManager::Current,
+            &RenderCamera::Begin,
+            &CameraState::Select,
             &Camera::Current,
             &FogSettings::Apply,
             &Sky::Initialize,

@@ -1,5 +1,7 @@
 #include <foundry/interface/HUDPlacement.hpp>
 
+#include <foundry/interface/GameCanvas.hpp>
+
 #include <foundry/GAllocator.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
@@ -413,7 +415,7 @@ namespace foundry::interface
             DrawInterface(true);
         }
         const black::Display* const display = black::Display::Get();
-        const std::uint32_t width = (*black::Display::ActiveViewport).Width;
+        const std::uint32_t width = GameCanvas::GetViewport()[0];
         // The HUD over the whole view; not a split screen's halves.
         const bool native = !flash && !runtimePass;
         const bool placed = native && display && display->Wide && width == display->ViewportWidth;
@@ -475,8 +477,8 @@ namespace foundry::interface
             // The fade's rectangle, its first argument: covering most of the screen, and more
             // opaque than not.
             const GPointer<const FadeRectangle> rectangle(bjit::guest::Load<bjit::guest::Address>(stack));
-            const black::Viewport& view = (*black::Display::ActiveViewport);
-            if (rectangle && rectangle->Width >= .9f * static_cast<float>(view.Width) && rectangle->Height >= .9f * static_cast<float>(view.Height))
+            const auto [width, height] = GameCanvas::GetViewport();
+            if (rectangle && rectangle->Width >= .9f * static_cast<float>(width) && rectangle->Height >= .9f * static_cast<float>(height))
             {
                 fadeColour = rectangle->Colour;
                 covered = covered || rectangle->Colour[3] > .5f;

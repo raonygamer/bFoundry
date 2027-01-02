@@ -18,6 +18,16 @@ The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those
 
 The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA. The effects call at 0x1EEAFC still issued guest commands, including a variable number of inline writes inside 0x16C9B0.
 
+### RenderWare cameras
+
+[Frame setup](../src/display/FrameSetup.cpp) lets RenderWare synchronize the camera hierarchy and calculate visibility planes. The device callback at USA 0x2B830 validates the raster and lens. At USA 0x16F770, `BuildCamera` builds the mirrored eye transform, perspective or parallel projection, logical viewport and packed frustum directly from that camera. The title can project points and perform culling before the renderer sees a draw. The presentation resolution stays independent of the title's screen coordinates.
+
+For native producers the stable interface remains `graphics::View::Clip`. Code that reads the title's display layout directly now finds the three base transforms under `black::Display::View`. The separate object transform changes when a title routine selects local geometry.
+
+The USA driver and view upload previously wrote 104 and 76 bytes per camera selection. The native world and interface camera captures matched the original eye, projection, combined transform, viewport and packed frustum values. In two Veblensk frames the guest cursor remained stationary from 0x1EE836 to 0x1EE9E5 with seven producer views enabled. One complete frame measured from 0x1EE836 back to the same point still advanced 14,916 bytes with the HUD panels visible. The first remaining interval ended at 0x1EE9F5.
+
+Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`. The stock path continues to query the XDK viewport.
+
 ### Sky
 
 Subscribe to `graphics::Sky` for the camera background. [SkyDome](../src/display/SkyDome.cpp) records one draw before world geometry. The [vertex shader](../assets/shaders/Sky.vert) generates 32 sectors from one 84-byte index buffer and removes camera translation. The [fragment shader](../assets/shaders/Sky.frag) samples the gradient and the selected cylindrical or planar cloud layer directly. The title's middle band pass only writes intermediate alpha. Cloud alpha controls the final RGB mix, so the native shader needs just the two colour columns of the gradient.

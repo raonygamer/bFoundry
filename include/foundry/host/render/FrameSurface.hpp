@@ -14,6 +14,9 @@ namespace foundry::host::render
     class FOUNDRY_API FrameSurface
     {
     public:
+        /// Logical drawing units shared by native interface layout and overlay submission.
+        static constexpr Extent Canvas = { 640, 480 };
+
         /// @param recorder Renderer outliving the surface and all of its producers.
         explicit FrameSurface(Renderer& recorder) noexcept;
         /// Retire attachments and remaining images in recording order.

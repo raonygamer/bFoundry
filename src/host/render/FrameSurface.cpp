@@ -8,12 +8,6 @@
 
 namespace foundry::host::render
 {
-    namespace
-    {
-        /// Runtime canvases use the logical title surface independently of the output aspect.
-        constexpr Extent Canvas = { 640, 480 };
-    }
-
     FrameSurface::FrameSurface(Renderer& recorder) noexcept :
         renderer(recorder)
     {
