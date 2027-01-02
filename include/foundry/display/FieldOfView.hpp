@@ -50,6 +50,11 @@ namespace foundry::display
     ///       override for a group of draws, which bRunner does not offer.
     FOUNDRY_API bool WidenView(HookGroup& hooks);
 
+    /// @param angle Vertical field of view of the current particle camera.
+    /// @param scale Horizontal projection scale before zoom compensation.
+    /// @return Particle distance multiplier for this camera and current zoom.
+    FOUNDRY_API float ParticleDistanceScale(float angle, float scale) noexcept;
+
     /// Selects the view used from the next camera update.
     ///
     /// @param degrees Angle clamped between LeastFieldOfView and MostFieldOfView.

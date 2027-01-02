@@ -91,7 +91,9 @@ namespace black
         Padding<0xD4C4 - 0xD450 - sizeof(GameCamera)> UnknownD4BC; ///< Unmapped bytes before Aspect.
         /// The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
         float Aspect;
-        Padding<0xD5A0 - 0xD4C8> UnknownD4C8; ///< Unmapped bytes before the colour gains.
+        Padding<0xD590 - 0xD4C8> UnknownD4C8;        ///< Before the selected camera.
+        GPointer<const ParticleView> ParticleCamera; ///< Selected by USA 0x1705E0 through 0x1705FC.
+        Padding<0xD5A0 - 0xD594> UnknownD594;        ///< Before the colour gains.
         /// Red, green and blue multipliers used at 0x17638D, 0x1763C4 and 0x1763FB.
         std::array<float, 3> GammaGains;
         Padding<4> UnknownD5AC; ///< Fourth lane of the vector store, unused by the ramp.
@@ -142,7 +144,7 @@ namespace black
     };
 
     static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
-    static_assert(offsetof(Display, View) == 0xCF00);
+    static_assert(offsetof(Display, View) == 0xCF00 && offsetof(Display, ParticleCamera) == 0xD590);
     static_assert(offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
     static_assert(offsetof(Display, GammaGains) == 0xD5A0 && offsetof(Display, Fade) == 0xD5B0 && offsetof(Display, Brightness) == 0xD5B4);
 

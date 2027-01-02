@@ -202,9 +202,16 @@ namespace black
     /// @note The view the particles are sized for, with the camera's field of view copied in (0x16DF4D, in EAX).
     struct ParticleView
     {
-        Padding<0x6C> Unknown0; ///< Unmapped bytes before FieldOfView.
-        float FieldOfView;      ///< Vertical viewing angle copied from the camera.
+        Padding<0x48> Unknown0;         ///< Before the particle lens at USA 0x15B936.
+        std::array<float, 2> Window;    ///< Half extents of the screen at unit depth.
+        std::array<float, 2> Scale;     ///< Horizontal and vertical projection scales at USA 0x16E14C.
+        Padding<0x6C - 0x58> Unknown58; ///< RenderWare links.
+        float FieldOfView;              ///< Vertical viewing angle copied from the camera.
+        Padding<0x84 - 0x70> Unknown70; ///< Aspect and raster dimensions.
+        float Near;                     ///< Minimum particle distance at USA 0x16DF57.
+        float Far;                      ///< Maximum particle distance at USA 0x16DFAC.
     };
 
-    static_assert(offsetof(ParticleView, FieldOfView) == 0x6C);
+    static_assert(offsetof(ParticleView, Window) == 0x48 && offsetof(ParticleView, Scale) == 0x50 && offsetof(ParticleView, FieldOfView) == 0x6C);
+    static_assert(offsetof(ParticleView, Near) == 0x84 && offsetof(ParticleView, Far) == 0x88);
 }

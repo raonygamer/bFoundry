@@ -14,6 +14,7 @@
 #include <foundry/display/GlassBatch.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
+#include <foundry/display/ParticleBatch.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
 #include <foundry/display/SkyDome.hpp>
@@ -257,6 +258,10 @@ namespace foundry::display
         const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
         bool TracersReported = false;                                                   ///< Logged the first group of beams.
         bool TracersFailed = false;                                                     ///< Logged the first unavailable view.
+        ParticleBatch Sprites;                                                          ///< Instanced scene and secondary view particles.
+        render::DrawCall Particles;                                                     ///< Shared billboard shaders.
+        bool ParticlesReported = false;                                                 ///< Logged first nonempty batch.
+        bool ParticlesFailed = false;                                                   ///< Logged first unavailable pass.
         SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
         render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
         graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
@@ -297,11 +302,45 @@ namespace foundry::display
             Impacts(Recorder),
             Windows(Recorder, Watch),
             Beams(Recorder),
+            Sprites(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
         {
             if (session.Options.WriteTracking)
                 Watch.Attach(*session.Runner.Machine);
+        }
+
+        /// @param device Frame recorder synchronized with presentation.
+        /// @return Whether both particle views can consume their simulation lists.
+        bool BindParticles(host::d3d::Direct3D& device)
+        {
+            using List = black::ParticleQueues;
+            if (!List::Draw || !List::Current || !List::Time)
+                return false;
+            return Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
+            {
+                const bool secondary = (mode & 0xFF) != 0;
+                const auto* display = black::Display::Get();
+                if (display && display->ParticleCamera)
+                {
+                    device.RecordFrame([&](auto& surface)
+                    {
+                        const auto size = surface.Begin();
+                        if (!size.Width || !size.Height)
+                            return;
+                        const auto id = secondary ? graphics::SecondaryParticles : graphics::Particles;
+                        auto view = SceneView(*display, id.Value, size);
+                        view.Fog = Fog;
+                        const auto result = Composition.Render(view, false);
+                        if (!result && !ParticlesFailed)
+                        {
+                            Logger::Warn("graphics: particle pass unavailable ({})", static_cast<unsigned>(result.error()));
+                            ParticlesFailed = true;
+                        }
+                    });
+                }
+                ParticleBatch::Consume(*List::Current, secondary);
+            });
         }
 
         /// @param device Frame recorder synchronized with presentation.
@@ -447,7 +486,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -681,6 +720,7 @@ namespace foundry::display
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
+        setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
         data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
         // USA 0x16DD00 uses source alpha additive blending and keeps the scene depth.
@@ -922,7 +962,9 @@ namespace foundry::display
             Logger::Warn("graphics: impact decal routines unavailable");
         if (!data.BindTracers(*session.Direct3D))
             Logger::Warn("graphics: tracer routines unavailable");
-        constexpr std::array Views = { graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        if (!data.BindParticles(*session.Direct3D))
+            Logger::Warn("graphics: particle routine unavailable");
+        constexpr std::array Views = { graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -939,7 +981,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes)
@@ -1036,6 +1078,20 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value)
+        {
+            using List = black::ParticleQueues;
+            const auto* display = black::Display::Get();
+            if (!display || !display->ParticleCamera || !List::Current || !List::Time)
+                return;
+            const auto count = data.Sprites.Record(data.Images, *List::Current, view.ID == graphics::SecondaryParticles.Value, *List::Time, *display->ParticleCamera, display->View.WorldToView, view, data.Particles);
+            if (count && !data.ParticlesReported)
+            {
+                Logger::Info("graphics: recorded {} live particles", count);
+                data.ParticlesReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Glass.Value)
         {
             const auto* display = black::Display::Get();

@@ -29,6 +29,7 @@
 #include <foundry/black/LightVolume.hpp>
 #include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Muzzle.hpp>
+#include <foundry/black/Particles.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Profile.hpp>
@@ -331,6 +332,9 @@ namespace black
     constinit decltype(Sky::Clouds) Sky::Clouds = { "Sky::clouds", 0x002D9EB8 };
     constinit decltype(Sky::Overcast) Sky::Overcast = { "Sky::overcast", 0x002D80DC };
     constinit decltype(Sky::Planar) Sky::Planar = { "Sky::planar", 0x00565624 };
+    constinit decltype(ParticleQueues::Draw) ParticleQueues::Draw = { "ParticleQueues::draw", Cdecl, { 0x00175B80, "55 8B EC 83 E4 F0 81 EC 74 01 00 00 A1 ? ? ? ? 53 56 57 50 8D 44 24 34" } };
+    constinit decltype(ParticleQueues::Time) ParticleQueues::Time = { "ParticleQueues::time", 0x002D80E4 };
+    constinit decltype(ParticleQueues::Current) ParticleQueues::Current = { "ParticleQueues::current", 0x002D9540 };
     constinit decltype(SparkSystem::Draw) SparkSystem::Draw = { "SparkSystem::draw", Cdecl, { 0x0016FC40, "56 6A 00 33 C9 E8 ? ? ? ? 33 F6 83 C4 04 66 39 B7 0C 60 00 00" } };
     constinit decltype(FogSettings::Apply) FogSettings::Apply = { "FogSettings::apply", Stdcall, { 0x0016FAB0, "55 8B EC 83 E4 F0 83 EC 1C F3 0F 10 43 10 D9 07" } };
     constinit decltype(Display::BeginFrame) Display::BeginFrame = { "Display::beginFrame", Cdecl, { 0x001762B0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F1 E8" } };
@@ -1142,6 +1146,9 @@ namespace black
             &Sky::Clouds,
             &Sky::Overcast,
             &Sky::Planar,
+            &ParticleQueues::Draw,
+            &ParticleQueues::Time,
+            &ParticleQueues::Current,
             &SparkSystem::Draw,
             &Display::BeginFrame,
             &Display::SelectCamera,

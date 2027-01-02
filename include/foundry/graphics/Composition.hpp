@@ -30,6 +30,12 @@ namespace foundry::graphics
     /// Impact marks on world geometry, rigid props and individual components.
     inline constexpr Identifier Decals = Identifier("foundry:decals");
 
+    /// World particles in the scene camera.
+    inline constexpr Identifier Particles = Identifier("foundry:particles");
+
+    /// Particles submitted by the secondary scene camera.
+    inline constexpr Identifier SecondaryParticles = Identifier("foundry:secondary_particles");
+
     /// Additive light volumes before the particle pass.
     inline constexpr Identifier LightVolumes = Identifier("foundry:light_volumes");
 

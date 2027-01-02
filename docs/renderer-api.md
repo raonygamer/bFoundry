@@ -70,6 +70,12 @@ Subscribe to `graphics::LightVolumes` after tracers. The native path takes displ
 
 For a scene draw, set 1 binding 0 holds the view and instance block and binding 2 holds transforms. The material block in `DrawCall::FragmentUniforms` at set 1 binding 1 is now readable in both shader stages. Use a common layout or explicit member offsets. Both stages read the same upload. The light volume program reads surface parameters at byte zero in the vertex stage and the alpha threshold at byte 48 in the fragment stage.
 
+### Particle views
+
+Subscribe to `graphics::Particles` after light volumes or to `graphics::SecondaryParticles` in the secondary camera. [ParticleBatch](../src/display/ParticleBatch.cpp) consumes the three ordered world lists or the single secondary list at USA 0x175B80. The title owns the simulation. Each list returns to it even on skipped frames. The renderer copies 48 bytes per live seed into pages of up to 320 instances and reuses one indexed quad across all materials.
+
+[Particle.vert](../assets/shaders/Particle.vert) evaluates travel, spin, size, distance fade and the eight billboard lighting and orientation modes. [Particle.frag](../assets/shaders/Particle.frag) samples the material sprite and rejects transparent fragments. The pass uses the active scene resolution and depth. The original reduced-resolution composite and subsequent image effects remain outside this pass.
+
 ### Projectile tracers and sights
 
 Subscribe to `graphics::Tracers` for the additive beam pass. [TracerBatch](../src/display/TracerBatch.cpp) keeps two endpoints per segment. The USA initialization hook at 0x165890 resolves the three textures, the builder at 0x165450 captures the endpoints and 0x159AA0 advances the timers. The title still chooses the projectile slot and sound. The first sprite draws at zero remaining ticks and the second expires one tick earlier. Sight requests last one picture, including a dropped picture.
@@ -243,7 +249,7 @@ The evaluator writes one world transform per instance, with skin matrices concat
 * Each view can include an owner's persistent population automatically or accept an explicit candidate list for selected groups. Entries refer to instances and section ranges. An omitted explicit group is empty for that frame. Mod-owned objects remain eligible when BLACK supplies a list for its own group.
 * The default for authored lists is exact order. A producer may opt runs into opaque reordering. Preserve stencil dependencies, transparency, feedback, UI order and the placement of the weapon before or after effects. Use stable compaction or direct draws for ordered runs. Never sort across a barrier.
 * BLACK's adapter maps [display entries](../include/foundry/black/Display.hpp) to instances during collection, before sorting loses owner information. Carry the original row index through sorting. Handle inline attachments and direct callers too. A row without a stable owner can submit transient geometry with invalid history. Guessing identity from a reused address causes ghosting.
-* A title list can cross the guest boundary once per list or run. Its visibility is authoritative where game logic depends on it. Skip redundant culling for already visible rows. Procedural meshes, decals, particles and debug lines use the same public transient writer as the UI.
+* A title list can cross the guest boundary once per list or run. Its visibility is authoritative where game logic depends on it. Skip redundant culling for already visible rows. Use the transient writer for procedural meshes and debug lines. Repeated geometry such as particle quads can use indexed instances with a shared buffer.
 
 ### GPU scene and command generation
 

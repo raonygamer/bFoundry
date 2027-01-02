@@ -116,11 +116,14 @@ namespace foundry::display
         void SizeParticles(bjit::hook::InstructionContext& context)
         {
             const auto* view = bjit::guest::ToPointer<const ParticleView>(context.GetRegister(bjit::guest::Register::EAX));
-            if (view->FieldOfView == CurrentView.FieldOfView)
-            {
-                context.GetXMM(1).F32[0] /= CurrentView.Widening;
-            }
+            auto& scale = context.GetXMM(1).F32[0];
+            scale = ParticleDistanceScale(view->FieldOfView, scale);
         }
+    }
+
+    float ParticleDistanceScale(float angle, float scale) noexcept
+    {
+        return angle == CurrentView.FieldOfView ? scale / CurrentView.Widening : scale;
     }
 
     bool WidenView(HookGroup& hooks)
