@@ -1,6 +1,6 @@
 #include <foundry/ui/options/ModSettingsPage.hpp>
 
-#include <foundry/Mod.hpp>
+#include <foundry/Native.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/screens/OptionsMenu.hpp>

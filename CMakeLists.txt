@@ -207,6 +207,7 @@ add_library(bFoundry SHARED
     src/graphics/FrameGraph.cpp
     src/graphics/Shader.cpp
     src/graphics/Scene.cpp
+    src/graphics/SceneAPI.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -269,6 +270,7 @@ add_library(bFoundry SHARED
     src/mods/ModDiscovery.cpp
     src/mods/ModImports.cpp
     src/mods/ModManager.cpp
+    src/mods/ModSession.cpp
     src/mods/ModPreferences.cpp
     src/mods/ModVersion.cpp
     src/mods/PackageImport.cpp
@@ -452,10 +454,10 @@ include(cmake/Host.cmake)
 include(cmake/Shaders.cmake)
 include(cmake/RunnerUpdate.cmake)
 
-# What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
+# Native mods also link the runtime, bRunner and bJIT.
 add_library(bFoundrySDK INTERFACE)
 add_library(bFoundry::SDK ALIAS bFoundrySDK)
-target_link_libraries(bFoundrySDK INTERFACE bFoundry)
+target_link_libraries(bFoundrySDK INTERFACE bFoundry bFoundryModSDK)
 target_compile_features(bFoundry PRIVATE cxx_std_23)
 # Constraint passes and body integration both rely on the title's single-precision rounding.
 set(physics_sources
@@ -525,6 +527,12 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-mod-action tests/ModActionTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-cache-presets tests/CachePresetsTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-options tests/OptionCatalogTest.cpp LIBRARIES bFoundry::SDK)
+    add_library(foundry-service-client MODULE tests/modules/ServiceClient.cpp)
+    target_link_libraries(foundry-service-client PRIVATE bFoundry::ModSDK)
+    target_compile_definitions(foundry-service-client PRIVATE FOUNDRY_MOD_NAMESPACE="client")
+    brunner_add_test(foundry-mod-session tests/ModSessionTest.cpp LIBRARIES bFoundry::SDK
+        DEFINITIONS FOUNDRY_TEST_MODULE="$<TARGET_FILE:foundry-service-client>")
+    add_dependencies(brunner-tests foundry-service-client)
     brunner_add_test(foundry-mod-selection tests/ModSelectionTest.cpp LIBRARIES bFoundry::SDK miniz)
     brunner_add_test(foundry-mod-directory tests/ModDirectoryTest.cpp LIBRARIES bFoundry::SDK miniz)
     if(NOT ANDROID)

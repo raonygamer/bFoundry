@@ -145,24 +145,33 @@ The command returns at once. `mission` reports `scenario.step` as `idle`, `front
 
 ## Commands from mods
 
-A mod can answer requests of its own. Construct a `ModCommand` in the mod's `Start`, keep it while the mod runs and destroy it in `Stop`. It is served at `/v1/<mod>.<name>` and listed by `commands`.
+A mod can answer requests of its own. Construct a `ModCommand` in `OnLoad` and keep it as a member of the mod instance. It is served at `/v1/<mod>.<name>` and listed by `commands`.
 
 ```cpp
+#include <foundry/Native.hpp>
 #include <foundry/debug/http/ModCommand.hpp>
 
 using namespace foundry::debug::http;
 
-std::optional<ModCommand> measure;
-
-bool Start(foundry::ModContext& context)
+class Measure final : public foundry::Mod
 {
-    foundry::Mod::Initialize(context);
-    measure.emplace(context.ID, "measure", ModCommand::Effect::Read, "Returns the last `count` samples", [](const Command& command)
+public:
+    static constexpr auto Required = foundry::Require<foundry::Native>;
+
+    void OnLoad() override
     {
-        return JSON{ { "samples", Samples(command.Number("count")) } };
-    });
-    return true;
-}
+        auto& context = services.Get<foundry::Native>().Open();
+        measure.emplace(context.ID, "measure", ModCommand::Effect::Read, "Returns the last `count` samples", [](const Command& command)
+        {
+            return JSON{ { "samples", Samples(command.Number("count")) } };
+        });
+    }
+
+private:
+    std::optional<ModCommand> measure;
+};
+
+FOUNDRY_MOD(Measure)
 ```
 
 ```sh

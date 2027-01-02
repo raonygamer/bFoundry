@@ -1,7 +1,5 @@
 #include <foundry/mods/ModManager.hpp>
 
-#include <foundry/graphics/Composition.hpp>
-#include <foundry/graphics/FilterStack.hpp>
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <runner/platform/SharedLibrary.hpp>
@@ -24,12 +22,12 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, graphics::Composition* composition) :
+    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&)> configure) :
         hostContext(session),
         mods(std::move(modsFolder)),
         runtime(std::move(ownManifest)),
         symbols(symbolTable),
-        graphicsScene(composition)
+        configureServices(std::move(configure))
     {
     }
 
@@ -49,14 +47,21 @@ namespace foundry::mods
     ModManager::~ModManager()
     {
         // The libraries closing go first; the title has stopped, so their waits end at once.
+        for (auto& unload : unloads)
+        {
+            if (unload->Worker.joinable())
+                unload->Worker.join();
+            if (auto& retiring = unload->Retiring)
+            {
+                retiring->Session->Stop();
+                retiring->Library->Keep();
+            }
+        }
         unloads.clear();
         for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
-            if (mod->Filters)
-                graphicsScene->GetFilters().Detach(*mod->Filters);
-            if (mod->Producer)
-                graphicsScene->Detach(*mod->Producer);
-            mod->Module->Stop();
+            mod->Hooks->Close();
+            mod->Session->Stop();
             mod->Hooks.reset();
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
@@ -172,6 +177,15 @@ namespace foundry::mods
 
     void ModManager::Update(bool inGameplay)
     {
+        bool retired = false;
+        for (auto& unload : unloads)
+        {
+            if (unload->Retiring && unload->Drained.load(std::memory_order_acquire))
+            {
+                FinishUnload(*unload);
+                retired = true;
+            }
+        }
         const bool changed = inGameplay != gameplay && std::ranges::any_of(installed, [](const auto& entry)
         {
             return entry.second.Info.Activation != ModActivation::Always;
@@ -181,7 +195,7 @@ namespace foundry::mods
         {
             return unload->Result == Unload::State::Closed;
         });
-        if (changed || closed)
+        if (changed || closed || retired)
         {
             ApplyLive();
             revision.fetch_add(1, std::memory_order_release);
@@ -441,7 +455,14 @@ namespace foundry::mods
                     return Names(dependency.Reference, mod);
                 });
             });
-            if (!named)
+            const bool draining = std::ranges::any_of(unloads, [&](const auto& unload)
+            {
+                return unload->Retiring && std::ranges::any_of(unload->Retiring->Package.Info.Dependencies, [&](const Dependency& dependency)
+                {
+                    return Names(dependency.Reference, mod);
+                });
+            });
+            if (!named && !draining)
             {
                 StopLive(index);
             }
@@ -495,58 +516,58 @@ namespace foundry::mods
         started.erase(started.begin() + static_cast<std::ptrdiff_t>(index));
         const InstalledMod& package = mod->Package;
         loaded.erase(package.Info.UUID);
-        if (mod->Filters)
-            graphicsScene->GetFilters().Detach(*mod->Filters);
-        if (mod->Producer)
-            graphicsScene->Detach(*mod->Producer);
-        mod->Module->Stop();
-        mod->Hooks.reset();
-        Logger::Info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
         CloseLater(std::move(mod));
     }
 
     void ModManager::CloseLater(std::unique_ptr<LoadedMod> mod)
     {
-        auto unload = std::make_unique<Unload>();
-        unload->UUID = mod->Package.Info.UUID;
-        Unload& state = *unload;
-        bjit::hook::Manager& hooks = hostContext.Runner.Machine->GetHookManager();
-        // Its context and the rest go there too, after the wait, as its hooks may still use
-        // them on other threads.
-        unload->Worker = std::jthread([&state, &hooks, &revision = revision, mod = std::move(mod)]() mutable
+        auto& state = *unloads.emplace_back(std::make_unique<Unload>());
+        state.UUID = mod->Package.Info.UUID;
+        state.Retiring = std::move(mod);
+        const bool hooked = state.Retiring->Hooks->Close();
+        state.Retiring->Session->Withdraw();
+        if (!hooked)
+        {
+            FinishUnload(state);
+            return;
+        }
+        // The title thread may itself be inside a hook. Keep the whole instance alive while waiting.
+        state.Worker = std::jthread([&state, &hooks = hostContext.Runner.Machine->GetHookManager(), &revision = revision]
         {
             using namespace std::chrono_literals;
-            const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
-            runner::platform::SharedLibrary library = std::move(*mod->Library);
-            // The title's threads leave its hooks within a frame, unless one of them is in a
-            // hook that wraps a long call.
-            const bool left = hooks.WaitForHooks(5s);
-            if (!left)
+            if (hooks.WaitForHooks(5s))
+                state.Drained.store(true, std::memory_order_release);
+            else
             {
-                // A thread may still use its context in a hook: kept with the library.
-                (void)mod.release();
-            }
-            mod.reset();
-            if (!left)
-            {
-                library.Keep();
-                Logger::Warn("mods: {} library kept loaded: thread still in hooks", name);
+                Logger::Warn("mods: {} kept until shutdown: thread still in hooks", state.UUID);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
-                return;
             }
-            if (!library.Unload())
+        });
+    }
+
+    void ModManager::FinishUnload(Unload& unload)
+    {
+        auto mod = std::move(unload.Retiring);
+        mod->Session->Stop();
+        const auto name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
+        auto library = std::move(*mod->Library);
+        mod.reset();
+        Logger::Info("mods: stopped {}", name);
+        unload.Worker = std::jthread([&unload, &revision = revision, name, library = std::move(library)]() mutable
+        {
+            if (library.Unload())
+            {
+                Logger::Info("mods: {} library closed", name);
+                unload.Result = Unload::State::Closed;
+            }
+            else
             {
                 Logger::Warn("mods: {} library kept loaded: unload refused by system", name);
-                state.Result = Unload::State::Kept;
-                revision.fetch_add(1, std::memory_order_release);
-                return;
+                unload.Result = Unload::State::Kept;
             }
-            Logger::Info("mods: {} library closed", name);
-            state.Result = Unload::State::Closed;
             revision.fetch_add(1, std::memory_order_release);
         });
-        unloads.push_back(std::move(unload));
     }
 
     bool ModManager::RequestRestart() const
@@ -615,48 +636,39 @@ namespace foundry::mods
             library->Keep();
         }
         starting->Package = mod;
-        starting->Module = module;
         starting->Hooks = std::make_unique<hooks::OwnedHookGroup>(*hostContext.Runner.Machine);
         const std::string& name = starting->Package.Info.ID.empty() ? starting->Package.Info.UUID : starting->Package.Info.ID;
         std::filesystem::path data = mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
         const ModIdentity identity = { name, starting->Package.Info.UUID, starting->Package.Info.Namespace };
-        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity, nullptr, {} });
-        bool running = false;
-        try
+        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
+        starting->Session = std::make_unique<ModSession>(name, starting->Package.Info.Namespace);
+        auto& session = *starting->Session;
+        session.Provide(std::make_shared<Native>(starting->Context.get()));
+        if (configureServices)
+            configureServices(session);
+        for (const auto& provider : started)
         {
-            running = module->Start(*starting->Context);
+            const bool dependency = std::ranges::any_of(mod.Info.Dependencies, [&](const Dependency& requirement)
+            {
+                return Names(requirement.Reference, provider->Package) && requirement.Versions.Matches(provider->Package.Info.Version);
+            });
+            if (dependency)
+                session.Import(*provider->Session);
         }
-        catch (...)
-        {
-            Logger::Error("mods: {} threw during startup", name);
-        }
+        const bool running = session.Start(*module);
         if (!running)
         {
             Logger::Error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
-            starting->Hooks.reset();
             if (starting->Library)
-            {
-                // Closed as when it stops, so that it may start anew.
                 CloseLater(std::move(starting));
-                return false;
+            else
+            {
+                starting->Hooks->Close();
+                session.Stop();
             }
             return false;
-        }
-        if (graphicsScene && starting->Context->Filters)
-        {
-            if (graphicsScene->GetFilters().Attach(*starting->Context->Filters, starting->Context->DrawOrder))
-                starting->Filters = starting->Context->Filters;
-            else
-                Logger::Warn("mods: {} filter registration rejected", name);
-        }
-        if (graphicsScene && starting->Context->Graphics)
-        {
-            if (graphicsScene->Attach(*starting->Context->Graphics, starting->Context->DrawOrder, starting->Context->DrawViews))
-                starting->Producer = starting->Context->Graphics;
-            else
-                Logger::Warn("mods: {} graphics producer already registered", name);
         }
         const auto took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
         Logger::Info("mods: started {} {}{}, {} hooks, {:.1f} ms", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "", starting->Hooks->GetCount(), took);

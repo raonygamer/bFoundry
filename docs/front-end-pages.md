@@ -253,7 +253,7 @@ Upload a single mod as a ZIP with `mod.json` at its root and the libraries under
 
 ### Adding settings
 
-For settings owned by a mod, create a [ModSettingsPage](../include/foundry/ui/options/ModSettingsPage.hpp) in Start and destroy it in Stop. Keep it alive for the lifetime of the settings. The following example adds a persistent switch and a nested page to MOD SETTINGS. A mod reads the current values with Value or supplies a change listener.
+For settings owned by a mod, create a [ModSettingsPage](../include/foundry/ui/options/ModSettingsPage.hpp) in OnLoad and keep it as a member of the mod. The following example adds a persistent switch and a nested page to MOD SETTINGS. A mod reads the current values with Value or supplies a change listener.
 
 ```cpp
 using namespace foundry::ui::options;
@@ -301,7 +301,7 @@ Closing a shared page saves each contributor's changes and preserves the page's 
 
 ### Events and lifetime
 
-Keep each EventBus subscription alive until Stop. Event references are borrowed for the synchronous dispatch. The [catalog events](../include/foundry/ui/options/OptionEvents.hpp) and [menu events](../include/foundry/ui/screens/OptionsMenu.hpp) have different lifetimes.
+Keep each EventBus subscription alive until OnUnload. Event references are borrowed for the synchronous dispatch. The [catalog events](../include/foundry/ui/options/OptionEvents.hpp) and [menu events](../include/foundry/ui/screens/OptionsMenu.hpp) have different lifetimes.
 
 | Event | When it fires | What handlers receive |
 | --- | --- | --- |
@@ -312,7 +312,7 @@ Keep each EventBus subscription alive until Stop. Event references are borrowed 
 | PageSceneMade | Before each scene enters its movie slot | The owning movie and the new scene, including nested pages |
 | OptionActivated | After a navigator accepts an edit or action | The page, catalog row or footer command, and requested direction. Navigating between pages and rejected edits do not emit this event. |
 
-A reloadable mod may start after OptionCatalogBuilding has fired. Register its ModSettingsPage directly in Start. For manual tabs use ModTab and RemoveModTabs with the same mod ID. A subscription only owns its handler. Before unloading, remove all callbacks installed on other pages too. Only change the catalog while affected pages are out of use. Use the view events for per-visit edits.
+A reloadable mod may start after OptionCatalogBuilding has fired. Register its ModSettingsPage directly in OnLoad. For manual tabs use ModTab and RemoveModTabs with the same mod ID. A subscription only owns its handler. Before unloading, remove all callbacks installed on other pages too. Only change the catalog while affected pages are out of use. Use the view events for per-visit edits.
 
 ## Confirmation
 

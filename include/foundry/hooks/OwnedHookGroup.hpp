@@ -29,6 +29,9 @@ namespace foundry::hooks
 
         /// Removes hooks in reverse order of registration.
         ~OwnedHookGroup() override;
+        /// Prevent new registrations and withdraw hooks while the group is still alive.
+        /// @return Whether callbacks need to drain before destroying their owner.
+        bool Close();
         /// Keeps responsibility for removal with a single group.
         OwnedHookGroup(const OwnedHookGroup&) = delete;
         /// Keeps responsibility for removal with a single group.
@@ -73,6 +76,7 @@ namespace foundry::hooks
     private:
         bjit::guest::Machine& machine;     ///< Supplies the hook manager through the group's destruction.
         mutable std::mutex mutex;          ///< Serializes recording registrations made by different threads.
+        bool closed = false;               ///< Reject registrations during teardown.
         std::vector<bjit::hook::ID> hooks; ///< Registration IDs in installation order.
     };
 }

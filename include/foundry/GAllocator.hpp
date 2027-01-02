@@ -10,7 +10,7 @@ namespace foundry
     /// Allocates on BLACK's own heap through black::Allocator and its C runtime.
     ///
     /// Use for objects the game owns, including strings and names retained by scripts. The game locks its heap,
-    /// so callers may use any thread after Mod::Initialize.
+    /// so callers may use any thread after Native::Open.
     class GAllocator
     {
     public:

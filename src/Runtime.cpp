@@ -3,6 +3,7 @@
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneRenderer.hpp>
 #include <foundry/graphics/Composition.hpp>
+#include <foundry/graphics/SceneAPI.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
 #include <foundry/ui/screens/UpdatePrompt.hpp>
@@ -101,7 +102,11 @@ namespace foundry
         debug(cheats && session.Window ? std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, session.Input, features.GetDeveloperFont()) : nullptr),
         logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, session.Runner.Logs, session.Input, features.GetDeveloperFont())),
         publication(*this),
-        mods(session, modsFolder, std::move(manifest), symbols, composition.get()),
+        mods(session, modsFolder, std::move(manifest), symbols, [this](mods::ModSession& activation)
+    {
+        if (composition)
+            graphics::SceneAPI::Install(activation, *composition);
+    }),
         gameplay(*session.Runner.Machine, mods),
         imports(mods, session.Window)
     {

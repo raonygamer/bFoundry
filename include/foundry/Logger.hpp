@@ -23,7 +23,7 @@ namespace foundry
         inline void (*LogSink)(std::string_view line) = nullptr;
         inline std::string LogSource = "foundry"; ///< Runtime name or mod ID prefixed to lines from this library.
 
-        /// Binds this library to bRunner's log on startup, through Mod::Initialize for a mod.
+        /// Binds this library to bRunner's log on startup, through Native::Open for a mod.
         ///
         /// @param source Module name or ID to copy.
         /// @param sink Receiver for a line valid only during the callback, or null for standard error.
@@ -36,7 +36,7 @@ namespace foundry
 
     /// Writes thread-safe log lines under the runtime name or the calling mod's ID.
     ///
-    /// Before Mod::Initialize the library writes to standard error. Lines take the form `my-mod: text`, `my-mod:
+    /// Before Native::Open the library writes to standard error. Lines take the form `my-mod: text`, `my-mod:
     /// warning: text` or `my-mod: error: text`.
     class Logger
     {

@@ -26,6 +26,11 @@
 #include <memory>
 #include <optional>
 
+namespace foundry::graphics
+{
+    class Composition;
+}
+
 namespace foundry::display
 {
     class SceneRenderer;

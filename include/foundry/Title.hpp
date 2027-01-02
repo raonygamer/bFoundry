@@ -37,7 +37,7 @@ namespace foundry
         inline bjit::guest::Machine* TitleMachine = nullptr;
 
         /// Binds this library's calls into the title to the runner's machine: a mod's through
-        /// Mod::Initialize, the runtime's for itself.
+        /// Native::Open, the runtime's for itself.
         ///
         /// @param machine The runner's machine, which outlives the library.
         inline void Initialize(bjit::guest::Machine& machine) noexcept

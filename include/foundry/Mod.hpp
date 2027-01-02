@@ -1,27 +1,9 @@
 #pragma once
 
-#include <runner/package/Path.hpp>
+#include <foundry/Services.hpp>
 
-#include <foundry/GSymbolTable.hpp>
-#include <foundry/HookGroup.hpp>
-#include <foundry/Identifier.hpp>
-#include <foundry/Logger.hpp>
-#include <foundry/ModIdentity.hpp>
-#include <foundry/Title.hpp>
-#include <foundry/host/Context.hpp>
-
-#include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <memory>
-#include <span>
-#include <string_view>
-
-namespace foundry::graphics
-{
-    class Producer;
-    class FilterProvider;
-}
+#include <exception>
 
 /// Exports the module query function with C linkage for the platform loader.
 #if defined(_WIN32)
@@ -30,100 +12,122 @@ namespace foundry::graphics
 #define FOUNDRY_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
-/// Runtime services shared with mods loaded from bRunner's mods folder.
-///
-/// Each package supplies a mod.json naming its lowercase `id`, snake_case `namespace`, `uuid`, `version`, per-system `executables` for
-/// `linux` or `windows`, `api_version` and `dependencies`. The foundry_add_mod function in cmake/FoundryMod.cmake
-/// generates the manifest from mod.json.in and exposes the metadata as `FOUNDRY_MOD_` definitions.
-///
-/// The library name uses the ID in PascalCase. For `my-mod` the names are `libMyMod.so` and `MyMod.dll`. Export
-/// FoundryQueryMod so the runtime can request the interface for ModABIVersion.
-///
-/// The bFoundry::SDK target supplies headers and libraries from the runtime, bRunner and bJIT. Mods may also link
-/// the libraries of their dependencies. The runtime loads dependencies first so the platform loader can find them
-/// by name.
-///
-/// Start calls Mod::Initialize before using Logger or calling the game through GFunction, GPointer and
-/// GAllocator. Use the context for bRunner, symbol lookup and the mod's HookGroup, and GetRuntime for the runtime
-/// services.
 namespace foundry
 {
-    /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 93;
+    /// Loader contract in the manifest's api_version. Services have independent revisions.
+    inline constexpr std::uint32_t ModABIVersion = 94;
 
-    /// Runtime services and package paths available to the mod until it stops.
-    struct ModContext
-    {
-        runner::Context& Runner; ///< Core, kernel and translator shared with the runtime.
-        host::Context& Host;     ///< Title revision and bFoundry's platform services.
-        /// Mod ID from the manifest, backed by the loaded package.
-        std::string_view ID;
-        /// Root directory of the installed package.
-        runner::package::Path Directory;
-        /// Writable directory for data kept between runs, created if missing.
-        std::filesystem::path DataDirectory;
-        /// Shared title registry. Release the mod's symbol references at shutdown. Other holders keep their names
-        /// registered.
-        GSymbolTable& Symbols;
-        /// Registrations owned by this mod and removed after Stop returns.
-        HookGroup& Hooks;
-        const ModIdentity Self; ///< Identity supplied by the loader, borrowed for registrations until Stop.
-        /// Optional rendering callbacks assigned by the mod during Start. Borrowed until Stop begins.
-        graphics::Producer* Graphics = nullptr;
-        std::span<const Identifier> DrawViews;       ///< Stable view IDs supplied at startup. Empty selects the viewmodel.
-        graphics::FilterProvider* Filters = nullptr; ///< Optional colour graph declarations borrowed until Stop begins.
-        std::int32_t DrawOrder = 0;                  ///< Order relative to the title, which uses zero. Equal values use startup order.
-    };
-
-    /// Lifecycle callbacks returned by a mod's FoundryQueryMod entry point.
+    /// Frozen entry points. All allocation, virtual dispatch and exception handling stay in the module.
     struct ModModule
     {
-        std::uint32_t Version; ///< ABI version supported by this callback table.
-        std::uint32_t Size;    ///< Size in bytes of the table provided by the mod.
-        /// Starts the mod once its dependencies are running, before title execution or on the title thread when a
-        /// reloadable mod is activated.
-        ///
-        /// Receives the mod context and returns true on success. The runtime does not call Stop for a failed
-        /// start.
-        bool (*Start)(ModContext& context);
-        /// Stops the mod after title execution in reverse startup order. The runtime removes its hooks afterwards
-        /// and keeps the library loaded until process exit.
-        ///
-        /// For a reloadable mod the title thread also calls Stop when disabling the mod during play. Destroy its
-        /// ModSettingsPage, join worker threads and withdraw callbacks from bRunner, the runtime and other mods.
-        /// Release symbol handles. The runtime removes hooks and waits for title threads to leave them before
-        /// closing the library. A subsequent load starts with fresh state.
-        void (*Stop)();
-        std::string_view Namespace; ///< FOUNDRY_MOD_NAMESPACE, checked against the installed manifest.
+        std::uint32_t Version;                                      ///< Loader ABI.
+        std::uint32_t Size;                                         ///< Byte count including this prefix.
+        const char* Namespace;                                      ///< Compiled namespace checked against the installed manifest.
+        const ServiceID* Required;                                  ///< Required contracts, borrowed through module unload.
+        std::uint32_t Count;                                        ///< Number of required contracts.
+        void* (*Create)() noexcept;                                 ///< Construct a fresh instance after dependency checks.
+        std::uint32_t (*Start)(void*, const ModServices*) noexcept; ///< Nonzero on success.
+        void (*Stop)(void*) noexcept;                               ///< Release a created instance, including a failed start.
 
-        /// Checks whether the runtime can use this callback table.
-        ///
-        /// @return True for the current ABI, a sufficiently large table and both callbacks.
+        /// @return True for a complete supported entry table.
         bool IsCompatible() const noexcept
         {
-            return Version == ModABIVersion && Size >= sizeof(ModModule) && Start && Stop;
+            return Version == ModABIVersion && Size >= sizeof(ModModule) && Namespace && (!Count || Required) && Create && Start && Stop;
         }
     };
 
-    /// Initializes the calling mod's library-local services.
-    struct Mod
+    /// Signature exported by each package library.
+    using QueryMod = const ModModule* (*)(std::uint32_t) noexcept;
+
+    inline constexpr const char* QueryModSymbol = "FoundryQueryMod"; ///< Platform export name.
+
+    /// One instance per activation. Keep callback state and registrations on this object.
+    class Mod
     {
-        /// Binds GFunction, namespace black and GAllocator to the title machine and labels Logger lines with the
-        /// mod ID.
-        ///
-        /// Call first in the mod's Start callback.
-        ///
-        /// @param context Services supplied to this mod by the runtime.
-        static void Initialize(const ModContext& context)
+    public:
+        static constexpr auto Required = Require<>; ///< Override with the contracts needed before construction.
+
+        /// @tparam T Concrete mod owned by this library.
+        /// @param version Loader contract requested by the host.
+        /// @param space Compiled package namespace.
+        /// @return Library-local entry points or null for a different loader ABI.
+        template <class T>
+        static const ModModule* Query(std::uint32_t version, const char* space) noexcept
         {
-            detail::Initialize(*context.Runner.Machine);
-            detail::InitializeLog(context.ID, context.Runner.Log);
+            static const ModModule Module = {
+                ModABIVersion, sizeof(ModModule), space, T::Required.data(), T::Required.size(), Create<T>, Start, Stop
+            };
+            return version == ModABIVersion ? &Module : nullptr;
         }
+
+    protected:
+        virtual ~Mod() = default;
+        /// Resolve services and register callbacks. Throw to cancel activation.
+        virtual void OnLoad() = 0;
+
+        /// Flush persistent state after a successful activation. Members are destroyed even on failure.
+        virtual void OnUnload() noexcept
+        {
+        }
+
+        ModServices services = {}; ///< Valid from OnLoad through destruction.
+
+    private:
+        /// @tparam T Concrete module type.
+        /// @return A library-owned instance, or null if construction failed.
+        template <class T>
+        static void* Create() noexcept
+        {
+            try
+            {
+                return static_cast<Mod*>(new T);
+            }
+            catch (...)
+            {
+                return nullptr;
+            }
+        }
+
+        /// @param instance Opaque pointer returned by Create.
+        /// @param bindings Host services for this activation.
+        /// @return One on success. Keep the instance alive on failure for ordered teardown.
+        static std::uint32_t Start(void* instance, const ModServices* bindings) noexcept
+        {
+            auto& mod = *static_cast<Mod*>(instance);
+            mod.services = *bindings;
+            try
+            {
+                mod.OnLoad();
+                mod.active = true;
+                return 1;
+            }
+            catch (const std::exception& error)
+            {
+                if (const auto* log = bindings->Find<Log>())
+                    log->Info(error.what());
+            }
+            catch (...)
+            {
+            }
+            return 0;
+        }
+
+        /// @param instance Library-owned object, after withdrawal of its callbacks.
+        static void Stop(void* instance) noexcept
+        {
+            auto* mod = static_cast<Mod*>(instance);
+            if (mod->active)
+                mod->OnUnload();
+            delete mod;
+        }
+
+        bool active = false; ///< Only successfully started instances receive OnUnload.
     };
-
-    /// Signature of FoundryQueryMod, which accepts the requested ABI version and returns a borrowed callback
-    /// table or null for an unsupported version.
-    using QueryMod = const ModModule* (*)(std::uint32_t version);
-
-    inline constexpr const char* QueryModSymbol = "FoundryQueryMod"; ///< Export name used to query a mod library.
 }
+
+/// Export one concrete mod per shared library. The package build supplies the namespace.
+#define FOUNDRY_MOD(Type)                                                                      \
+    FOUNDRY_EXPORT const ::foundry::ModModule* FoundryQueryMod(std::uint32_t version) noexcept \
+    {                                                                                          \
+        return ::foundry::Mod::Query<Type>(version, FOUNDRY_MOD_NAMESPACE);                    \
+    }

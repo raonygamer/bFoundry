@@ -22,6 +22,14 @@
 #
 # Multiple targets can share a package without overwriting libraries from other platforms.
 
+# A service-only project can include this file directly without configuring bRunner.
+if(NOT TARGET bFoundry::ModSDK)
+    add_library(bFoundryModSDK INTERFACE)
+    add_library(bFoundry::ModSDK ALIAS bFoundryModSDK)
+    target_compile_features(bFoundryModSDK INTERFACE cxx_std_23)
+    target_include_directories(bFoundryModSDK INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../include")
+endif()
+
 set(FOUNDRY_MOD_HEADER "${CMAKE_CURRENT_LIST_DIR}/../include/foundry/Mod.hpp")
 file(STRINGS "${FOUNDRY_MOD_HEADER}" FOUNDRY_MOD_ABI_LINE REGEX "ModABIVersion = [0-9]+;")
 string(REGEX MATCH "ModABIVersion = ([0-9]+)" FOUNDRY_MOD_ABI_MATCH "${FOUNDRY_MOD_ABI_LINE}")
@@ -97,7 +105,7 @@ function(foundry_add_mod target)
         set(libdir lib/android/aarch64)
     elseif(WIN32)
         set(libdir lib/windows/amd64)
-    elseif(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
+    elseif(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64" OR (NOT BJIT_HOST_ARCHITECTURE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$"))
         set(libdir lib/linux/aarch64)
     else()
         set(libdir lib/linux/amd64)
@@ -126,6 +134,13 @@ function(foundry_add_mod target)
     endforeach()
     configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
     file(READ "${MOD_PACKAGE_DIR}/mod.json" manifest)
+    # ELF unique symbols pin a reloadable shared library after the last handle closes.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        string(JSON reloadable ERROR_VARIABLE missing GET "${manifest}" reloadable)
+        if(NOT missing AND reloadable)
+            target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>")
+        endif()
+    endif()
     string(JSON mod_namespace GET "${manifest}" namespace)
     string(JSON kind TYPE "${manifest}" namespace)
     string(LENGTH "${mod_namespace}" length)

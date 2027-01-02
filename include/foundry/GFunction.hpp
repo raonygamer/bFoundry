@@ -271,7 +271,7 @@ namespace foundry
 
     /// Callable 32-bit entry point for a fixed-signature title function.
     ///
-    /// After Mod::Initialize, a call from a title hook runs on that title thread and resumes the hook on return.
+    /// After Native::Open, a call from a title hook runs on that title thread and resumes the hook on return.
     /// Other host threads use bJIT's attached threads. Arguments use the stdcall or cdecl stack layout except for
     /// parameters marked InRegister.
     ///

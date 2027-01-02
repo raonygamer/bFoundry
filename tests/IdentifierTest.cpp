@@ -1,4 +1,5 @@
 #include <foundry/Mod.hpp>
+#include <foundry/ModIdentity.hpp>
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <runner/tests/Suite.hpp>

@@ -4,19 +4,19 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/GSymbolTable.hpp>
+#include <foundry/Native.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
+#include <foundry/mods/ModSession.hpp>
 #include <runner/platform/SharedLibrary.hpp>
-
-#include <foundry/Mod.hpp>
 
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -24,11 +24,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-namespace foundry::graphics
-{
-    class Composition;
-}
 
 namespace foundry::mods
 {
@@ -73,8 +68,8 @@ namespace foundry::mods
         /// @param modsFolder Folder containing installed packages and preferences.
         /// @param ownManifest Runtime identity and version used by dependencies.
         /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
-        /// @param composition Optional native scene accepting producers after startup.
-        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, graphics::Composition* composition = nullptr);
+        /// @param configure Supplies per-activation services before entry point validation.
+        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&)> configure = {});
         /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
         /// Keeps running modules and unload workers with one manager.
@@ -186,11 +181,9 @@ namespace foundry::mods
             InstalledMod Package; ///< Installation whose code is running, even after a new version is imported.
             /// A reloadable mod's, for it to be closed as it stops.
             std::optional<runner::platform::SharedLibrary> Library;
-            std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn after Stop.
+            std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn before Stop.
             std::unique_ptr<ModContext> Context;          ///< Services passed by reference to the module at startup.
-            graphics::FilterProvider* Filters = nullptr;  ///< Registered scene filters, detached before Stop.
-            graphics::Producer* Producer = nullptr;       ///< Captured at successful startup and withdrawn before Stop.
-            const ModModule* Module = nullptr;            ///< Borrowed entry points valid while the library stays loaded.
+            std::unique_ptr<ModSession> Session;          ///< Contracts, lifecycle and module-owned state.
         };
 
         /// A reloadable mod's library closing after it stopped.
@@ -207,6 +200,8 @@ namespace foundry::mods
 
             std::string UUID;                           ///< Identity barred from a new live start until close completes.
             std::atomic<State> Result = State::Pending; ///< Worker outcome polled by the title thread.
+            std::unique_ptr<LoadedMod> Retiring;        ///< Keeps the instance and its dependencies alive until hooks drain.
+            std::atomic<bool> Drained = false;          ///< Worker has released the last hook callback.
             std::jthread Worker;                        ///< Waits for callbacks to drain before releasing the context and library.
         };
 
@@ -222,10 +217,13 @@ namespace foundry::mods
         ///
         /// @param index Valid position in the startup list.
         void StopLive(std::size_t index);
+        /// Destroy the drained instance on the title thread and close the library off-thread.
+        /// @param unload Retiring activation with no active hooks.
+        void FinishUnload(Unload& unload);
         /// Transfers module cleanup to a worker.
         ///
         /// @note Retains the context and code if title threads are still in hooks after five seconds.
-        /// @param mod Stopped reloadable module with hooks already withdrawn.
+        /// @param mod Reloadable module leaving active service.
         void CloseLater(std::unique_ptr<LoadedMod> mod);
         /// Resolves the package's current phase.
         ///
@@ -254,11 +252,11 @@ namespace foundry::mods
         /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        host::Context& hostContext;           ///< Host services shared with running mods.
-        std::filesystem::path mods;           ///< Installation and preferences root.
-        Manifest runtime;                     ///< Metadata of the runtime itself.
-        GSymbolTable& symbols;                ///< Game symbol registry shared by mod contexts.
-        graphics::Composition* graphicsScene; ///< Optional scene owned by the runtime through mod shutdown.
+        host::Context& hostContext;                         ///< Host services shared with running mods.
+        std::filesystem::path mods;                         ///< Installation and preferences root.
+        Manifest runtime;                                   ///< Metadata of the runtime itself.
+        GSymbolTable& symbols;                              ///< Game symbol registry shared by mod contexts.
+        std::function<void(ModSession&)> configureServices; ///< Services supplied by the running subsystems.
         /// In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> started;
         ModPreferences preferences;                    ///< Most recently loaded or successfully saved choices.

@@ -31,11 +31,23 @@ namespace foundry::hooks
 
     OwnedHookGroup::~OwnedHookGroup()
     {
+        Close();
+    }
+
+    bool OwnedHookGroup::Close()
+    {
+        std::vector<bjit::hook::ID> removed;
+        {
+            std::scoped_lock lock(mutex);
+            closed = true;
+            removed.swap(hooks);
+        }
         bjit::hook::Manager& manager = machine.GetHookManager();
-        for (const bjit::hook::ID id : hooks | std::views::reverse)
+        for (const bjit::hook::ID id : removed | std::views::reverse)
         {
             (void)manager.Unhook(id);
         }
+        return !removed.empty();
     }
 
     bool OwnedHookGroup::Owns(bjit::hook::ID id) const
@@ -46,31 +58,37 @@ namespace foundry::hooks
 
     void OwnedHookGroup::HookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook)
     {
+        std::scoped_lock lock(mutex);
+        if (closed)
+            return;
         const bjit::hook::ID id = machine.GetHookManager().HookInstruction(address, [hook = std::move(hook)](bjit::hook::InstructionContext& context)
         {
             RunHook(context, hook);
         });
-        std::scoped_lock lock(mutex);
         hooks.push_back(id);
     }
 
     void OwnedHookGroup::HookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits)
     {
+        std::scoped_lock lock(mutex);
+        if (closed)
+            return;
         const bjit::hook::ID id = machine.GetHookManager().HookFunction(address, [function = std::move(function)](bjit::guest::CallFrame& frame)
         {
             RunHook(frame, function);
         }, convention, argumentCount, traits);
-        std::scoped_lock lock(mutex);
         hooks.push_back(id);
     }
 
     void OwnedHookGroup::HookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
     {
+        std::scoped_lock lock(mutex);
+        if (closed)
+            return;
         const bjit::hook::ID id = machine.GetHookManager().HookReturn(address, [after = std::move(after)](bjit::guest::CallFrame& frame)
         {
             RunHook(frame, after);
         }, convention, argumentCount);
-        std::scoped_lock lock(mutex);
         hooks.push_back(id);
     }
 }

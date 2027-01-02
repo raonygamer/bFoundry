@@ -1,6 +1,6 @@
 # Native renderer API
 
-BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use mod API 93 and rebuild against the matching SDK. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
+BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use [loader ABI 94](mod-sdk.md) and the matching native scene contract. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
 
 ## Recording and playback
 
@@ -76,7 +76,7 @@ BLACK and mod producers use [Provider::Draw](../src/graphics/Scene.cpp). The sce
 
 ### Built-in mesh materials
 
-Mod API 93 exposes the same four [mesh materials](../include/foundry/graphics/Mesh.hpp) used by BLACK's scene lists. Register a [producer](../include/foundry/graphics/Composition.hpp) for each desired view. Keep the vertex buffer, index buffer and texture resident across pictures. Spawn the instance through the view's provider in `Prepare`, update its pose when it moves and pass that same provider and instance to the draw in `Record`.
+The native scene service exposes the same four [mesh materials](../include/foundry/graphics/Mesh.hpp) used by BLACK's scene lists. Register a [producer](../include/foundry/graphics/Composition.hpp) for each desired view. Keep the vertex buffer, index buffer and texture resident across pictures. Spawn the instance through the view's provider in `Prepare`, update its pose when it moves and pass that same provider and instance to the draw in `Record`.
 
 ```cpp
 #include <foundry/graphics/Mesh.hpp>
@@ -117,7 +117,7 @@ On an RX 7600 an offscreen test drew 193 overlapping ranges. A visible and a tan
 
 ### Registering scene filters
 
-Use mod ABI 93 and rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+Register a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) with `services.Get<graphics::SceneAPI>().Attach(filters, order)` in `OnLoad`. Check the result. Its order is independent of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
 
 The scene publishes colour after `Sky`, `World`, `Viewmodel`, `Characters`, `Translucent`, `Decals`, `Casings`, `LateWorld`, `Glass`, `Sparks`, `Tracers`, `Particles`, `CompositeGlow`, `CameraBlur`, `MuzzleFlash` and `ScreenTint`. A dependency on `Viewmodel` follows the weapon between the normal and focused schedules. Secondary cameras, reduced emission targets, conditional water and shadow work, repeated grass submissions and the interface have different attachment or execution lifetimes.
 
@@ -413,9 +413,9 @@ At the USA Veblensk test camera the title selected a start distance of 1, a ramp
 
 ### Registering a producer (introduced in mod ABI 77)
 
-Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod.
+Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and require [graphics::SceneAPI](../include/foundry/graphics/SceneAPI.hpp). Call `services.Get<graphics::SceneAPI>().Attach(producer, order, views)` in `OnLoad`. Check the return value and keep the producer alive as a member until the loader withdraws it. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod.
 
-Set `context.DrawViews` to a span of stable camera identifiers before returning from `Start`. An empty span selects only `graphics::Viewmodel`. To subscribe to the primary and first-person views, declare `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and assign `context.DrawViews = Views;`. The loader consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
+Pass a span of stable camera identifiers to `Attach`. An empty span selects only `graphics::Viewmodel`. To subscribe to the primary and first-person views, declare `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and pass `Views` as the third argument. The scene consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
 
 The runtime performs the seal and end steps above. It calls every producer's `Prepare` before sealing, then every producer's `Record` in the same order. Check `view.ID == graphics::Viewmodel.Value` for the first-person pass. Use `owner.Draw(0, ...)` with the provided camera extent, BGRA8 color and Depth24Stencil8 depth. The title's [producer](../src/display/SceneRenderer.cpp) uses this same contract. In this pass the camera includes the common weapon parent when present. History is off until a consumer requests it.
 
