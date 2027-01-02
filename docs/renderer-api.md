@@ -1,8 +1,10 @@
-# Native renderer and asset API
+# Native renderer API
 
-**Proposal for the vanilla branch.** BLACK and mods populate one persistent scene. They publish assets, create instances, update changed data and describe work on views. The renderer owns visibility processing, draw generation, scheduling and resource lifetime. The following sections describe the target API. The asset system is deferred.
+BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use mod API 93 and rebuild against the matching SDK. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
 
-**Implemented on the branch.** Mod ABI 71 adds [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range and binds once. Batches of eight or more ranges use one indexed indirect command when the device supports multi-draw, indirect base instances and the requested count. Commands share the coherent frame arena. Short runs, unsupported devices and failed reservations use ordered direct draws. An offscreen test combined two skinned and rigid views with repeated split triangles, a separate producer and nonzero first instances. All 4,096 pixels matched the expected result with both index widths and both playback modes. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. Mod ABI 72 also supports persistent shader tables. Every session creates a [native frame surface](../include/foundry/host/render/FrameSurface.hpp) and no NV2A objects. The application recorder owns every draw, including the existing native HUD and overlays. The native renderer takes no push buffers. The XDK publishes fence progress immediately because native recording consumes all guest references before returning. A producer that defers a guest read would violate this contract.
+## Recording and playback
+
+Submit [indexed batches](../include/foundry/host/render/DrawTypes.hpp) to the [recorder](../include/foundry/host/render/Renderer.hpp). Create vertex and index buffers once, upload their contents with UpdateBuffer and pass ordered sections to Draw. Each section specifies an index count, instance count, first index, signed vertex offset and first instance. The threaded recorder snapshots the ranges and shared state before returning. Vulkan validates the entire index range and binds once. Batches of eight or more ranges use one indexed indirect command when the device supports multi-draw, indirect base instances and the requested count. Commands share the coherent frame arena. Short runs, unsupported devices and failed reservations use ordered direct draws. An offscreen test combined two skinned and rigid views with repeated split triangles, a separate producer and nonzero first instances. All 4,096 pixels matched the expected result with both index widths and both playback modes. Split the batch at state changes and attachment feedback boundaries. DestroyBuffer schedules retirement after its last recorded use. The same recorder supports persistent shader tables. Every session creates a [native frame surface](../include/foundry/host/render/FrameSurface.hpp) and no NV2A objects. The application recorder owns every draw, including the existing native HUD and overlays. The native renderer takes no push buffers. The XDK publishes fence progress immediately because native recording consumes all guest references before returning. A producer that defers a guest read would violate this contract.
 
 ### Current execution graph
 
@@ -149,9 +151,13 @@ The first draw of a new picture selects RGBA16 if the device supports it and the
 
 Mod ABI 85 binds the XDK device to a borrowed frame surface. `GetFrameSurface()` returns a reference. Record through `Direct3D::RecordFrame` when sharing a title frame. Use `FrameSurface::BeginInterface()` when starting foreground work. Native overlay vertices and clips live in `host::render`. The former interface switch and the ramp-compensating image API have been removed.
 
-### Remaining guest rendering work
+## BLACK integration
+
+### Title handoff and conversion history
 
 The host records native overlays, markers, repeats and target changes without submitting a guest method stream. Native target binds keep the title's resource references and size queries. They skip the XDK depth, surface, viewport and DXT state programs. Mod ABI 82 moves command storage out of the native device. The host no longer constructs a stock queue. The native device leaves the base, limit, cursor and threshold at zero. Both XDK space allocators and the three raw vertex draw entry points report the function and caller addresses and stop the session if reached. This catches unported producers before they write commands or silently omit geometry. Coverage beyond the tested scenes is still open.
+
+The cursor deltas below describe earlier stages of the conversion. The current native device has no command allocation.
 
 At revision `9840c32`, in a USA Veblensk debugger run the guest cursor stayed fixed across 0x1EE94B → 0x1EE950 → 0x1EE981, which brackets both converted lists. At that camera, the following two lists still wrote 3,016 bytes. Sampling main-list entry to main-list entry gave 27,668 and 27,528 bytes in successive frames, down by 3,112 bytes each after removing the target setup calls. These are cursor deltas without a wrap, independent of Vulkan command sizes or frame time.
 
@@ -296,6 +302,8 @@ A raw palette selection at USA 0x26B530 copies the descriptor for the selected s
 
 [CanvasFilters](../src/display/CanvasFilters.cpp) associates an immutable mip chain with the texel offset of a BLACK image. Workers publish completed atlases. The recording thread uploads only on first use and retires replacements in order. Changing filter strength reuses the resident image. [Glyph.frag](../assets/shaders/Glyph.frag) samples cached coverage where available and integrates quadratic contours at other scales. [Icon.frag](../assets/shaders/Icon.frag) selects the level from the pixel footprint. The original bitmap and alpha artwork remain usable while atlases are being built or when filters are disabled. Runtime fonts continue to use their own atlas.
 
+Three nonempty branches inline the batch submission before `Draw2D::End` at USA 0xDA986, 0x20A0C1 and 0x20B363. The native end hook submits the queued vertices once, then resets the clip and material. Each replacement checks the constant upload and end call signatures. This also covers the title's disc-error display.
+
 ### Linear interface textures
 
 BLACK selects a film image at USA 0x121A90 before it restores the 2D state. The restore invalidates only the applied material. The next batch still samples the selected image. [Interface.vert](../assets/shaders/Interface.vert) normalizes pixel coordinates using the visible dimensions. Row pitch includes padding and affects uploads only.
@@ -409,8 +417,6 @@ The runtime performs the seal and end steps above. It calls every producer's `Pr
 
 Both callbacks execute synchronously on the recording thread under the device lock. Do not call title code, reenter Direct3D or change registrations. Keep per-frame references local to callbacks. The loader withdraws a producer and releases its instance slots before calling `Stop`, including during live disable. The mod owns its buffers and shaders. A callback exception disables that producer for the affected view until reload.
 
-The higher-level examples below cover proposed pass scheduling, velocity images and future assets.
-
 ### Opaque and translucent world
 
 The main list at USA 0x1EE94B goes through `graphics::World`. It shares the title producer, physical write tracking, material images and strip buffers with the viewmodel. The producer caches the order by material kind and unsigned key, following the main comparator at 0x156D80. Ordering changes leave geometry resident. Each distinct transform gets an instance. [MeshCache](../src/display/MeshCache.cpp) packs each mesh’s 16-bit index ranges in strip order and binds a shared vertex window starting at the smallest referenced index. A single provider submission carries all valid sections. Strips retain separate primitive boundaries and the recorder can split large lists at the instance block limit. The cache tracks index writes per strip and vertex changes per window. Water uses the same cache for direct indexed batches. Submission replaces the whole guest list. Unimplemented material kinds are absent.
@@ -463,237 +469,28 @@ The native path loads SPIR-V from `assets/shaders`. Display filtering and the op
 
 Run `bash tools/shaders.sh` after changing GLSL or its includes. Run `bash tools/shaders.sh --check` with the same glslang version to validate and byte-compare each module. Add new modules to the runtime package in CMakeLists.txt. Deploy the compiled modules alongside the other runtime assets. Neither glslang nor SPIRV-Tools is needed to play.
 
-## What a caller writes
+## Runtime verification
 
-A weapon is one model instance. Its mesh sections, materials, skeleton and local attachments come from the asset. Create it on equip, submit a pose when it changes and destroy it on unequip. Persistent scenery needs no per-frame transform update.
+The USA disc ran on Linux with Vulkan and a private headless display. Tests covered all eight mission starts with the HUD and viewmodel enabled. The instruction debugger sampled four consecutive pictures per mission with the command allocation, limit, cursor and threshold all zero. The test also exercised the pause menu, Objectives Status, return to play and the F7 overlay. Live firing produced ejected cases, muzzle flash, particles, impacts and ammo changes.
 
-```cpp
-namespace example
-{
-    using namespace foundry::graphics;
+In the front end, tests covered the publisher films, title animation, opening credits, five numbered films and the Mag background. The debug player rejected all seven absent entries on this disc while film 03 continued playing. The mission samples cover selected cameras and interactions. They do not establish full campaign parity, other releases or other platforms.
 
-    Result<Instance> Equip(Provider& owner, Identifier model, const Affine& world)
-    {
-        auto asset = owner.Assets.Request<Model>(model);
-        if (!asset)
-            return std::unexpected(asset.error());
+An external SDK module submitted a green triangle with `DrawMesh` in the world view. A red filter after `MuzzleFlash` affected both that triangle and BLACK's geometry. The deferred weapon and interface retained their colours. With the filter disabled both world colours and the early weapon order returned. The same four pictures verified the velocity attachment was absent, present, present and absent. The independent Vulkan material test checked every pixel of a 64 × 64 image for each of the four built-in layouts with both playback modes.
 
-        return owner.Scene.Spawn({ .Source = asset->Get(), .World = world, .Space = ObjectSpace::Viewmodel });
-    }
+### Uncapped performance with the shared mesh API
 
-    Result<void> Animate(Provider& owner, Instance weapon, const Affine& world,
-                         std::span<const Affine> skin)
-    {
-        return owner.Scene.Update(weapon, { .World = world, .Skin = skin });
-    }
-}
-```
+At `1017e080`, two USA scenarios ran uncapped at 20% of 1920 × 1080 (384 × 216 scene) on an RX 7600 with a 1,000 Hz virtual display, 8-bit colour, VSync off, one playback worker and a Release build with `-O1 -DNDEBUG`. Treneska used the starting view and Veblensk used position (−72.4, −3.698, 33.92), heading −1.18 and pitch zero. The observer alternated motion off, on, on, off, on, off, off, on, allowing a second to settle before each three-second sample.
 
-BLACK can call `Equip(title, Identifier("foundry:rifle"), world)`. A mod can call `Equip(mod, mod.Identify("carbine"), world)`. The names are illustrative. Both calls use the same implementation, validation, visibility and history. The graphics service has no concept of a weapon ID, XBE address or mod-specific file format.
+| Scene | Motion | FPS | 1% low | p99 ms | Title CPU | Render CPU | Main CPU | Audio CPU | All CPU | GPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Treneska | Off | 2,761 | 1,342 | 0.563 | 0.358 | 0.281 | 0.017 | 0.002 | 0.659 | 0.320 |
+| Treneska | On | 2,731 | 1,358 | 0.554 | 0.360 | 0.283 | 0.017 | 0.002 | 0.663 | 0.337 |
+| Veblensk | Off | 1,789 | 1,018 | 0.838 | 0.556 | 0.227 | 0.016 | 0.005 | 0.805 | 0.312 |
+| Veblensk | On | 1,695 | 974 | 0.872 | 0.586 | 0.230 | 0.017 | 0.005 | 0.839 | 0.323 |
 
-The runtime supplies the same owner-bound `Provider` to the built-in title adapter and each loaded mod. It derives a scope from the [loader identity](../include/foundry/ModIdentity.hpp) and a unique load generation. Only the runtime opens and seals frames, selects the presentation target and submits work to the device.
+CPU columns measure scheduled milliseconds per published picture. All CPU includes 23 observed threads, including the dummy audio device and driver workers. GPU is the mean smoothed device time in milliseconds. The 1% low uses the mean duration of the slowest 1% of pictures. All 107,850 sampled pictures were published without skips. GPU time rose by 0.017 ms and 0.011 ms with motion enabled. Veblensk combat varies between samples, so its FPS change includes simulation work. These rates describe renderer throughput under the chosen settings.
 
-## What changes each frame
-
-| Frequency | Public operation | Renderer work |
-|---|---|---|
-| Package load or level stream | Request, publish or replace typed assets | Validate dependencies, prepare immutable revisions and schedule uploads |
-| Spawn or destruction | Create or release an instance, attach parts, set material overrides | Allocate or invalidate a stable slot and update section membership |
-| Animation or movement | Update a transform, skin palette, bounds or material parameters | Coalesce dirty ranges and upload only changed data |
-| Visibility | Supply a camera and optional candidate ranges for that view | Cull eligible objects, select LOD and generate commands |
-| Effects and UI | Fill transient vertex, index or instance spans in frame storage | Consume bounded streams in the requested order |
-| Feature or layout change | Register passes, declare outputs or update view configuration | Compile a new schedule and warm compatible pipelines |
-
-**Unchanged objects need no scene edits.** BLACK can still provide an ordered visibility list every frame. A single `Update` is convenient for a sight. For a crowd, an owner reserves contiguous transform and pose spans, writes them directly and commits once. The public operations must have identical semantics in both forms. A producer with existing arrays can use the bulk overload directly. A producer evaluating poses can fill the reservation in place.
-
-```cpp
-namespace example
-{
-    template<class Evaluate>
-    Result<void> UpdateSquad(Provider& owner, std::span<const Instance> actors, Evaluate&& evaluate)
-    {
-        auto edits = owner.Scene.ReservePoses(actors);
-        if (!edits)
-            return std::unexpected(edits.error());
-
-        if (!evaluate(actors, edits->GetWorlds(), edits->GetJointOffsets(), edits->GetSkin()))
-            return std::unexpected(Error::InvalidData);
-
-        return edits->Commit();
-    }
-}
-```
-
-The evaluator writes one world transform per instance, with skin matrices concatenated in the same order. The reservation exposes one joint offset per actor and a final end offset. Reject duplicate or foreign instances, stale handles and incompatible skeleton revisions before publication. Rigid instances contribute zero joints. Calling `Commit` consumes the reservation. Returning early abandons it.
-
-### Views and order
-
-* A view has a stable identity, a role, a camera, an extent and a cut flag. Roles include main, viewmodel, auxiliary, shadow and overlay. BLACK and mods can add views. Sharing an instance between two views never duplicates its mesh or overwrites either camera's history.
-* Each view can include an owner's persistent population automatically or accept an explicit candidate list for selected groups. Entries refer to instances and section ranges. An omitted explicit group is empty for that frame. Mod-owned objects remain eligible when BLACK supplies a list for its own group.
-* The default for authored lists is exact order. A producer may opt runs into opaque reordering. Preserve stencil dependencies, transparency, feedback, UI order and the placement of the weapon before or after effects. Use stable compaction or direct draws for ordered runs. Never sort across a barrier.
-* BLACK's adapter maps [display entries](../include/foundry/black/Display.hpp) to instances during collection, before sorting loses owner information. Carry the original row index through sorting. Handle inline attachments and direct callers too. A row without a stable owner can submit transient geometry with invalid history. Guessing identity from a reused address causes ghosting.
-* A title list can cross the guest boundary once per list or run. Its visibility is authoritative where game logic depends on it. Skip redundant culling for already visible rows. Use the transient writer for procedural meshes and debug lines. Repeated geometry such as particle quads can use indexed instances with a shared buffer.
-
-### GPU scene and command generation
-
-Keep device-resident tables for meshes, sections, materials, instances, transforms, poses and texture descriptors. Separate frequently updated fields from bounds and stable section data. Store vertices **and indices** in persistent ranges. Keep CPU handle generations and owner checks out of the shader's inner loop. Resolve live handles to dense indices while sealing the frame.
-
-For GPU-driven drawing, group compatible sections by pipeline, vertex layout, index type and geometry page. A compute pass can cull, compact visible references and emit indexed indirect commands and counts. The vertex stage resolves each visible instance through the draw or instance index. Schedule upload → cull → indirect and shader reads through declared dependencies. Never read the visible count back to the CPU.
-
-For bindless textures, prefer bounded descriptor arrays per frame slot. Update only idle slots, or use supported descriptor update features with explicit lifetime tracking. Check descriptor limits, non-uniform indexing, draw parameter access, indirect count and multi-draw support separately. With limited features, bind smaller material tables and build direct or instanced commands from the same scene. Small or already sorted lists may be cheaper this way even on a high-end GPU. Select the path per run from measured costs. The null backend still advances frame and retirement state.
-
-The current [Vulkan backend](../src/host/render/vulkan/VulkanRenderer.cpp) already uses dynamic rendering, synchronization2 and timeline semaphores. Extend [capabilities](../include/foundry/host/render/RenderTypes.hpp) for the new paths. Keep API-specific descriptors and command buffers inside the backend. No mandatory new graphics API, shader compiler dependency or second renderer.
-
-## A mod contributes a pass
-
-A pass can declare a transformation of a named output. The graph supplies the incoming version and publishes a fresh version for following consumers. An independent temporal effect can run on a scene with either provider's models.
-
-```cpp
-namespace example
-{
-    Result<Registration> AddTemporalFilter(Provider& owner)
-    {
-        auto program = owner.Assets.Request<ComputeShader>(owner.Identify("temporal_filter"));
-        if (!program)
-            return std::unexpected(program.error());
-
-        constexpr std::array Inputs = { Image::Depth, Image::Velocity, Image::HistoryValidity };
-        return owner.Graph.Transform({
-            .Name = owner.Identify("temporal_resolve"),
-            .View = ViewRole::Main,
-            .At = Anchor::BeforeOverlay,
-            .Target = Image::SceneColour,
-            .Reads = Inputs,
-            .Kernel = program->Get(),
-            .History = HistoryMode::PreviousOutput,
-        });
-    }
-}
-```
-
-This shorthand describes a full-image compute pass. Dispatch dimensions come from the output extent and validated workgroup size. The shader reads the incoming colour, the three named inputs and an optional previous output. It writes a distinct colour version. The runtime binds neutral history and marks it invalid on a first frame or cut. Missing compute support or an unready program leaves the input connected to the next consumer. Keep the returned move-only registration alive to retain the pass.
-
-### General graph API
-
-| Operation | Contract |
-|---|---|
-| `Graph.Add` | Declare raster, compute or transfer work with typed image and buffer inputs, outputs, subresource ranges, access modes, extent rules and the views it accepts. |
-| `Graph.Transform` | Insert a filter on one versioned output. Chain filters in declared order. |
-| `Graph.Replace` | Supply an alternative producer for a replaceable slot. Preserve required outputs, formats, depth convention and scheduling constraints. |
-| `Graph.Export` | Publish a named optional output for other passes. A handle is valid for its declared view and frame only. |
-| `Graph.History` | Request the last valid output for a view. Keep previous and current versions distinct across frames in flight. |
-
-Pass authors can supply a shader and bindings, or a recording callback for custom work. Call the setup function when compiling the graph. Call a recording callback once per scheduled pass and view, with a restricted encoder and a snapshot of its declared inputs. The encoder supports drawing scene ranges, dispatch, copies and indirect execution. It cannot access guest memory, mutate the graph, submit a queue or retain borrowed resources. A material extension can select a pipeline or bind a parameter block without a callback per draw.
-
-1. Resolve typed slots and explicit before/after constraints. Use stable namespaced IDs to order otherwise independent filters. One producer owns each version. Conflicting exclusive replacements require an explicit selection. Never pick one by load order.
-2. Start at presentation, requested captures, exports with live consumers and declared side effects. Remove unreachable work. Ask scene producers for exactly the live outputs. Reject missing required producers, cycles and incompatible formats, samples or extents. A previous-frame read creates no same-frame cycle.
-3. Compute resource lifetimes and transitions. Alias transient memory only for compatible non-overlapping uses with proven completion across queues. Preserve a previous image when the game samples the target it is writing. Use separate logical versions even when guest addresses overlap.
-4. Compile immutable schedules off the critical path and cache by view configuration, capabilities, feature set and layout revisions. Change camera constants and transforms without recompiling. Swap schedules at frame boundaries. Keep the last valid plan on a failed edit, excluding any owner being unloaded. Always keep a valid built-in schedule for each supported configuration.
-
-With the filter enabled, the main view uses these dependencies.
-
-```text
-scene data → visible instances → opaque → ordered effects → scene colour v1
-                                   └─ depth, velocity, validity ─┐
-scene colour v1 + previous output ────────────────────────────────┴→ temporal filter
-                                                                      ↓
-                                                             scene colour v2
-                                                                      ↓
-                                                               overlay → present
-```
-
-Real views can have different order. An auxiliary view sampled by the main view precedes that read. A weapon composited after a temporal filter cannot contribute to its inputs. Give it a separate view and history if a later consumer needs weapon velocity.
-
-### Motion and materials
-
-Standard shader inputs include view constants, dense instance and material indices, transform and skin tables, texture bindings and a parameter block validated against a versioned layout. Author shaders offline and ship validated SPIR-V variants. The template declares supported outputs and deformation behavior. A variant key includes pass, layout, supported features, attachment formats and sample count. Matrices, colours and timestamps are data.
-
-Use unjittered projections for velocity. Define it as **previous UV minus current UV**, with top-left origin, +Y down and normalized coordinates in the same view. Expose jitter separately. Depth metadata includes projection, range and reverse-Z. Scene colour before output encoding is linear, with colour space and exposure recorded in its description.
-
-When velocity is requested, use current and previous camera, object and skin data for each visible part. Advance history once per rendered scene frame, independently of repeated presents, generated frames and additional passes. Reset validity on first use, generation or skeleton changes, camera cuts, teleportation, missing prior visibility and incompatible resizes. Custom deformation must provide previous positions or declare invalid history. Transparent or unsupported pixels get a validity or reactive mask. Without consumers, omit velocity attachments, history-only shader work and extra history storage.
-
-## Standard asset API
-
-An asset has a public name where needed, a typed live handle and immutable content revisions. Two soldiers can share one model and material while retaining independent poses and motion. Graph targets are frame resources, outside the asset catalog.
-
-### Package, disc and procedural inputs
-
-Use [Identifier](../include/foundry/Identifier.hpp) and the manifest namespace for public names. Resolve names outside frame submission. Keep canonical strings for collision checks at registration. Use [package paths](https://github.com/raonygamer/bRunner/blob/dev/include/runner/package/Path.hpp) rooted at `ModContext::Directory` for both loose files and archives. A package can include an optional `assets/catalog.json` like this one for `range:carbine`.
-
-```json
-{
-  "schema_version": 1,
-  "assets": [
-    { "name": "body", "type": "mesh", "source": "meshes/body.mesh" },
-    { "name": "finish", "type": "texture", "source": "textures/finish.texture" },
-    {
-      "name": "metal",
-      "type": "material",
-      "template": "foundry:opaque",
-      "textures": { "base_colour": "range:finish" },
-      "parameters": { "roughness": 0.35 }
-    },
-    {
-      "name": "carbine",
-      "type": "model",
-      "parts": [
-        { "mesh": "range:body", "section": 0, "material": "range:metal" }
-      ]
-    }
-  ]
-}
-```
-
-The paths are catalog-relative. File suffixes are illustrative. Keep metadata readable and bulk data in binary ranges. An offline importer can turn an artist's scene into the same descriptions that BLACK publishes from a streamed unit. Avoid requiring runtime parsing of authoring formats or repackaging the disc. The asset API defines the following typed payloads independently of their file formats.
-
-| Type | Required contract |
-|---|---|
-| Mesh | Vertex formats, strides, bytes, optional 16/32-bit indices, sections, topology, LOD ranges, conservative bounds and optional joint remap |
-| Texture | Dimension, extent, layers, faces, format, colour space, mip ranges and pitches. Samplers are separate. |
-| Skeleton | Stable joint order, parent indices, bind and inverse bind transforms. Validate remaps and reject cycles. |
-| Shader | SPIR-V, stage, entry point, binding layout version, required features and permutations |
-| Material template | Vertex requirements, texture and parameter schemas, raster/depth/blend state, phases and output variants |
-| Material | Template, texture and sampler bindings, immutable defaults and optional per-instance parameters |
-| Model | Nodes, local transforms, mesh sections, materials, optional skin bindings and named attachment sockets |
-
-Use metres, Y up, +Z forward and row-major 3×4 affine transforms multiplying column points. The world transform maps model to world. Skin matrices include the inverse bind and map bind space into posed model space. A missing skin update preserves the current pose. Supply explicit reset commands for bind pose and discontinuities. An animated model must supply bounds covering the pose or disable bounds-based rejection.
-
-### Publish the same model from memory
-
-BLACK can publish a model when its unit loads. A mod that generates geometry uses the same operation. Here the input mesh and surface are already registered. The caller keeps the returned lease with the level or package. The model retains both dependencies and copies the part descriptions before returning.
-
-```cpp
-namespace example
-{
-    Result<foundry::assets::Lease<Model>> PublishModel(Provider& owner, std::string_view name,
-                                                       std::span<const ModelPart> parts)
-    {
-        return owner.Assets.Publish<Model>(owner.Identify(name), { .Parts = parts });
-    }
-}
-```
-
-`Request<Model>` finds the published asset by the same name. Publishing a duplicate is an error. A package catalog and an importer are alternative sources for the same definition.
-
-### Lifecycle
-
-1. **Declare.** `Mount` publishes a package catalog. `Publish<T>` accepts validated data from any owner, including a BLACK importer or a procedural mod. Copy borrowed bytes before returning or transfer an owned allocation. Unnamed unit data can use load-scoped handles. Only expose a public name where the source identity is stable. A guest address alone is insufficient.
-2. **Stream.** `Request<T>` returns a move-only lease on a typed asset without waiting. A wrong type or unknown name fails immediately. Coalesce pending work. Follow dependencies on workers, upload through bounded staging, and report progress through `GetState` and `GetError`. Include the owner, dependency chain and failure reason. Reject escaping paths, duplicate names, cycles, invalid ranges, excessive decoded sizes and incompatible shader bindings.
-3. **Use.** A lease pins the asset until the lease expires. Spawn and pass registration take independent pins on success. A temporary lease can then go out of scope, even while streaming continues. Failure leaves no new pin. A pending model can already have a transform and animation state. Draw a declared compatible proxy or skip the optional instance until ready. An essential title asset must pass a readiness check at its loading boundary. Never wait for IO or shader compilation inside frame submission.
-4. **Replace.** Bind material overrides to a specific instance or register a reversible replacement of a public asset. Validate the full dependency set before publishing at a frame boundary. Apply the same exclusive conflict policy as pass replacements. Retain the previous revision on failure. Incompatible layouts need a new handle, rebinding and history reset. Compatible revisions keep the logical handle.
-5. **Retire.** Drop pins when a unit leaves, a registration ends or its owner stops. Keep a revision alive while a worker, recorded frame or GPU submission references it. Recycle slots with incremented generations, reserving zero for invalid handles and retiring exhausted slots. Evict unpinned content to stay inside resident, staging and in-flight budgets. Stream coarse mips first where possible. Cancel or defer work before exhausting a budget.
-
-The asset library can serve additional types without depending on graphics. The first consumers are meshes, textures and materials. Audio, scripts and gameplay definitions keep their existing owners.
-
-## Ownership and threading
-
-* Only scoped services can mutate their owner's instances. A mod attaches to another provider through an explicitly published socket or override point. Reject attachment cycles. Detach safely when a parent disappears. Read-only scene queries return stable handles or immutable snapshots.
-* Apply scene edits on the title thread. Workers can produce data in disjoint reservations and hand completed ranges to the owner. Seal a snapshot for playback. Coalesce multiple updates to one instance, retain the preceding rendered state for history and pass immutable frame data to the existing recorder. Avoid an intermediate queue of decoded GPU commands. Keep guest pointers out of recorded frames.
-* Span parameters are borrowed through the call. A move-only reservation exposes writable spans until commit or cancellation. Commit publishes the completed ranges atomically. Abandonment publishes nothing. Validate scope, generation, counts, byte budgets and layout compatibility. Split oversized batches or report capacity failure without partial publication.
-* Stage registrations until startup succeeds. The [loader](../src/mods/ModManager.cpp) can discard a failed start without calling Stop. On live disable, prevent new callbacks, withdraw future work and drain existing CPU callbacks **before** Stop can destroy their state. Release module-owned deleters before closing its library. Deferred GPU destruction uses runtime-owned data only. A GPU fence alone cannot guarantee callback safety.
-* Preserve debugger inspection of active owners, schedules, resources, skipped passes, upload volume and history invalidations. Dynamic pass installation should never require a device-wide idle during ordinary play.
-
-## Performance and acceptance
+## Earlier measurements
 
 ### Veblensk scene timing
 
@@ -806,182 +603,3 @@ The same 384 × 216 observer compared the combined schedules at `c963e469` with 
 | Veblensk | On | 1,781 → 1,806 | 0.091 → 0.090 | 0.249 → 0.245 | 0.229 → 0.224 |
 
 Submission fell in all four comparisons. Treneska playback CPU rose slightly and the title still occupied approximately one core. At this camera the motion-off 1% low fell from 1,536 to 1,517 FPS. The runs were sequential and Veblensk combat was variable. Differences this small need repeated measurements before attributing them to one change.
-
-### Acceptance criteria
-
-Linux x86-64, GCC, branch base `af7a040`. At that revision [DrawCall](../include/foundry/host/render/DrawTypes.hpp) measures 1,256 bytes before payloads. The [threaded recorder](../src/host/render/Renderer.cpp) copies this record and the indices. [Vulkan playback](../src/host/render/vulkan/VulkanDraw.cpp) streams those indices again. Adding a scene API above that same per-draw path would leave the main copying costs intact.
-
-The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder carries persistent index ranges through playback as a single batch. The indexed visibility section describes how the backend selects direct, indirect or compute-culled indirect commands without expanding each item to a queued `DrawCall`.
-
-Historical Linux USA captures from `737e267` give sizing inputs. Counting nonzero title source modes between completed frame markers yields 2,935,766 title draws in 11,949 frames. Of 11,184 frames with title draws, the median was 311, p95 was 607 and the largest was 661. The largest single recorder pass had 526 title draws. For 607 entries, an eight-byte visible list occupies 4,856 bytes. This excludes tables, indirect commands, transforms and payloads, so comparing that number to full draw records would overstate the saving. Use these counts to size initial arenas and exercise overflow above them. They are neither hard limits nor measurements of the new renderer.
-
-| Test | Evidence required |
-|---|---|
-| Parity | Replay equivalent BLACK and mod instances with the same data. Compare colour, depth, ordering, motion and invalidation through cuts, attachment changes, a second camera and both weapon orders. |
-| Steady state | No per-item allocations, name lookups, callbacks or shader compilation. No repeat uploads for unchanged static meshes, indices or textures. No readback to learn draw counts. |
-| Latency | Compare against uninstrumented `af7a040` on identical hardware, build flags, resolution, settings and scene. Alternate repeated runs. Record median, p95 and p99 title submission, playback, GPU and total frame times, stalls and queue depth. Separate cold loading and warm play. |
-| Path selection | Compare direct, instanced and indirect runs with identical inputs. Measure active and idle mods, motion off/on, low and high draw counts, Veblensk, Bridge, Treneska unit 3, menus, films and HUD. Record bytes copied, bytes uploaded and peak memory. |
-| Lifetime | Stream, reset, resize and unload a mod with frames in flight. Force stale handles, unsupported features, capacity exhaustion, failed startup and failed reload. Check bounded memory, working debug controls and null/offscreen operation. |
-
-The target is equal or better frame time and latency. Treat a repeatable regression beyond baseline run-to-run variance as a blocker. Measure GPU work separately from CPU time. The proposed data layout alone establishes no speedup.
-
-## First implementation
-
-Build one offline replay with a static mesh, a skinned viewmodel, an independent attachment, an ordered translucent effect and two views. Run it through the same public providers as the game and mods. Start with persistent vertex/index ranges and a direct batched path. Add the indexed descriptor and indirect variants to the same backend abstraction and compare them on the same replay. Toggle a velocity consumer and unload its owner mid-run. Only then settle the SDK ABI. Use a separate reference executable for comparisons. The candidate owns every draw in its frame.
-
-## C++23 sketch for the examples
-
-These declarations illustrate client types and error handling. The sketch omits storage and shows only flat model parts. An exported SDK will need opaque storage, documented ownership and ABI review. Combine this block with the four usage examples above, declarations first, for a syntax check.
-
-```cpp
-#include <foundry/ModIdentity.hpp>
-
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <string_view>
-
-namespace foundry
-{
-    enum class Error { Missing, TypeMismatch, InvalidData, Capacity, Stale, Unsupported, Conflict };
-}
-
-namespace foundry::assets
-{
-    template<class T>
-    struct Asset
-    {
-        std::uint32_t Slot;
-        std::uint32_t Generation;
-    };
-
-    template<class T>
-    class Lease
-    {
-    public:
-        Lease(Lease&&) noexcept;
-        Lease& operator=(Lease&&) noexcept;
-        ~Lease();
-        Asset<T> Get() const noexcept;
-    };
-
-    enum class State { Pending, Uploading, Ready, Failed, Cancelled };
-
-    class AssetLibrary
-    {
-    public:
-        template<class T>
-        std::expected<Lease<T>, Error> Request(Identifier name);
-        template<class T>
-        std::expected<Lease<T>, Error> Publish(Identifier name, const typename T::Description& data);
-        template<class T>
-        std::expected<State, Error> GetState(Asset<T> asset) const;
-    };
-}
-
-namespace foundry::graphics
-{
-    using foundry::Error;
-    using foundry::Identifier;
-    template<class T> using Result = std::expected<T, Error>;
-
-    struct Mesh;
-    struct Material;
-
-    struct ModelPart
-    {
-        assets::Asset<Mesh> Geometry;
-        std::uint32_t Section;
-        assets::Asset<Material> Surface;
-    };
-
-    struct Model
-    {
-        struct Description
-        {
-            std::span<const ModelPart> Parts;
-        };
-    };
-
-    struct ComputeShader;
-    struct Instance { std::uint32_t Slot, Generation; };
-    struct Affine { float Rows[3][4]; };
-    enum class ObjectSpace { World, Viewmodel, Overlay };
-
-    struct ModelInstance
-    {
-        assets::Asset<Model> Source;
-        Affine World;
-        ObjectSpace Space = ObjectSpace::World;
-    };
-
-    struct Pose
-    {
-        Affine World;
-        std::span<const Affine> Skin = {};
-    };
-
-    class PoseWriter
-    {
-    public:
-        PoseWriter(PoseWriter&&) noexcept;
-        PoseWriter& operator=(PoseWriter&&) noexcept;
-        ~PoseWriter();
-        std::span<Affine> GetWorlds() noexcept;
-        std::span<Affine> GetSkin() noexcept;
-        std::span<const std::uint32_t> GetJointOffsets() const noexcept;
-        Result<void> Commit();
-    };
-
-    class SceneWriter
-    {
-    public:
-        Result<Instance> Spawn(const ModelInstance& description);
-        Result<void> Update(Instance part, const Pose& pose);
-        Result<PoseWriter> ReservePoses(std::span<const Instance> parts);
-        Result<void> Update(std::span<const Instance> parts, std::span<const Affine> worlds,
-                            std::span<const Affine> palettes);
-        Result<void> Destroy(Instance part);
-    };
-
-    class Registration
-    {
-    public:
-        Registration(Registration&&) noexcept;
-        Registration& operator=(Registration&&) noexcept;
-        ~Registration();
-    };
-
-    enum class ViewRole { Main, Viewmodel, Auxiliary, Shadow, Overlay };
-    enum class Anchor { AfterOpaque, BeforeOverlay, BeforePresent };
-    enum class Image { SceneColour, Depth, Velocity, HistoryValidity };
-    enum class HistoryMode { None, PreviousOutput };
-
-    struct Filter
-    {
-        Identifier Name;
-        ViewRole View;
-        Anchor At;
-        Image Target;
-        std::span<const Image> Reads;
-        assets::Asset<ComputeShader> Kernel;
-        HistoryMode History = HistoryMode::None;
-    };
-
-    class GraphBuilder
-    {
-    public:
-        Result<Registration> Transform(const Filter& description);
-    };
-
-    struct Provider
-    {
-        assets::AssetLibrary& Assets;
-        SceneWriter& Scene;
-        GraphBuilder& Graph;
-        Identifier Identify(std::string_view localName) const noexcept;
-    };
-}
-```
