@@ -180,7 +180,6 @@ add_library(bFoundry SHARED
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
-    src/fixes/GlowHistory.cpp
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/PoolRelease.cpp

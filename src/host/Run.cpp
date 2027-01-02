@@ -192,7 +192,7 @@ namespace foundry::host
         {
             window->SetPictureAspect(displayAspect);
         }
-        d3d::Direct3D direct3D(machine, kernel, d3d::Output(surface), paced);
+        d3d::Direct3D direct3D(machine, kernel, surface, paced);
         session.Direct3D = &direct3D;
         dsound::DirectSound directSound(machine, kernel, mixer);
         session.DirectSound = &directSound;

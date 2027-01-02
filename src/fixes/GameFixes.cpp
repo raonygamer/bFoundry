@@ -4,7 +4,6 @@
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
-#include <foundry/fixes/GlowHistory.hpp>
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Physics.hpp>
@@ -28,7 +27,6 @@ namespace foundry::fixes
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
-        ResetGlowOnViewmodelChange(hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::Install(hooks))
         {

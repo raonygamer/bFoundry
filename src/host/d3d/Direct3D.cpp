@@ -1,19 +1,16 @@
 #include <foundry/host/d3d/Direct3D.hpp>
 
-#include <foundry/host/d3d/DrawFrame.hpp>
-
 #include <foundry/host/d3d/Symbols.hpp>
 #include <foundry/host/game/Bindings.hpp>
 
 #include <runner/Log.hpp>
 
-#include <algorithm>
+#include <utility>
 
 namespace foundry::host::d3d
 {
     using bjit::guest::CallFrame;
     using bjit::guest::CallingConvention;
-    using bjit::guest::Register;
 
     /// @copydoc foundry::host::d3d::Direct3D::Bind
     template <typename Function>
@@ -27,7 +24,7 @@ namespace foundry::host::d3d
         bound.push_back(address);
     }
 
-    Direct3D::Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, Output output, bool paced) :
+    Direct3D::Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, render::FrameSurface& output, bool paced) :
         machine(guestMachine),
         device(kernel, output, paced)
     {
@@ -35,56 +32,29 @@ namespace foundry::host::d3d
         {
             frame.SetResult(device.Create(frame.GetArgument(4), frame.GetArgument(3), frame.GetArgument(5)));
         });
-        if (device.GetFrameSurface())
+        // An unported caller must stop before its first command write. Intercept whole draw
+        // functions at entry so even their state setup cannot touch the retired command buffer.
+        const auto unsupported = [this](CallFrame& frame)
         {
-            // A missed producer must never return into an inline store through a null write cursor.
-            const auto unexpectedWriter = [this](CallFrame& frame)
-            {
-                runner::LogLine("graphics: unsupported native command writer at {:#010x}", frame.GetReturnAddress());
-                machine.RequestStop();
-                frame.ExitThread();
-            };
-            Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, unexpectedWriter);
-            Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, unexpectedWriter);
-        }
-        else
+            runner::LogLine("graphics: unsupported XDK submission {:#010x} from {:#010x}", frame.GetFunction(), frame.GetReturnAddress());
+            machine.RequestStop();
+            frame.ExitThread();
+        };
+        Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, unsupported);
+        Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, unsupported);
+        Bind(symbols::D3DDeviceDrawVertices, CallingConvention::Stdcall, 3, unsupported);
+        Bind(symbols::D3DDeviceDrawIndexedVertices, CallingConvention::Stdcall, 3, unsupported);
+        Bind(symbols::D3DDeviceDrawVerticesUP, CallingConvention::Stdcall, 4, unsupported);
+        // Both entry points release guest resources after their last CPU read.
+        const auto complete = [this](CallFrame&)
         {
-            Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, [this](CallFrame& frame)
-            {
-                frame.SetResult(device.MakeSpace(0));
-            });
-            Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, [this](CallFrame& frame)
-            {
-                const std::uint32_t needed = frame.GetRegister(Register::EAX);
-                frame.SetResult(device.MakeSpace(std::max(needed, frame.GetArgument(0))));
-            });
-        }
-        Bind(symbols::CDeviceKickOff, CallingConvention::Cdecl, 0, [this](CallFrame&)
-        {
-            device.KickOff();
-        });
-        Bind(symbols::D3DBlockOnTime, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
-        {
-            device.BlockOnTime(frame.GetArgument(0));
-        });
+            device.CompleteWork();
+        };
+        Bind(symbols::CDeviceKickOff, CallingConvention::Cdecl, 0, complete);
+        Bind(symbols::D3DBlockOnTime, CallingConvention::Stdcall, 2, complete);
         Bind(symbols::D3DDeviceSetRenderTarget, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
         {
             device.SetRenderTarget(frame, frame.GetArgument(0), frame.GetArgument(1));
-        });
-        Bind(symbols::DrawVerticesSubmit, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
-        {
-            DrawVerticesFrame::Restore(frame);
-            device.DrawVertices(frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2));
-        });
-        Bind(symbols::DrawIndexedVerticesSubmit, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
-        {
-            DrawIndexedVerticesFrame::Restore(frame);
-            device.DrawIndexedVertices(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2));
-        });
-        Bind(symbols::DrawVerticesUPSubmit, CallingConvention::Stdcall, 4, [this](CallFrame& frame)
-        {
-            DrawVerticesUPFrame::Restore(frame);
-            device.DrawVerticesUP(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2), frame.GetArgument(3));
         });
         // The wait for the display is outside the lock, so that other threads' calls go on.
         machine.BindFunction(symbols::D3DDeviceSwap, [this](CallFrame& frame)
@@ -102,22 +72,16 @@ namespace foundry::host::d3d
         device.MarkPass(observer, data);
     }
 
-    void Direct3D::SetInterface(bool drawing)
-    {
-        const std::lock_guard lock(mutex);
-        device.SetInterface(drawing);
-    }
-
     void Direct3D::RepeatFrame()
     {
         const std::lock_guard lock(mutex);
         device.RepeatFrame();
     }
 
-    std::uint32_t Direct3D::CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding)
+    std::uint32_t Direct3D::CreateNativeImage(render::Extent size)
     {
         const std::lock_guard lock(mutex);
-        return device.CreateNativeImage(size, encoding);
+        return device.CreateNativeImage(size);
     }
 
     void Direct3D::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
@@ -132,7 +96,7 @@ namespace foundry::host::d3d
         device.DestroyNativeImage(image);
     }
 
-    void Direct3D::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
+    void Direct3D::DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode)
     {
         const std::lock_guard lock(mutex);
         device.DrawNative(image, vertices, clip, depthMode);

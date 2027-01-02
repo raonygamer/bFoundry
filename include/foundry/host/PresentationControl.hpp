@@ -72,22 +72,18 @@ namespace foundry::host
         void RequestRestart() noexcept override;
         /// @copydoc Presentation::SetRenderResolution
         void SetRenderResolution(std::uint32_t percent) noexcept override;
-        /// @copydoc Presentation::SetInterfaceDrawing
-        void SetInterfaceDrawing(bool drawing) override;
         /// @copydoc Presentation::RepeatFrame
         void RepeatFrame() override;
         /// @copydoc Presentation::GetInterfaceSize
         std::array<std::uint32_t, 2> GetInterfaceSize() const noexcept override;
         /// @copydoc Presentation::CreateNativeImage
         std::uint32_t CreateNativeImage(std::uint32_t width, std::uint32_t height) override;
-        /// @copydoc Presentation::CreateDisplayImage
-        std::uint32_t CreateDisplayImage(std::uint32_t width, std::uint32_t height) override;
         /// @copydoc Presentation::UpdateNativeImage
         void UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
         /// @copydoc Presentation::DestroyNativeImage
         void DestroyNativeImage(std::uint32_t image) override;
         /// @copydoc Presentation::DrawNative
-        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode) override;
+        void DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode) override;
         /// @copydoc Presentation::GetOutputSize
         std::array<std::uint32_t, 2> GetOutputSize() const noexcept override;
         /// @copydoc Presentation::GetDisplays

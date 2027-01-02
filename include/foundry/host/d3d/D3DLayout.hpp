@@ -29,17 +29,6 @@ namespace foundry::host::d3d::layout
 
     static_assert(sizeof(KernelEvent) == 0x10);
 
-    /// The library's settings for the device it creates.
-    struct Settings
-    {
-        /// Title address of the requested push buffer size in bytes.
-        ///
-        /// @note Direct3D_CreateDevice defaults to 0x80000 bytes when the title leaves the size unset (0x26C629).
-        static constexpr game::Address PushBufferSize = { 0x0027CEB4 };
-        /// Bytes to allocate for methods when PushBufferSize is zero.
-        static constexpr std::uint32_t DefaultPushBufferSize = 0x80000;
-    };
-
     /// Locations of the state cached by the XDK for subsequent draws and swaps.
     ///
     /// @note D3D__RenderState, the library's copy of each render state, which D3DDevice_SetRenderState writes

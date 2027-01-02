@@ -41,15 +41,14 @@ namespace foundry::interface
         HUDSuppression& operator=(const HUDSuppression&) = delete;
     };
 
-    /// Places the player's HUD in proportion on wide displays and marks high-resolution interface passes.
+    /// Places the player's HUD in proportion on wide displays.
     ///
     /// @note The HUD on a widescreen TV, or hidden: the game draws the world at 16:9 there, but its HUD at 4:3,
     ///       which the TV stretches. Each HUD item is drawn three quarters as wide, kept at its side of the
     ///       screen by the anchor the player's HUD places it by; what spans the whole screen is left as it is.
     ///       The front end's Flash, which the game lays out for the TV itself, is left alone. Where the game
-    ///       clips an item, its scissor moves with it. The player's HUD, the Flash and the runtime's own 2D
-    ///       passes are marked as the interface, which bRunner draws at the display's resolution. On the title's
-    ///       thread, as the game draws.
+    ///       clips an item, its scissor moves with it. The frame surface selects the interface resolution
+    ///       when recording the first overlay batch.
     class FOUNDRY_API HUDPlacement
     {
     public:

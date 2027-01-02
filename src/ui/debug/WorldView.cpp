@@ -442,8 +442,8 @@ namespace foundry::ui::debug
         }
         const auto batch = std::span(vertices);
         if (geometry)
-            output.DrawNative(white, batch.first(geometry), { 0.f, 0.f, width, height }, foundry::host::nv2a::NativeDepth::Write);
+            output.DrawNative(white, batch.first(geometry), { 0.f, 0.f, width, height }, foundry::host::render::NativeDepth::Write);
         if (geometry < batch.size())
-            output.DrawNative(white, batch.subspan(geometry), { 0.f, 0.f, width, height }, foundry::host::nv2a::NativeDepth::Test);
+            output.DrawNative(white, batch.subspan(geometry), { 0.f, 0.f, width, height }, foundry::host::render::NativeDepth::Test);
     }
 }

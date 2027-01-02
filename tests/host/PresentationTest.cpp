@@ -1,6 +1,7 @@
 #include "Check.hpp"
 
 #include "platform/Lifecycle.hpp"
+#include <foundry/host/d3d/Format.hpp>
 #include <foundry/host/render/RendererFactory.hpp>
 #include <foundry/host/render/vulkan/FrameSubmission.hpp>
 #include <foundry/host/render/vulkan/Presentation.hpp>
@@ -25,6 +26,27 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Validate attachment roles before allocating the guest device or any of its resource headers.
+        const TestCase SurfaceFormats("XDK colour and depth formats remain disjoint across surface layouts", []
+        {
+            using d3d::Format;
+            for (const auto format : { Format::A1R5G5B5, Format::X1R5G5B5, Format::R5G6B5, Format::A8R8G8B8, Format::X8R8G8B8 })
+            {
+                for (const auto layout : { format, d3d::LinearFormat(format) })
+                    RUNNER_CHECK(d3d::IsColorFormat(layout) && !d3d::IsDepthFormat(layout));
+            }
+            for (const auto format : { Format::D16, Format::F16, Format::D24S8, Format::F24S8 })
+            {
+                for (const auto layout : { format, d3d::LinearFormat(format) })
+                {
+                    RUNNER_CHECK(d3d::IsDepthFormat(layout) && !d3d::IsColorFormat(layout));
+                    RUNNER_CHECK(d3d::BytesPerPixel(layout) == (format == Format::D16 || format == Format::F16 ? 2u : 4u));
+                }
+            }
+            const auto unknown = static_cast<Format>(0xff);
+            RUNNER_CHECK(!d3d::IsColorFormat(unknown) && !d3d::IsDepthFormat(unknown));
+        });
+
         /// Exercises the drawing batch without a display or a Vulkan driver.
         const TestCase Submission("A frame shares both image transfers with the compute join and timeline", []
         {
@@ -120,12 +142,12 @@ namespace foundry::host::tests
         const TestCase Fit("A fitted picture keeps whole rows and columns at matching display ratios", []
         {
             constexpr float Wide = 16.f / 9.f;
-            constexpr render::Extent hd{ 1280, 720 };
-            constexpr render::Extent full{ 1920, 1080 };
-            RUNNER_CHECK(render::FitPicture(hd, Wide) == hd);
-            RUNNER_CHECK(render::FitPicture(full, Wide) == full);
-            RUNNER_CHECK(render::FitPicture({ 1280, 960 }, Wide) == hd);
-            RUNNER_CHECK(render::FitPicture({ 2560, 1080 }, Wide) == full);
+            constexpr render::Extent HD = { 1280, 720 };
+            constexpr render::Extent FullHD = { 1920, 1080 };
+            RUNNER_CHECK(render::FitPicture(HD, Wide) == HD);
+            RUNNER_CHECK(render::FitPicture(FullHD, Wide) == FullHD);
+            RUNNER_CHECK(render::FitPicture({ 1280, 960 }, Wide) == HD);
+            RUNNER_CHECK(render::FitPicture({ 2560, 1080 }, Wide) == FullHD);
             RUNNER_CHECK(render::FitPicture({}, Wide).Height == 0);
         });
 

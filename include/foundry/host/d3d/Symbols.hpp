@@ -129,12 +129,6 @@ namespace foundry::host::d3d::symbols
     /// @note XDK symbol D3DDevice_DrawVertices.
     constexpr game::Address D3DDeviceDrawVertices = { 0x00269E40 };
 
-    /// Submits the range with the vertex streams already bound.
-    ///
-    /// @note Submission starts after the call to CDevice_SetStateVB(device, 0) at 0x269E4C.
-    /// @note XDK symbol D3DDevice_DrawVertices.
-    constexpr game::Address DrawVerticesSubmit = D3DDeviceDrawVertices + 0x11;
-
     /// Draws the vertices selected by the supplied indices.
     ///
     /// @note D3DDevice_DrawIndexedVertices, stdcall (PrimitiveType, VertexCount, pIndexData). Emits
@@ -142,24 +136,12 @@ namespace foundry::host::d3d::symbols
     /// @note XDK symbol D3DDevice_DrawIndexedVertices.
     constexpr game::Address D3DDeviceDrawIndexedVertices = { 0x00269F10 };
 
-    /// Submits the indices after the library has applied the base vertex.
-    ///
-    /// @note Submission starts after the call to CDevice_SetStateVB(device, IndexBase) at 0x269F26.
-    /// @note XDK symbol D3DDevice_DrawIndexedVertices.
-    constexpr game::Address DrawIndexedVerticesSubmit = D3DDeviceDrawIndexedVertices + 0x1B;
-
     /// Draws vertices supplied inline by the caller.
     ///
     /// @note D3DDevice_DrawVerticesUP, stdcall (PrimitiveType, VertexCount, VertexStreamZeroData,
     ///       VertexStreamZeroStride). Emits NV097_INLINE_ARRAY and returns with RET 16 at 0x269E2F.
     /// @note XDK symbol D3DDevice_DrawVerticesUP.
     constexpr game::Address D3DDeviceDrawVerticesUP = { 0x00269C90 };
-
-    /// Submits inline vertices using the packing layout prepared by the library.
-    ///
-    /// @note Submission starts after the call to CDevice_SetStateUP with the device in ESI at 0x269CA2.
-    /// @note XDK symbol D3DDevice_DrawVerticesUP.
-    constexpr game::Address DrawVerticesUPSubmit = D3DDeviceDrawVerticesUP + 0x17;
 
     /// Presents the back buffer and reports the running swap count.
     ///

@@ -193,11 +193,11 @@ namespace foundry::interface
                 tint = 0xFF3636DF;
             else if (ms > Budget * 1.05f)
                 tint = 0xE42B7DBA;
-            const foundry::host::nv2a::NativeVertex a = { left, high, .5f, .5f, tint };
-            const foundry::host::nv2a::NativeVertex b = { right, high, .5f, .5f, tint };
+            const foundry::host::render::NativeVertex a = { left, high, .5f, .5f, tint };
+            const foundry::host::render::NativeVertex b = { right, high, .5f, .5f, tint };
             const auto base = (tint & 0x00FFFFFFu) | 0x38000000u;
-            const foundry::host::nv2a::NativeVertex c = { left, bottom, .5f, .5f, base };
-            const foundry::host::nv2a::NativeVertex d = { right, bottom, .5f, .5f, base };
+            const foundry::host::render::NativeVertex c = { left, bottom, .5f, .5f, base };
+            const foundry::host::render::NativeVertex d = { right, bottom, .5f, .5f, base };
             bars.insert(bars.end(), { a, b, c, c, b, d });
         }
         if (!bars.empty())

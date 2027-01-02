@@ -2,15 +2,11 @@
 
 #include <foundry/host/d3d/SurfaceShape.hpp>
 #include <foundry/host/d3d/Symbols.hpp>
-#include <foundry/host/d3d/VertexPacking.hpp>
-#include <foundry/host/nv2a/KelvinMethods.hpp>
 #include <runner/Log.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstring>
-#include <optional>
 #include <span>
 #include <thread>
 #include <utility>
@@ -75,58 +71,6 @@ namespace foundry::host::d3d
         /// @note D3DDevice_Swap handles D3DSWAP_FINISH at 0x277415 to 0x27744B.
         constexpr std::uint32_t SwapFinish = 0x4;
 
-        /// Encodes a single-value method of the 3D class.
-        ///
-        /// @param method Byte offset of the NV2A method.
-        /// @return Push header for subchannel zero.
-        constexpr std::uint32_t MethodHeader(std::uint32_t method)
-        {
-            return 0x00040000 | method;
-        }
-
-        /// Determines whether to set the floating-point depth control bit.
-        ///
-        /// @param format Depth surface format.
-        /// @return True for F16 and F24S8 in either memory layout.
-        bool IsFloatDepth(Format format)
-        {
-            return format == Format::F24S8 || format == Format::F16 || format == Format::LinearF24S8 || format == Format::LinearF16;
-        }
-
-        /// Calls an XDK routine without changing the caller's registers on return.
-        /// @param frame The active replacement's guest frame.
-        /// @param function The library routine to run.
-        /// @param registers Its register arguments, each register specified once.
-        /// @param arguments Its stack arguments, first argument first.
-        /// @return EAX on return, or nothing if the guest stopped or unwound.
-        std::optional<std::uint32_t> CallWithRegisters(bjit::guest::CallFrame& frame, bjit::guest::Address function, std::initializer_list<bjit::guest::RegisterValue> registers, std::initializer_list<std::uint32_t> arguments = {})
-        {
-            using bjit::guest::Register;
-            // Call restores everything except its two result registers to the values
-            // at entry, including any arguments we put there before the call.
-            auto& eax = frame.GetRegister(Register::EAX);
-            auto& edx = frame.GetRegister(Register::EDX);
-            const std::uint32_t savedEAX = eax;
-            const std::uint32_t savedEDX = edx;
-            std::array<std::uint32_t, 8> saved;
-            for (const auto& [reg, value] : registers)
-            {
-                saved[static_cast<std::size_t>(reg)] = std::exchange(frame.GetRegister(reg), value);
-            }
-            const bjit::guest::CallResult result = frame.Call(function, std::span(arguments.begin(), arguments.size()));
-            if (result.Status != bjit::guest::CallStatus::Returned)
-            {
-                return std::nullopt;
-            }
-            for (const auto& argument : registers)
-            {
-                frame.GetRegister(argument.Register) = saved[static_cast<std::size_t>(argument.Register)];
-            }
-            eax = savedEAX;
-            edx = savedEDX;
-            return result.EAX;
-        }
-
         /// Decodes a linear surface's packed size or a swizzled surface's power-of-two dimensions.
         ///
         /// @param surface Title's surface header.
@@ -145,11 +89,9 @@ namespace foundry::host::d3d
         }
     }
 
-    Device::Device(bkrnl::Kernel& guestKernel, Output output, bool pacing) :
+    Device::Device(bkrnl::Kernel& guestKernel, render::FrameSurface& output, bool pacing) :
         kernel(guestKernel),
-        native(output.native),
-        gpu(output.gpu),
-        push(gpu ? std::make_unique<PushBuffer>(guestKernel, *gpu) : nullptr),
+        native(output),
         paced(pacing),
         verticalBlank(guestKernel)
     {
@@ -183,7 +125,7 @@ namespace foundry::host::d3d
         const std::uint32_t width = parameters.BackBufferWidth ? parameters.BackBufferWidth : 640;
         const std::uint32_t height = parameters.BackBufferHeight ? parameters.BackBufferHeight : 480;
         runner::LogLine("d3d: device {}x{}, format {:#x}, {} back buffers, multisample {:#x}, depth {:#x}, flags {:#x}, interval {:#x}", width, height, parameters.BackBufferFormat, parameters.BackBufferCount, parameters.MultiSampleType, parameters.EnableAutoDepthStencil ? parameters.AutoDepthStencilFormat : 0, parameters.Flags, parameters.FullScreenPresentationInterval);
-        if (ColorSurfaceFormat(backFormat) == nv2a::ColorFormat::None || (parameters.EnableAutoDepthStencil && ZetaSurfaceFormat(depthFormat) == nv2a::ZetaFormat::None))
+        if (!IsColorFormat(backFormat) || (parameters.EnableAutoDepthStencil && !IsDepthFormat(depthFormat)))
         {
             return InvalidCall;
         }
@@ -194,21 +136,6 @@ namespace foundry::host::d3d
         device.Flags = behaviorFlags & PureDevice;
         device.VertexShader = layout::Device::FVFShader;
 
-        if (push)
-        {
-            std::uint32_t pushBufferSize = bjit::guest::Load<std::uint32_t>(layout::Settings::PushBufferSize);
-            if (!pushBufferSize)
-            {
-                pushBufferSize = layout::Settings::DefaultPushBufferSize;
-                bjit::guest::Store(layout::Settings::PushBufferSize, pushBufferSize);
-            }
-            if (!push->Allocate(pushBufferSize))
-                return OutOfMemory;
-            device.Push = push->GetBase();
-            device.PushThreshold = push->GetThreshold();
-            device.PushBase = push->GetBase();
-            device.PushLimit = push->GetLimit();
-        }
         gpuTime = kernel.AllocatePool(GPUTimeBlock);
         if (!gpuTime)
         {
@@ -231,30 +158,17 @@ namespace foundry::host::d3d
         device.RenderTarget = back;
         device.AutoDepth = depth;
         device.DepthStencil = depth;
-        // The render target's shape, as D3DDevice_SetRenderTarget keeps it. The NV2A layer
-        // renders each pixel once, so there is no multisampling to scale for.
+        // Title coordinates remain independent of the picture's raster scale.
         device.TargetWidth = width;
         device.TargetHeight = height;
         device.SampleScaleX = 1.0f;
         device.SampleScaleY = 1.0f;
         device.BackBufferScaleX = 1.0f;
         device.BackBufferScaleY = 1.0f;
-        // Only the XDK path uses the two miniport gamma tables (0x273223).
-        if (gpu)
-        {
-            for (layout::GammaRamp& ramp : device.GammaRamps)
-            {
-                for (std::uint32_t entry = 0; entry < layout::GammaRamp::Entries; entry++)
-                {
-                    ramp.Red[entry] = ramp.Green[entry] = ramp.Blue[entry] = static_cast<std::uint8_t>(entry);
-                }
-            }
-        }
         if (depth)
         {
-            const nv2a::ZetaSurface zeta = ZetaSurface(depth);
-            device.DepthScale = zeta.Format == nv2a::ZetaFormat::Z16 ? 65535.0f : 16777215.0f;
-            device.DepthPitch = zeta.Memory.Pitch;
+            device.DepthScale = BytesPerPixel(depthFormat) == 2 ? 65535.0f : 16777215.0f;
+            device.DepthPitch = ShapeOf(bjit::guest::Load<layout::Surface>(depth)).Pitch;
         }
         // The render target and the depth buffer each hold a device reference, which
         // D3DDevice_SetRenderTarget gives back when it sets others (0x26A4B6).
@@ -266,12 +180,6 @@ namespace foundry::host::d3d
             }
         }
 
-        if (gpu)
-        {
-            const auto backSurface = ColorSurface(back);
-            gpu->SetBackBuffer(backSurface.Memory.Address, { backSurface.Memory.Width, backSurface.Memory.Height });
-            gpu->SetSurfaces(backSurface, ZetaSurface(depth));
-        }
         InitializeEvents();
         // D3DPRESENT_INTERVAL_DEFAULT is one vertical blank.
         // The swaps read it from the render state, which the title may change.
@@ -285,50 +193,11 @@ namespace foundry::host::d3d
         return OK;
     }
 
-    bjit::guest::Address Device::MakeSpace(std::uint32_t bytes)
-    {
-        if (!push)
-            return 0;
-        layout::Device& device = GetState();
-        device.Push = push->MakeSpace(device.Push, bytes);
-        device.PushThreshold = push->GetThreshold();
-        device.PushBase = push->GetBase();
-        device.PushLimit = push->GetLimit();
-        CompleteWork();
-        return device.Push;
-    }
-
-    void Device::KickOff()
-    {
-        if (gpu)
-            push->Execute(GetState().Push);
-        CompleteWork();
-    }
-
     void Device::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
     {
         if (!created)
             return;
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            gpu->MarkPass(observer, data);
-        }
-        else
-            native->GetRenderer().MarkPass(observer, data);
-    }
-
-    void Device::SetInterface(bool drawing)
-    {
-        if (!created)
-        {
-            return;
-        }
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            gpu->SetInterface(drawing);
-        }
+        native.GetRenderer().MarkPass(observer, data);
     }
 
     void Device::RepeatFrame()
@@ -337,36 +206,23 @@ namespace foundry::host::d3d
         {
             return;
         }
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            gpu->RepeatFrame();
-        }
-        else
-            native->RepeatFrame();
+        native.RepeatFrame();
     }
 
-    std::uint32_t Device::CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding)
+    std::uint32_t Device::CreateNativeImage(render::Extent size)
     {
         if (!created || size.Width == 0 || size.Height == 0)
         {
             return 0;
         }
-        if (native)
-            return native->CreateImage(size);
-        const std::uint32_t image = nextNativeImage++;
-        gpu->CreateNativeImage(image, size, encoding);
-        return image;
+        return native.CreateImage(size);
     }
 
     void Device::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
         if (created)
         {
-            if (gpu)
-                gpu->UpdateNativeImage(image, texels, rowPitch);
-            else
-                native->UpdateImage(image, texels, rowPitch);
+            native.UpdateImage(image, texels, rowPitch);
         }
     }
 
@@ -374,99 +230,17 @@ namespace foundry::host::d3d
     {
         if (created)
         {
-            if (gpu)
-                gpu->DestroyNativeImage(image);
-            else
-                native->DestroyImage(image);
+            native.DestroyImage(image);
         }
     }
 
-    void Device::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
+    void Device::DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode)
     {
         if (!created)
         {
             return;
         }
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            gpu->DrawNative(image, vertices, clip, depthMode);
-        }
-        else
-            native->DrawImage(image, vertices, clip, depthMode);
-    }
-
-    void Device::BlockOnTime(std::uint32_t time)
-    {
-        KickOff();
-        if (gpu)
-            gpu->WaitFor(time);
-    }
-
-    void Device::DrawVertices(std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
-    {
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            gpu->DrawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
-        }
-    }
-
-    void Device::DrawIndexedVertices(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address indices)
-    {
-        if (gpu)
-        {
-            push->Execute(GetState().Push);
-            if (indices && count)
-                gpu->DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
-        }
-        FinishDraw(frame);
-    }
-
-    void Device::DrawVerticesUP(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address vertices, std::uint32_t stride)
-    {
-        if (!gpu)
-        {
-            FinishDraw(frame);
-            return;
-        }
-        layout::Device& device = GetState();
-        push->Execute(device.Push);
-        const std::uint32_t spans = std::min(device.UPSpanCount, layout::UPSpan::Limit);
-        std::uint32_t words = 0;
-        for (std::uint32_t span = 0; span < spans; span++)
-        {
-            words += device.UPSpans[span].Words;
-        }
-        if (vertices && count && words)
-        {
-            device.UPSpans[spans - 1].Skip = device.UPSkip + static_cast<std::int32_t>(stride);
-            const auto* source = bjit::guest::ToPointer<const std::byte>(vertices + device.UPOffset);
-            const std::size_t bytes = std::size_t{ count } * words * 4;
-            if (spans == 1 && device.UPSpans[0].Skip == 0)
-            {
-                // The title's vertices are packed already.
-                gpu->DrawInline(static_cast<nv2a::Primitive>(primitive), std::span(source, bytes));
-            }
-            else
-            {
-                packedVertices.resize(bytes / 4);
-                PackVertices(std::span(device.UPSpans).first(spans), count, source, reinterpret_cast<std::byte*>(packedVertices.data()));
-                gpu->DrawInline(static_cast<nv2a::Primitive>(primitive), std::as_bytes(std::span(packedVertices)));
-            }
-        }
-        FinishDraw(frame);
-    }
-
-    void Device::FinishDraw(bjit::guest::CallFrame& frame)
-    {
-        layout::Device& device = GetState();
-        const std::uint32_t flags = device.Flags;
-        device.Flags = flags & ~(layout::Device::Drawing | layout::Device::FenceAfterDraw);
-        if (flags & layout::Device::FenceAfterDraw)
-        {
-            static_cast<void>(CallWithRegisters(frame, symbols::D3DSetFence, {}, { 1 }));
-        }
+        native.DrawImage(image, vertices, clip, depthMode);
     }
 
     void Device::LimitFrames()
@@ -479,7 +253,7 @@ namespace foundry::host::d3d
         // The GPU time of recent frames, stretched so that the GPU idles for the rest; none until measured.
         if (budget)
         {
-            period = std::max(period, (gpu ? gpu->GetFrameTime() : native->GetRenderer().GetFrameTime()) * 100 / budget);
+            period = std::max(period, native.GetRenderer().GetFrameTime() * 100 / budget);
         }
         if (period.count() == 0)
         {
@@ -516,46 +290,18 @@ namespace foundry::host::d3d
     {
         if (!flags)
             flags = SwapDefault;
-        if (native)
-        {
-            if (flags & SwapFinish)
-            {
-                native->Present();
-                shownAt = verticalBlank.GetCount();
-            }
-            swaps.fetch_add(1, std::memory_order_relaxed);
-            return native->GetSubmittedFrames();
-        }
-        layout::Device& device = GetState();
-        KickOff();
         if (flags & SwapFinish)
         {
-            // The vertical blank that shows the swap loads the ramp the title set for it
-            // (0x273BC1 to 0x273BEF).
-            const std::uint32_t parity = device.SwapCount & 1;
-            if (device.GammaRampPending[parity])
-            {
-                const layout::GammaRamp& ramp = device.GammaRamps[parity];
-                gpu->SetGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
-                device.GammaRampPending[parity] = 0;
-            }
-            // One back buffer, drawn into again once shown: the renderer has copied it by then.
-            gpu->Present(ColorSurface(device.BackBuffer));
-            device.SwapCount++;
-            device.FlipCount = device.SwapCount;
+            native.Present();
             shownAt = verticalBlank.GetCount();
-            // The state the frame's end pushed must be pushed again (0x277456).
-            bjit::guest::Store(layout::Device::DirtyFlags, bjit::guest::Load<std::uint32_t>(layout::Device::DirtyFlags) | layout::Device::DirtyAfterSwap);
         }
         swaps.fetch_add(1, std::memory_order_relaxed);
-        return device.SwapCount;
+        return native.GetSubmittedFrames();
     }
 
     void Device::CompleteWork()
     {
-        if (gpu)
-            gpu->Reach(gpuTime, GetState().Time);
-        else if (gpuTime)
+        if (gpuTime)
         {
             // Native draws own their snapshots by the time the guest regains control.
             std::atomic_ref(*bjit::guest::ToPointer<std::uint32_t>(gpuTime)).store(GetState().Time, std::memory_order_release);
@@ -621,14 +367,12 @@ namespace foundry::host::d3d
 
     void Device::SetRenderTarget(bjit::guest::CallFrame& frame, bjit::guest::Address target, bjit::guest::Address depth)
     {
-        using bjit::guest::Register;
         layout::Device& device = GetState();
         if (!target)
         {
             target = device.RenderTarget;
         }
-        // What the title drew before goes to the surfaces it drew into.
-        KickOff();
+        CompleteWork();
 
         // In the library's order (0x26A443 to 0x26A4EB): the new target's reference first, so
         // that setting the same target again does not destroy it.
@@ -639,46 +383,11 @@ namespace foundry::host::d3d
         device.DepthStencil = depth;
         if (depth)
             AddInternalReference(depth);
-        if (native)
-        {
-            // The title owns the surface references and can query their size. The native scene
-            // selects its own attachments and viewport when it begins a pass.
-            const auto shape = ShapeOf(bjit::guest::Load<layout::Surface>(target));
-            device.TargetWidth = shape.Width;
-            device.TargetHeight = shape.Height;
-            return;
-        }
-        if (depth)
-        {
-            const bjit::guest::Address depthScale = layout::Device::Instance + offsetof(layout::Device, DepthScale);
-            if (!CallWithRegisters(frame, symbols::D3DStoreDepthScale, { { Register::ECX, depth }, { Register::EAX, depthScale } }))
-            {
-                return;
-            }
-            const std::optional<std::uint32_t> pitch = CallWithRegisters(frame, symbols::D3DSurfacePitch, { { Register::ESI, depth } });
-            if (!pitch)
-            {
-                return;
-            }
-            device.DepthPitch = *pitch;
-        }
-        PushSurfaceState(target, depth);
-        const std::optional<std::uint32_t> format = CallWithRegisters(frame, symbols::D3DSurfaceFormat, { { Register::ECX, target }, { Register::ESI, depth } });
-        if (!format)
-        {
-            return;
-        }
-        device.SurfaceFormat = *format;
-        // The shape the viewport and scissors read, and the viewport reset to the whole target.
-        if (!CallWithRegisters(frame, symbols::D3DUpdateTargetShape, { { Register::EAX, layout::Device::Instance } }, { layout::Viewport::WholeTarget }))
-        {
-            return;
-        }
-        if (!CallWithRegisters(frame, symbols::D3DDeviceSetRenderStateDXT1NoiseEnable, {}, { bjit::guest::Load<std::uint32_t>(layout::RenderState::Dxt1NoiseEnable) }))
-        {
-            return;
-        }
-        gpu->SetSurfaces(ColorSurface(target), ZetaSurface(depth));
+        // The title owns the surface references and can query their size. The native scene
+        // selects its own attachments and viewport when it begins a pass.
+        const auto shape = ShapeOf(bjit::guest::Load<layout::Surface>(target));
+        device.TargetWidth = shape.Width;
+        device.TargetHeight = shape.Height;
     }
 
     void Device::AddInternalReference(bjit::guest::Address resource)
@@ -702,78 +411,17 @@ namespace foundry::host::d3d
         const auto parent = bjit::guest::Load<bjit::guest::Address>(resource + offsetof(layout::Surface, Parent));
         const bjit::guest::Address owner = parent ? parent : resource;
         bjit::guest::Store(owner + offsetof(layout::Surface, Lock), GetState().Time);
-        CallWithRegisters(frame, symbols::D3DInternalRelease, { { bjit::guest::Register::ESI, resource } });
-    }
-
-    void Device::PushSurfaceState(bjit::guest::Address target, bjit::guest::Address depth)
-    {
-        using namespace nv2a::kelvin;
-        layout::Device& device = GetState();
-        // 0x26A629 to 0x26A6BB.
-        std::uint32_t control0 = Control0PerspectiveDepth | Control0StencilWrite;
-        if (bjit::guest::Load<std::uint32_t>(layout::RenderState::YuvEnable))
+        // D3D_InternalRelease takes the resource in ESI. The call restores all other
+        // general registers except its two result registers.
+        using bjit::guest::Register;
+        const auto eax = frame.GetRegister(Register::EAX);
+        const auto edx = frame.GetRegister(Register::EDX);
+        const auto esi = std::exchange(frame.GetRegister(Register::ESI), resource);
+        if (frame.Call(symbols::D3DInternalRelease, {}).Status == bjit::guest::CallStatus::Returned)
         {
-            control0 |= Control0ColorSpaceConvert;
+            frame.GetRegister(Register::ESI) = esi;
+            frame.GetRegister(Register::EAX) = eax;
+            frame.GetRegister(Register::EDX) = edx;
         }
-        const std::uint32_t zEnable = bjit::guest::Load<std::uint32_t>(layout::RenderState::ZEnable);
-        if (zEnable == layout::RenderState::UseW)
-        {
-            control0 |= Control0WBuffer;
-        }
-        if (depth && IsFloatDepth(static_cast<Format>(bjit::guest::Load<layout::Surface>(depth).Format >> 8 & 0xFF)))
-        {
-            control0 |= Control0FloatDepth;
-        }
-        const bool stencil = bjit::guest::Load<std::uint32_t>(layout::RenderState::StencilEnable) != 0;
-        Push({ MethodHeader(SetControl0), control0, MethodHeader(SetDepthTestEnable), zEnable != 0 && depth, MethodHeader(SetStencilTestEnable), stencil && depth });
-        // 0x26A6C5 to 0x26A6EA.
-        if ((device.Flags & layout::Device::FlipStallPending) && target == device.BackBuffer)
-        {
-            device.Flags &= ~layout::Device::FlipStallPending;
-            Push({ MethodHeader(FlipStall), 0 });
-        }
-    }
-
-    void Device::Push(std::initializer_list<std::uint32_t> words)
-    {
-        layout::Device& device = GetState();
-        const auto bytes = static_cast<std::uint32_t>(words.size() * 4);
-        if (device.Push >= device.PushThreshold)
-        {
-            MakeSpace(bytes);
-        }
-        for (const std::uint32_t word : words)
-        {
-            bjit::guest::Store(device.Push, word);
-            device.Push += 4;
-        }
-    }
-
-    nv2a::ColorSurface Device::ColorSurface(bjit::guest::Address header) const
-    {
-        if (!header)
-        {
-            return {};
-        }
-        const auto surface = bjit::guest::Load<layout::Surface>(header);
-        const SurfaceShape shape = ShapeOf(surface);
-        return {
-            .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
-            .Format = ColorSurfaceFormat(static_cast<Format>(surface.Format >> 8 & 0xFF)),
-        };
-    }
-
-    nv2a::ZetaSurface Device::ZetaSurface(bjit::guest::Address header) const
-    {
-        if (!header)
-        {
-            return {};
-        }
-        const auto surface = bjit::guest::Load<layout::Surface>(header);
-        const SurfaceShape shape = ShapeOf(surface);
-        return {
-            .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
-            .Format = ZetaSurfaceFormat(static_cast<Format>(surface.Format >> 8 & 0xFF)),
-        };
     }
 }

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <foundry/host/nv2a/Surface.hpp>
-
 #include <cstdint>
 
 namespace foundry::host::d3d
@@ -85,45 +83,26 @@ namespace foundry::host::d3d
         }
     }
 
-    /// Maps a title format to the NV2A color target representation.
-    ///
-    /// @param format XDK format, swizzled or linear.
-    /// @return The color format, or None for a depth or unsupported format.
-    constexpr nv2a::ColorFormat ColorSurfaceFormat(Format format) noexcept
-    {
-        switch (LinearFormat(format))
-        {
-        case Format::LinearA1R5G5B5:
-        case Format::LinearX1R5G5B5:
-            return nv2a::ColorFormat::X1R5G5B5Zero;
-        case Format::LinearR5G6B5:
-            return nv2a::ColorFormat::R5G6B5;
-        case Format::LinearA8R8G8B8:
-            return nv2a::ColorFormat::A8R8G8B8;
-        case Format::LinearX8R8G8B8:
-            return nv2a::ColorFormat::X8R8G8B8Zero;
-        default:
-            return nv2a::ColorFormat::None;
-        }
-    }
-
-    /// Maps a title depth format to the NV2A zeta representation. Floating-point depth renders as fixed-point for
-    /// now.
-    ///
-    /// @param format XDK format, swizzled or linear.
-    /// @return The zeta format, or None for a color or unsupported format.
-    constexpr nv2a::ZetaFormat ZetaSurfaceFormat(Format format) noexcept
+    /// @param format Swizzled or linear XDK surface format.
+    /// @return Whether the title can use this format for its depth buffer.
+    constexpr bool IsDepthFormat(Format format) noexcept
     {
         switch (LinearFormat(format))
         {
         case Format::LinearD16:
         case Format::LinearF16:
-            return nv2a::ZetaFormat::Z16;
         case Format::LinearD24S8:
         case Format::LinearF24S8:
-            return nv2a::ZetaFormat::Z24S8;
+            return true;
         default:
-            return nv2a::ZetaFormat::None;
+            return false;
         }
+    }
+
+    /// @param format Swizzled or linear XDK surface format.
+    /// @return Whether the title can use this format for its back buffer.
+    constexpr bool IsColorFormat(Format format) noexcept
+    {
+        return BytesPerPixel(format) && !IsDepthFormat(format);
     }
 }

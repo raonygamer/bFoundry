@@ -32,7 +32,6 @@ target_sources(bFoundry PRIVATE
     src/host/apu/VoiceFilter.cpp
     src/host/d3d/Device.cpp
     src/host/d3d/Direct3D.cpp
-    src/host/d3d/PushBuffer.cpp
     src/host/d3d/VerticalBlank.cpp
     src/host/dsound/Buffers.cpp
     src/host/dsound/DirectSound.cpp

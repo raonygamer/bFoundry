@@ -3,7 +3,6 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/host/d3d/Device.hpp>
-#include <foundry/host/nv2a/GPUThread.hpp>
 
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Machine.hpp>
@@ -16,7 +15,6 @@
 namespace foundry::host::d3d
 {
     /// Binds the library functions shared by title display, resource and drawing operations.
-    /// Only stock sessions consume GPU methods. Native sessions record directly into a frame surface.
     ///
     /// @note All title threads share a device. Replacements serialize their access to it.
     class FOUNDRY_API Direct3D
@@ -29,11 +27,11 @@ namespace foundry::host::d3d
         /// @param kernel Kernel providing device memory and display events.
         /// @param output Session graphics destination.
         /// @param paced Whether swaps wait for the display interval.
-        Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, Output output, bool paced);
+        Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, render::FrameSurface& output, bool paced);
 
-        /// @return Native target for setting output policy, null in legacy mode.
+        /// @return Active frame surface for setting output policy.
         /// @note Use RecordFrame for work that touches the recording stream.
-        render::FrameSurface* GetFrameSurface() const noexcept
+        render::FrameSurface& GetFrameSurface() const noexcept
         {
             return device.GetFrameSurface();
         }
@@ -45,11 +43,8 @@ namespace foundry::host::d3d
         template <typename Record>
         void RecordFrame(Record&& record)
         {
-            if (auto* surface = GetFrameSurface())
-            {
-                const std::lock_guard lock(mutex);
-                record(*surface);
-            }
+            const std::lock_guard lock(mutex);
+            record(GetFrameSurface());
         }
 
         /// Stops the title and waits for all replacement calls to exit before removing the bindings.
@@ -92,11 +87,6 @@ namespace foundry::host::d3d
             device.Hold(held);
         }
 
-        /// Marks subsequent draws as interface or scene work after submitting outstanding methods.
-        ///
-        /// @note Call on the drawing thread in order with title draws.
-        /// @param drawing True to begin drawing the interface, false to resume the scene.
-        void SetInterface(bool drawing);
         /// Closes the active render pass and delivers a marker to a registered observer on playback.
         ///
         /// @param observer Recipient registered through the renderer until all submitted work has drained.
@@ -105,15 +95,14 @@ namespace foundry::host::d3d
 
         /// Keeps the previous frame on display instead of showing the one being drawn.
         ///
-        /// @note Call on the drawing thread. Pending methods are submitted first and may end the preceding frame.
+        /// @note Call on the drawing thread.
         void RepeatFrame();
 
         /// Reserves an image for native drawing on the drawing thread.
         ///
         /// @param size Image dimensions in pixels.
-        /// @param encoding Whether to compensate for the display ramp when drawing this image.
         /// @return A new nonzero image number, or zero before device creation or for an empty extent.
-        std::uint32_t CreateNativeImage(render::Extent size, nv2a::NativeEncoding encoding = nv2a::NativeEncoding::Title);
+        std::uint32_t CreateNativeImage(render::Extent size);
 
         /// Replaces all texels of a native image on the drawing thread.
         ///
@@ -127,14 +116,14 @@ namespace foundry::host::d3d
         /// @param image Image number that subsequent draws must no longer use.
         void DestroyNativeImage(std::uint32_t image);
 
-        /// Blends textured triangles over the current target after the title's pending methods.
+        /// Blends textured triangles over the current target.
         ///
         /// @note Call on the drawing thread in order with title draws.
         /// @param image Live image number to sample.
         /// @param vertices Three vertices per triangle, copied before return.
         /// @param clip Clipping rectangle in target pixels.
         /// @param depthMode Depth policy for this batch.
-        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode = nv2a::NativeDepth::Overlay);
+        void DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode = render::NativeDepth::Overlay);
 
         /// Reads the host swap count from any thread.
         ///

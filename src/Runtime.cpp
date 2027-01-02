@@ -87,7 +87,7 @@ namespace foundry
         options(&events),
         // Install the underlying list replacement before the free camera wraps it.
         frameSetup(display::InstallFrameSetup(session)),
-        composition(session.Direct3D && session.Direct3D->GetFrameSurface() ? std::make_unique<graphics::Composition>(*session.Renderer, 4096) : nullptr),
+        composition(session.Direct3D ? std::make_unique<graphics::Composition>(*session.Renderer, 4096) : nullptr),
         sceneRenderer(composition ? std::make_unique<display::SceneRenderer>(session, *composition, own / "assets" / "shaders") : nullptr),
         features(*session.Runner.Machine, session.Presentation, session.Sound, session.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
         scenes(frameEnd, &features.GetInterface().GetCanvas(), session.Presentation, session.Input, features.GetControls()),

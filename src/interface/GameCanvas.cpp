@@ -90,13 +90,8 @@ namespace foundry::interface
 
     std::array<std::uint32_t, 2> GameCanvas::GetViewport() noexcept
     {
-        if (const auto* device = GetHost().Direct3D; device && device->GetFrameSurface())
-        {
-            constexpr auto Canvas = host::render::FrameSurface::Canvas;
-            return { Canvas.Width, Canvas.Height };
-        }
-        const black::Viewport& view = *black::Display::ActiveViewport;
-        return { view.Width, view.Height };
+        constexpr auto Canvas = host::render::FrameSurface::Canvas;
+        return { Canvas.Width, Canvas.Height };
     }
 
     float GameCanvas::GetAspect() noexcept

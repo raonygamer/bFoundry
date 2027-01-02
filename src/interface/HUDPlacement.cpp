@@ -42,12 +42,6 @@ namespace foundry::interface
         /// @note The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
         constexpr game::CodeSite FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
         constexpr GAddress FlashBeginReturn = { 0x00121E82 }; ///< Address after FlashBegin identifying the movie pass.
-        /// End of the movie pass.
-        ///
-        /// @note The front end's Flash ending it: call Draw2D::end; mov [0x56EF30], 0.
-        constexpr game::CodeSite FlashEnd = { 0x00121EDB, "E8 ? ? ? ? C7 05" };
-        /// Address after FlashEnd identifying return to scene drawing.
-        constexpr GAddress FlashEndReturn = { 0x00121EE0 };
         /// Submission of the player's HUD.
         ///
         /// @note The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
@@ -235,22 +229,11 @@ namespace foundry::interface
 
         /// Grace period for overlays after the player HUD last drew.
         constexpr std::chrono::milliseconds ShownFor = std::chrono::milliseconds(200);
-
-        /// Selects the presentation resolution for subsequent drawing when a presentation exists.
-        ///
-        /// @param drawing True for interface content and false when returning to the scene.
-        void DrawInterface(bool drawing)
-        {
-            if (foundry::host::Presentation* const presentation = GetHost().Presentation)
-            {
-                presentation->SetInterfaceDrawing(drawing);
-            }
-        }
     }
 
     bool HUDPlacement::Install(HookGroup& hooks)
     {
-        constexpr std::array Sites = { ItemDraw, FlashBegin, FlashEnd, PlayerList };
+        constexpr std::array Sites = { ItemDraw, FlashBegin, PlayerList };
         if (!black::Draw2D::Begin || !black::Draw2D::End || !black::Draw2D::Clip || !black::Draw2D::Clipping || !black::HUDList::Draw || !black::Batch2D::SolidRectangles || !black::Batch2D::TexturedStrip || !black::Batch2D::TexturedRectangles)
         {
             Logger::Warn("interface: HUD placement disabled: 2D drawing not found");
@@ -270,13 +253,8 @@ namespace foundry::interface
         });
         hooks.HookFunction(black::Draw2D::End, [this](bjit::guest::CallFrame& frame)
         {
-            const bool interface = runtimePass || frame.GetReturnAddress() == bjit::guest::Address{ FlashEndReturn };
             placement = {};
             frame.CallOriginal();
-            if (interface)
-            {
-                DrawInterface(false);
-            }
         });
         hooks.HookFunction(black::HUDList::Draw, [this](bjit::guest::CallFrame& frame)
         {
@@ -408,12 +386,6 @@ namespace foundry::interface
     {
         const bool flash = frame.GetReturnAddress() == bjit::guest::Address{ FlashBeginReturn };
         frame.CallOriginal();
-        // The front end's Flash and the runtime's own passes are interface; the game's
-        // other 2D only within the player's HUD.
-        if (flash || runtimePass)
-        {
-            DrawInterface(true);
-        }
         const black::Display* const display = black::Display::Get();
         const std::uint32_t width = GameCanvas::GetViewport()[0];
         // The HUD over the whole view; not a split screen's halves.
@@ -445,7 +417,6 @@ namespace foundry::interface
             fadeColour = {};
             // Its setup, as a level starts, puts its own panels back.
             black::PlayerHUD::FromList(list)->SetPanelsShown(!panelsReplaced);
-            DrawInterface(true);
         }
         frame.CallOriginal();
         playerList = previous;
@@ -454,10 +425,6 @@ namespace foundry::interface
         {
             rendered = true;
             panels = Panels{ .Fade = fadeColour };
-        }
-        if (list != 0)
-        {
-            DrawInterface(previous != 0);
         }
         if (list != 0)
         {

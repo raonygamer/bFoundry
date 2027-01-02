@@ -1,8 +1,8 @@
 #pragma once
 
-#include <foundry/host/nv2a/NativeDraw.hpp>
 #include <foundry/host/nv2a/TargetResampling.hpp>
 #include <foundry/host/nv2a/TextureMaterial.hpp>
+#include <foundry/host/render/NativeImage.hpp>
 
 #include <array>
 #include <cstdint>
@@ -95,14 +95,6 @@ namespace foundry::host
         /// @param percent Percentage of window height or zero for native surfaces.
         virtual void SetRenderResolution(std::uint32_t percent) noexcept = 0;
 
-        /// Whether the title draws its interface now, its HUD, menus and text over the finished scene: what it
-        /// draws into the back buffer without depth or stencil from then on is drawn at the resolution the
-        /// picture is shown at, not the scene's, so that it stays sharp however the scene is scaled. On the
-        /// thread that draws, as it draws: in order with its drawing.
-        ///
-        /// @param drawing True at the start of the interface pass and false on return to the scene.
-        virtual void SetInterfaceDrawing(bool drawing) = 0;
-
         /// Measures the drawable area in physical pixels.
         ///
         /// @return Width and height, both zero when minimized or running without a window.
@@ -137,7 +129,7 @@ namespace foundry::host
         /// @param vertices Three vertices per triangle.
         /// @param clip Visible rectangle in the drawing coordinate system.
         /// @param depthMode Depth policy for this batch.
-        virtual void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode = nv2a::NativeDepth::Overlay) = 0;
+        virtual void DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode = render::NativeDepth::Overlay) = 0;
 
         /// Reads the system's latest display list.
         ///
@@ -212,16 +204,6 @@ namespace foundry::host
         ///
         /// @param percent Share of the GPU's time, 1 to 100, or zero for no budget.
         virtual void SetFrameBudget(std::uint32_t percent) noexcept = 0;
-
-        /// Reserves a native BGRA8 image with display-referred SDR colors, for example a desktop video.
-        ///
-        /// Update, draw and release it like a native image. The GPU compensates for the title's ramp
-        /// when sampling it. A ramp with a restricted output range can only represent colors in that range.
-        ///
-        /// @param width Pixel columns.
-        /// @param height Pixel rows.
-        /// @return An image handle or zero before the title creates its device.
-        virtual std::uint32_t CreateDisplayImage(std::uint32_t width, std::uint32_t height) = 0;
 
     protected:
         /// Leaves shutdown of presentation services to the host.

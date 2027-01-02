@@ -70,8 +70,8 @@ namespace foundry::display
         void ApplyDeepColor(bool enabled) noexcept
         {
             const auto& host = GetHost();
-            if (auto* surface = host.Direct3D ? host.Direct3D->GetFrameSurface() : nullptr)
-                surface->SetDeepColor(enabled);
+            if (host.Direct3D)
+                host.Direct3D->GetFrameSurface().SetDeepColor(enabled);
         }
 
         /// Persisted strings in foundry::host::WindowMode order.

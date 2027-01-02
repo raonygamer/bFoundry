@@ -128,7 +128,7 @@ namespace foundry::display
     std::unique_ptr<hooks::OwnedHookGroup> InstallFrameSetup(host::Context& session)
     {
         auto* device = session.Direct3D;
-        if (!device || !device->GetFrameSurface())
+        if (!device)
             return {};
         auto group = std::make_unique<hooks::OwnedHookGroup>(*session.Runner.Machine);
         if (!black::Display::SelectCamera || !group->HookFunction(black::Display::BeginFrame, [device](auto&, GPointer<black::Display> display, std::uint32_t camera)

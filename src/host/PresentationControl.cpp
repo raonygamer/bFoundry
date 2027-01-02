@@ -90,11 +90,6 @@ namespace foundry::host
         ApplyRenderResolution();
     }
 
-    void PresentationControl::SetInterfaceDrawing(bool drawing)
-    {
-        direct3D.SetInterface(drawing);
-    }
-
     void PresentationControl::RepeatFrame()
     {
         direct3D.RepeatFrame();
@@ -110,11 +105,6 @@ namespace foundry::host
         return direct3D.CreateNativeImage({ width, height });
     }
 
-    std::uint32_t PresentationControl::CreateDisplayImage(std::uint32_t width, std::uint32_t height)
-    {
-        return direct3D.CreateNativeImage({ width, height }, nv2a::NativeEncoding::Display);
-    }
-
     void PresentationControl::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
         direct3D.UpdateNativeImage(image, texels, rowPitch);
@@ -125,7 +115,7 @@ namespace foundry::host
         direct3D.DestroyNativeImage(image);
     }
 
-    void PresentationControl::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
+    void PresentationControl::DrawNative(std::uint32_t image, std::span<const render::NativeVertex> vertices, render::NativeClip clip, render::NativeDepth depthMode)
     {
         direct3D.DrawNative(image, vertices, clip, depthMode);
     }
@@ -300,10 +290,11 @@ namespace foundry::host
         const auto rows = static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100);
         if (gpu)
             gpu->SetRenderHeight(rows);
-        else if (auto* surface = direct3D.GetFrameSurface())
+        else
         {
-            surface->SetOutputSize({ width, height });
-            surface->SetHeight(rows);
+            auto& surface = direct3D.GetFrameSurface();
+            surface.SetOutputSize({ width, height });
+            surface.SetHeight(rows);
         }
     }
 
