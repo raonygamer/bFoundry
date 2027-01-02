@@ -18,6 +18,7 @@
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/InterfaceBatch.hpp>
 #include <foundry/display/MaterialImages.hpp>
+#include <foundry/display/MeshCache.hpp>
 #include <foundry/display/MuzzleSprite.hpp>
 #include <foundry/display/ParticleBatch.hpp>
 #include <foundry/display/SceneGlow.hpp>
@@ -58,75 +59,6 @@ namespace foundry::display
         {
             return bytes && address >= MemoryWatch::PhysicalWindow && std::uint64_t(address) + bytes <= MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize;
         }
-
-        /// One persistent geometry binding with write tracking and a content fallback.
-        struct Stream
-        {
-            render::BufferHandle Buffer;   ///< Device copy.
-            MemoryWatch::RangeState Range; ///< Last observation of the source.
-            std::size_t Size = 0;          ///< Allocated bytes.
-            std::uint64_t Hash = 0;        ///< Fingerprint of the last upload.
-
-            /// @param recorder Device owning the buffer.
-            /// @param watch Shared observation of writes in the physical window.
-            /// @param address First byte of a validated range.
-            /// @param bytes Size of the source in bytes.
-            /// @return True when the contents changed.
-            bool Sync(render::Renderer& recorder, MemoryWatch& watch, bjit::guest::Address address, std::size_t bytes)
-            {
-                if (!watch.IsChanged(address, bytes, Range) && Buffer)
-                    return false;
-                const auto* data = bjit::guest::ToPointer<const std::byte>(address);
-                const auto hash = host::support::HashContents(data, bytes);
-                if (Buffer && Size == bytes && Hash == hash)
-                    return false;
-                if (!Buffer || Size != bytes)
-                {
-                    recorder.DestroyBuffer(Buffer);
-                    Buffer = recorder.CreateBuffer(bytes);
-                    Size = bytes;
-                }
-                recorder.UpdateBuffer(Buffer, 0, { data, bytes });
-                Hash = hash;
-                return true;
-            }
-        };
-
-        /// The index extrema determine the exact slice of vertex data a strip needs.
-        struct Geometry
-        {
-            std::uint64_t Frame = 0;            ///< Most recent use by either view.
-            std::unique_ptr<GroundCover> Cover; ///< Placement data for a ground-cover strip.
-            Stream Indices;                     ///< Original 16-bit elements.
-            Stream Vertices;                    ///< Original packed vertices without the unused prefix.
-            std::uint16_t First = 0;            ///< Smallest referenced vertex.
-            std::uint16_t Last = 0;             ///< Largest referenced vertex.
-
-            /// @param recorder Device owning the geometry.
-            /// @param watch Physical write tracker.
-            /// @param mesh Source stream.
-            /// @param strip Indexed triangle strip.
-            /// @return Whether both bindings are ready to draw.
-            bool Bind(render::Renderer& recorder, MemoryWatch& watch, const black::DrawMesh& mesh, const black::DrawStrip& strip)
-            {
-                const auto indices = strip.Indices.GetAddress();
-                const auto bytes = strip.Count * sizeof(std::uint16_t);
-                if (strip.Primitive != 6 || strip.Count < 3 || indices % 2 || !Physical(indices, bytes))
-                    return false;
-                if (Indices.Sync(recorder, watch, indices, bytes))
-                {
-                    const auto bounds = std::ranges::minmax(std::span(strip.Indices.Get(), strip.Count));
-                    First = bounds.min;
-                    Last = bounds.max;
-                }
-                const auto offset = std::uint64_t(mesh.VertexOffset) + First * mesh.Stride;
-                const auto length = (Last - First + 1u) * mesh.Stride;
-                if (offset + length > MemoryWatch::PhysicalSize)
-                    return false;
-                Vertices.Sync(recorder, watch, MemoryWatch::PhysicalWindow + static_cast<std::uint32_t>(offset), length);
-                return Indices.Buffer && Vertices.Buffer;
-            }
-        };
 
         /// Several meshes can use one skeleton and the same inverse binds.
         struct PoseKey
@@ -263,6 +195,7 @@ namespace foundry::display
         render::Renderer& Recorder;                                                     ///< Device resource owner.
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
+        MeshCache Meshes;                                                               ///< Shared resident vertex and index ranges.
         MaterialImages Images;                                                          ///< Resident title textures.
         InterfaceBatch Interface;                                                       ///< Title HUD, captions and menu layers.
         graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
@@ -331,7 +264,6 @@ namespace foundry::display
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         render::DrawCall Gloss;                                                         ///< Lightmapped geometry with a projected highlight.
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
-        std::unordered_map<bjit::guest::Address, Geometry> Strips;                      ///< Geometry keyed by the strip record across resorting.
         /// BLACK's seven lists in initialization order. The main glow pass consumes list three
         /// separately at quarter resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
         std::array<Layer, 7> Lists = { Layer(graphics::World), Layer(graphics::Characters), Layer(graphics::Translucent),
@@ -351,6 +283,7 @@ namespace foundry::display
         State(host::Context& session, graphics::Composition& composition) :
             Recorder(*session.Renderer),
             Composition(composition),
+            Meshes(Recorder, Watch),
             Images(Recorder, Watch),
             Interface(Recorder, Images),
             Dome(Recorder),
@@ -532,20 +465,8 @@ namespace foundry::display
             std::size_t submitted = 0;
             for (const auto mesh : std::span(PlaneMeshes->Meshes).first(PlaneMeshes->Count))
             {
-                if (!mesh || mesh->Stride != sizeof(black::SurfaceVertex) || mesh->Count <= 0 || !Physical(mesh->Strips.GetAddress(), sizeof(black::DrawStrip) * mesh->Count))
-                    continue;
-                for (std::int32_t i = 0; i < mesh->Count; ++i)
-                {
-                    const auto& strip = mesh->Strips.Get()[i];
-                    auto& geometry = Strips[mesh->Strips.GetAddress() + i * sizeof(strip)];
-                    geometry.Frame = Recorder.GetFrameIndex();
-                    if (!geometry.Bind(Recorder, Watch, *mesh, strip))
-                        continue;
-                    call.VertexBuffers[0].Buffer = geometry.Vertices.Buffer;
-                    const render::IndexedDraw range = { strip.Count, 1, 0, -static_cast<std::int32_t>(geometry.First) };
-                    Recorder.Draw(call, { geometry.Indices.Buffer, std::span(&range, 1) });
-                    ++submitted;
-                }
+                if (mesh && mesh->Stride == sizeof(black::SurfaceVertex))
+                    submitted += Meshes.Record(*mesh, call);
             }
             if (submitted && !WaterReported)
             {
@@ -812,8 +733,6 @@ namespace foundry::display
         /// Retire the remaining resident buffers and programs in command order.
         ~State()
         {
-            for (const auto& [address, strip] : Strips)
-                Release(strip);
             // Shared fragment programs belong to Surface, Tracers and WeaponDraw.
             Recorder.DestroyShader(Reflective.Velocity.Vertex);
             Recorder.DestroyShader(Character.Velocity.Vertex);
@@ -828,13 +747,6 @@ namespace foundry::display
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
             }
-        }
-
-        /// @param geometry Strip no longer in the resident set.
-        void Release(const Geometry& geometry)
-        {
-            Recorder.DestroyBuffer(geometry.Indices.Buffer);
-            Recorder.DestroyBuffer(geometry.Vertices.Buffer);
         }
 
         /// @param kind Rigid material type.
@@ -952,21 +864,10 @@ namespace foundry::display
         {
             if (!Field || !Field->Definition || !Field->Material || !Ground.Pipeline.VertexShader || !Ground.Pipeline.FragmentShader)
                 return;
-            const auto& mesh = *Field->Definition;
-            if (mesh.Stride != sizeof(black::GrassVertex) || mesh.Count < 1 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip)))
-                return;
-            auto& geometry = Strips[mesh.Strips.GetAddress()];
-            geometry.Frame = Recorder.GetFrameIndex();
-            const auto& strip = *mesh.Strips;
-            if (!geometry.Bind(Recorder, Watch, mesh, strip))
-                return;
             Ground.Textures[0] = Images.Bind(Field->Material->Base);
             if (!Ground.Textures[0].Texture)
                 return;
-            if (!geometry.Cover)
-                geometry.Cover = std::make_unique<GroundCover>(Recorder);
-            Ground.VertexBuffers[0].Buffer = geometry.Vertices.Buffer;
-            const auto submitted = geometry.Cover->Record(Watch, view, *Field, *black::GrassField::Brightness, Ground, geometry.Indices.Buffer, strip.Count, -static_cast<std::int32_t>(geometry.First));
+            const auto submitted = Meshes.RecordGround(*Field, view, *black::GrassField::Brightness, Ground);
             if (submitted && !GroundReported)
             {
                 Logger::Info("graphics: ground cover submitted {} patches in one batch", submitted);
@@ -1010,14 +911,7 @@ namespace foundry::display
             {
                 Cleaned = frame;
                 Images.EndFrame();
-                const auto current = Recorder.GetFrameIndex();
-                std::erase_if(Strips, [&](const auto& item)
-                {
-                    if (current - item.second.Frame <= 1)
-                        return false;
-                    Release(item.second);
-                    return true;
-                });
+                Meshes.EndFrame();
             }
             if (!result && !layer.Failed)
             {
@@ -1565,6 +1459,7 @@ namespace foundry::display
         const GlossParameters gloss = { view.Fog, data.Eye };
         const auto frame = black::GameTimer::Frame ? *black::GameTimer::Frame : 0u;
         std::size_t submitted = 0;
+        std::size_t batches = 0;
         for (const auto& item : data.Pending)
         {
             auto& draw = item.Draw;
@@ -1630,19 +1525,9 @@ namespace foundry::display
             }
             draw.Textures[0] = item.Base;
             draw.Textures[1] = material.Kind == 4 || material.Kind == 7 ? environment : item.Light;
-            const auto& mesh = *item.Entry.Mesh;
-            for (const auto& strip : std::span(mesh.Strips.Get(), static_cast<std::size_t>(mesh.Count)))
-            {
-                const auto offset = static_cast<std::uint32_t>((&strip - mesh.Strips.Get()) * sizeof(strip));
-                auto& geometry = data.Strips[mesh.Strips.GetAddress() + offset];
-                geometry.Frame = data.Recorder.GetFrameIndex();
-                if (!geometry.Bind(data.Recorder, data.Watch, mesh, strip))
-                    continue;
-                draw.VertexBuffers[0].Buffer = geometry.Vertices.Buffer;
-                const graphics::Section section = { item.Object, strip.Count, 0, -static_cast<std::int32_t>(geometry.First) };
-                if (owner.Draw(0, draw, geometry.Indices.Buffer, std::span(&section, 1)))
-                    ++submitted;
-            }
+            const auto count = data.Meshes.Record(owner, item.Object, *item.Entry.Mesh, draw);
+            submitted += count;
+            batches += count != 0;
             draw.FragmentUniforms = {};
         }
         if (submitted && !layer.Reported)
@@ -1656,7 +1541,7 @@ namespace foundry::display
             else if (layer.ID == graphics::SecondaryLightVolumes || layer.ID == graphics::SecondaryEmissions)
                 Logger::Info("graphics: {} secondary additive strips submitted", submitted);
             else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
-                Logger::Info("graphics: {} submitted {} strips ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, data.Pending.size(), layer.Transforms.size());
+                Logger::Info("graphics: {} submitted {} strips in {} mesh submissions ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, batches, data.Pending.size(), layer.Transforms.size());
             else
                 Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());
             layer.Reported = true;

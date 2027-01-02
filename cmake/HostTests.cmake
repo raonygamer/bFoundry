@@ -12,6 +12,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/MaterialStateTest.cpp
         tests/host/SceneGlowTest.cpp
         tests/host/GroundCoverTest.cpp
+        tests/host/MeshCacheTest.cpp
         tests/host/MixerTest.cpp
         tests/host/PresentationTest.cpp
         tests/host/RendererTest.cpp

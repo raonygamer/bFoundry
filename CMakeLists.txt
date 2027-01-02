@@ -171,6 +171,7 @@ add_library(bFoundry SHARED
     src/display/TintFilter.cpp
     src/display/CanvasFilters.cpp
     src/display/MaterialImages.cpp
+    src/display/MeshCache.cpp
     src/display/MaterialState.cpp
     src/display/Skinning.cpp
     src/display/Surface.cpp
