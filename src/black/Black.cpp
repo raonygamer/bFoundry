@@ -376,6 +376,8 @@ namespace black
 
     /// @note USA 0x26B53C selects the stage in EBX. The palette follows the stage on the stack, ret 8.
     constinit decltype(DrawPalette::Select) DrawPalette::Select = { "D3DDevice::SetPalette", Stdcall, { 0x0026B530, "53 8B 5C 24 08 56 8B 35 ? ? ? ? 8B 84 9E 98 0F 00 00" } };
+    constinit decltype(RenderWareState::SetVertexProgram) RenderWareState::SetVertexProgram = { "RenderWareState::setVertexProgram", Cdecl, { 0x0002F400, "8B 44 24 04 39 05 ? ? ? ? 74 0B 50 A3 ? ? ? ? E8 ? ? ? ? C3" } };
+    constinit decltype(RenderWareState::SetPixelProgram) RenderWareState::SetPixelProgram = { "RenderWareState::setPixelProgram", Cdecl, { 0x0002F430, "8B 44 24 04 39 05 ? ? ? ? 74 15 50 A3 ? ? ? ? E8 ? ? ? ? A1 ? ? ? ? A3 ? ? ? ? C3" } };
     constinit decltype(RenderWareState::Open) RenderWareState::Open = { "RenderWareState::open", Cdecl, { 0x0002DF30, "56 BE 01 00 00 00 57 33 FF B8 02 00 00 00 57" } };
     constinit decltype(RenderWareState::Current) RenderWareState::Current = { "RenderWareState::current", 0x002B2A48 };
     constinit decltype(RenderWareState::Parameters) RenderWareState::Parameters = { "RenderWareState::parameters", 0x002B29D8 };
@@ -895,6 +897,8 @@ namespace black
             &Draw2D::Text,
             &Draw2D::End,
             &RenderWareState::Open,
+            &RenderWareState::SetVertexProgram,
+            &RenderWareState::SetPixelProgram,
             &Draw2D::ApplyMaterial,
             &Draw2D::SolidRectangle,
             &Draw2D::Clip,

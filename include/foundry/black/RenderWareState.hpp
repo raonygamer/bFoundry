@@ -1,15 +1,37 @@
 #pragma once
 
+#include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/host/d3d/D3DLayout.hpp>
 
 namespace black
 {
+    /// Part of a pixel program that RenderWare exposes to its material cache.
+    /// @note USA 0x26BDC4 follows the pointer at +8 and reads the stage selection at +0xD8.
+    struct PixelProgram
+    {
+        /// CPU-visible field read by the selection routine.
+        struct Definition
+        {
+            foundry::Padding<0xD8> Unknown0; ///< Packed program.
+            std::uint32_t Stages;            ///< Title texture stage selection.
+        };
+
+        foundry::Padding<8> Unknown0;    ///< Program header.
+        GPointer<const Definition> Data; ///< Borrowed program definition.
+    };
+
+    static_assert(offsetof(PixelProgram, Data) == 8 && offsetof(PixelProgram::Definition, Stages) == 0xD8);
+
     /// RenderWare's cached API selections. The title queries these independently of any draw.
     /// @note USA 0x2DF30 sets the initial values. The getter at 0x2DFF0 switches on the RenderWare
     /// state number. 0x2F400 and 0x2F430 select the two programs at offsets 0x48 and 0x4C.
     struct RenderWareState
     {
+        /// Select a vertex format or program for later queries at USA 0x2F420.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved SetVertexProgram;
+        /// Select a pixel program and publish the stage selection at USA 0x2F44C.
+        FOUNDRY_API static GFunction<void(GPointer<const black::PixelProgram>)>::Resolved SetPixelProgram;
         FOUNDRY_API static GFunction<void()>::Resolved Open;                                                   ///< Initialize the state cache after device creation.
         FOUNDRY_API static GPointer<RenderWareState>::Resolved Current;                                        ///< State returned by the game's getters.
         FOUNDRY_API static GPointer<const foundry::host::d3d::layout::PresentParameters>::Resolved Parameters; ///< Device request at USA 0x2B635.

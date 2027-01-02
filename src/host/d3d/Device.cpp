@@ -160,7 +160,7 @@ namespace foundry::host::d3d
         kernel(guestKernel),
         native(output.native),
         gpu(output.gpu),
-        push(guestKernel, gpu),
+        push(gpu ? std::make_unique<PushBuffer>(guestKernel, *gpu) : nullptr),
         paced(pacing),
         verticalBlank(guestKernel)
     {
@@ -205,24 +205,29 @@ namespace foundry::host::d3d
         device.Flags = behaviorFlags & PureDevice;
         device.VertexShader = layout::Device::FVFShader;
 
-        std::uint32_t pushBufferSize = bjit::guest::Load<std::uint32_t>(layout::Settings::PushBufferSize);
-        if (!pushBufferSize)
+        if (push)
         {
-            pushBufferSize = layout::Settings::DefaultPushBufferSize;
-            bjit::guest::Store(layout::Settings::PushBufferSize, pushBufferSize);
+            std::uint32_t pushBufferSize = bjit::guest::Load<std::uint32_t>(layout::Settings::PushBufferSize);
+            if (!pushBufferSize)
+            {
+                pushBufferSize = layout::Settings::DefaultPushBufferSize;
+                bjit::guest::Store(layout::Settings::PushBufferSize, pushBufferSize);
+            }
+            if (!push->Allocate(pushBufferSize))
+                return OutOfMemory;
+            device.Push = push->GetBase();
+            device.PushThreshold = push->GetThreshold();
+            device.PushBase = push->GetBase();
+            device.PushLimit = push->GetLimit();
         }
         gpuTime = kernel.AllocatePool(GPUTimeBlock);
-        if (!gpuTime || !push.Allocate(pushBufferSize))
+        if (!gpuTime)
         {
             return OutOfMemory;
         }
         std::memset(bjit::guest::ToPointer<void>(gpuTime), 0, GPUTimeBlock);
         bjit::guest::WriteMarks::Note(gpuTime, GPUTimeBlock);
         device.GPUTime = gpuTime;
-        device.Push = push.GetBase();
-        device.PushThreshold = push.GetThreshold();
-        device.PushBase = push.GetBase();
-        device.PushLimit = push.GetLimit();
 
         // A front buffer and the back buffers; the first back buffer is drawn into first.
         const bjit::guest::Address front = CreateSurface(width, height, backFormat);
@@ -293,11 +298,13 @@ namespace foundry::host::d3d
 
     bjit::guest::Address Device::MakeSpace(std::uint32_t bytes)
     {
+        if (!push)
+            return 0;
         layout::Device& device = GetState();
-        device.Push = push.MakeSpace(device.Push, bytes);
-        device.PushThreshold = push.GetThreshold();
-        device.PushBase = push.GetBase();
-        device.PushLimit = push.GetLimit();
+        device.Push = push->MakeSpace(device.Push, bytes);
+        device.PushThreshold = push->GetThreshold();
+        device.PushBase = push->GetBase();
+        device.PushLimit = push->GetLimit();
         CompleteWork();
         return device.Push;
     }
@@ -305,7 +312,7 @@ namespace foundry::host::d3d
     void Device::KickOff()
     {
         if (gpu)
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
         CompleteWork();
     }
 
@@ -315,7 +322,7 @@ namespace foundry::host::d3d
             return;
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             gpu->MarkPass(observer, data);
         }
         else
@@ -330,7 +337,7 @@ namespace foundry::host::d3d
         }
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             gpu->SetInterface(drawing);
         }
     }
@@ -343,7 +350,7 @@ namespace foundry::host::d3d
         }
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             gpu->RepeatFrame();
         }
         else
@@ -393,7 +400,7 @@ namespace foundry::host::d3d
         }
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             gpu->DrawNative(image, vertices, clip, depthMode);
         }
         else
@@ -411,7 +418,7 @@ namespace foundry::host::d3d
     {
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             gpu->DrawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
         }
     }
@@ -420,7 +427,7 @@ namespace foundry::host::d3d
     {
         if (gpu)
         {
-            push.Execute(GetState().Push);
+            push->Execute(GetState().Push);
             if (indices && count)
                 gpu->DrawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
         }
@@ -435,7 +442,7 @@ namespace foundry::host::d3d
             return;
         }
         layout::Device& device = GetState();
-        push.Execute(device.Push);
+        push->Execute(device.Push);
         const std::uint32_t spans = std::min(device.UPSpanCount, layout::UPSpan::Limit);
         std::uint32_t words = 0;
         for (std::uint32_t span = 0; span < spans; span++)

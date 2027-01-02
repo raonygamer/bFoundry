@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <vector>
 
 namespace foundry::host::d3d
@@ -45,7 +46,7 @@ namespace foundry::host::d3d
     };
 
     /// Maintains the static CDevice shared by the title and the remaining library functions, its frame buffers
-    /// and the push buffer.
+    /// and, on the stock path only, its push buffer.
     ///
     /// The library checks GPU time against each resource's last use. The NV2A layer advances past a fence only
     /// after completing prior work and reading the resources it uses.
@@ -111,7 +112,7 @@ namespace foundry::host::d3d
         /// Submits outstanding methods, records the fence time and refreshes the device's push pointers.
         ///
         /// @param bytes Requested writable byte count before the threshold.
-        /// @return New write cursor, still in the old buffer if growth failed.
+        /// @return New write cursor, still in the old buffer if growth failed. Zero on a native device.
         bjit::guest::Address MakeSpace(std::uint32_t bytes);
         /// Submits pending methods and queues the device's current fence time.
         void KickOff();
@@ -295,7 +296,7 @@ namespace foundry::host::d3d
         bkrnl::Kernel& kernel;                      ///< Allocates the device's frame buffers and fence storage.
         render::FrameSurface* native;               ///< Native target for application draws and swap.
         nv2a::GPUThread* gpu;                       ///< Queue receiving recorded methods, draws and fence updates.
-        PushBuffer push;                            ///< Contiguous title storage for methods from inlined calls.
+        std::unique_ptr<PushBuffer> push;           ///< Contiguous title storage for methods from inlined calls.
         bjit::guest::Address gpuTime = 0;           ///< Address at which the GPU publishes completed fence times.
         std::vector<bjit::guest::Address> surfaces; ///< Device-owned frame buffer headers to free at shutdown.
         /// Packed vertices of D3DDevice_DrawVerticesUP, kept between draws.

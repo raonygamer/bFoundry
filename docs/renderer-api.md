@@ -6,7 +6,7 @@
 
 ### Remaining guest rendering work
 
-The host records native overlays, markers, repeats and target changes without submitting a guest method stream. Native target binds keep the title's resource references and size queries. They skip the XDK depth, surface, viewport and DXT state programs. The guest still produces packets in unported lists, effects and inline XDK helpers. Deleting the allocation before converting those callers would leave writes to invalid addresses.
+The host records native overlays, markers, repeats and target changes without submitting a guest method stream. Native target binds keep the title's resource references and size queries. They skip the XDK depth, surface, viewport and DXT state programs. Mod ABI 82 moves command storage out of the native device. Only a stock queue can own a [push buffer](../src/host/d3d/PushBuffer.cpp). The native device leaves the base, limit, cursor and threshold at zero. A request to either XDK space allocator reports the guest caller and stops the session because the next instruction could write through an invalid pointer. Unported inline writers and raw draws still require coverage checks.
 
 At revision `9840c32`, in a USA Veblensk debugger run the guest cursor stayed fixed across 0x1EE94B → 0x1EE950 → 0x1EE981, which brackets both converted lists. At that camera, the following two lists still wrote 3,016 bytes. Sampling main-list entry to main-list entry gave 27,668 and 27,528 bytes in successive frames, down by 3,112 bytes each after removing the target setup calls. These are cursor deltas without a wrap, independent of Vulkan command sizes or frame time.
 
@@ -121,13 +121,13 @@ A raw palette selection at USA 0x26B530 copies the descriptor for the selected s
 
 ### Foreground resolution (mod ABI 81)
 
-Rebuild with `api_version` 81 for the new [FrameSurface](../include/foundry/host/render/FrameSurface.hpp) layout. The first draw samples the render scale and drawable size. The scene uses the render scale. The title interface and canvas call `BeginInterface()` when drawing starts. A menu can start directly at the fitted display size. An existing scene at or above that size keeps its attachments.
+ABI 81 changed the [FrameSurface](../include/foundry/host/render/FrameSurface.hpp) layout. The first draw samples the render scale and drawable size. The scene uses the render scale. The title interface and canvas call `BeginInterface()` when drawing starts. A menu can start directly at the fitted display size. An existing scene at or above that size keeps its attachments.
 
 For a smaller scene, the recorder publishes `BeforeInterface` and offers the colour transfer to `PassObserver::ResolveScene`. An observer that fills the destination returns true. Otherwise a bilinear draw fills the foreground. The interface always follows in a separate pass. Colour filters operate on the active picture. Call `BeginInterface()` to resume foreground drawing after a custom pass. A subsequent `Begin()` requests depth at that resolution. The first depth-aware draw resamples scene depth once with nearest filtering, or clears depth on interface-only pictures. Presentation applies the display curve to the composite.
 
 ### RenderWare material state
 
-At USA 0x2DF30 the native [material adapter](../src/display/MaterialState.cpp) initializes the values used by the RenderWare getters and title material writers. Presentation and sampling defaults come from the title’s device request. At 0x29EF0 it commits the four texture selections and retires queued render and sampler changes. These are title data. The renderer accepts draw descriptions with explicit pipeline and image bindings. Opening or committing this cache records no GPU work.
+At USA 0x2DF30 the native [material adapter](../src/display/MaterialState.cpp) initializes the values used by the RenderWare getters and title material writers. Presentation and sampling defaults come from the title’s device request. At 0x29EF0 it commits the four texture selections and retires queued render and sampler changes. These are title data. The renderer accepts draw descriptions with explicit pipeline and image bindings. Opening or committing this cache records no GPU work. RenderWare program selection at 0x2F400 and 0x2F430 keeps the vertex identifier for the getter at 0x2F420 and publishes the selected pixel program’s stage field to the title. Each native pipeline binds its own packaged modules.
 
 ### Camera blur
 
@@ -142,6 +142,8 @@ The native canvas removed the 1,608 bytes written by bFoundry’s own frame-end 
 After moving BLACK’s 2D batches to the recorder, the two remaining eight-byte writes came from the HUD selecting its palette at USA 0xD9502. With native palette binding the cursor stayed fixed from 0x1EE836 to its next visit in a capture without any additional mods and across four consecutive frame intervals with threaded playback and an ABI 80 mod. The primary objective, reticle and lower mission hint appeared in native captures. This test covers one Veblensk camera. A stationary cursor there says nothing about startup, menus or unobserved effects.
 
 A separate trace from device creation through the front end and Veblensk with intro films skipped recorded 1,360 bytes at startup, 8 more during the menu and 4,752 over two loading frames. After replacing material initialization and commit, the startup and menu counts were zero. The two loading frames still wrote 1,748 bytes each, including camera blur at 0x173C30 and program selection called from 0xCD0C4. The sampled gameplay frames that followed added zero bytes. Moving camera blur to the two native passes left 212 bytes from the vertex program selected at 0xCD0BF on one loading frame.
+
+With native program selection, the startup, front end and Veblensk trace showed no further cursor movement. After removing the allocation, the debugger read zero for all four fields at USA 0x1EE836 on four consecutive frames in each of levels 0, 1, 4 and 8. Level 1 used synchronous playback. The others used the playback worker. The same Veblensk check passed with an independent ABI 82 producer. The stock control retained an allocated range and an advancing cursor. These samples cover the mission starts, leaving other cameras, weapons and effect variants to check.
 
 ### Threaded playback (mod ABI 76)
 

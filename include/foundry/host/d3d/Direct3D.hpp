@@ -15,8 +15,8 @@
 /// Replaces the display and GPU-facing portions of the Xbox Direct3D library.
 namespace foundry::host::d3d
 {
-    /// Binds the library functions that reach GPU hardware or determine what renders where to host functions over
-    /// the NV2A layer. Remaining library code runs on the title and sends methods through the push buffer.
+    /// Binds the library functions shared by title display, resource and drawing operations.
+    /// Only stock sessions consume GPU methods. Native sessions record directly into a frame surface.
     ///
     /// @note All title threads share a device. Replacements serialize their access to it.
     class FOUNDRY_API Direct3D

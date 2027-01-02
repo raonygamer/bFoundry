@@ -5,6 +5,8 @@
 #include <foundry/host/d3d/Symbols.hpp>
 #include <foundry/host/game/Bindings.hpp>
 
+#include <runner/Log.hpp>
+
 #include <algorithm>
 
 namespace foundry::host::d3d
@@ -33,15 +35,30 @@ namespace foundry::host::d3d
         {
             frame.SetResult(device.Create(frame.GetArgument(4), frame.GetArgument(3), frame.GetArgument(5)));
         });
-        Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, [this](CallFrame& frame)
+        if (device.GetFrameSurface())
         {
-            frame.SetResult(device.MakeSpace(0));
-        });
-        Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, [this](CallFrame& frame)
+            // A missed producer must never return into an inline store through a null write cursor.
+            const auto unexpectedWriter = [this](CallFrame& frame)
+            {
+                runner::LogLine("graphics: unsupported native command writer at {:#010x}", frame.GetReturnAddress());
+                machine.RequestStop();
+                frame.ExitThread();
+            };
+            Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, unexpectedWriter);
+            Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, unexpectedWriter);
+        }
+        else
         {
-            const std::uint32_t needed = frame.GetRegister(Register::EAX);
-            frame.SetResult(device.MakeSpace(std::max(needed, frame.GetArgument(0))));
-        });
+            Bind(symbols::D3DDeviceMakeSpace, CallingConvention::Cdecl, 0, [this](CallFrame& frame)
+            {
+                frame.SetResult(device.MakeSpace(0));
+            });
+            Bind(symbols::D3DMakeRequestedSpace, CallingConvention::Stdcall, 1, [this](CallFrame& frame)
+            {
+                const std::uint32_t needed = frame.GetRegister(Register::EAX);
+                frame.SetResult(device.MakeSpace(std::max(needed, frame.GetArgument(0))));
+            });
+        }
         Bind(symbols::CDeviceKickOff, CallingConvention::Cdecl, 0, [this](CallFrame&)
         {
             device.KickOff();

@@ -24,8 +24,8 @@ namespace foundry::host::d3d
         /// Attaches an initially empty buffer to the device.
         ///
         /// @param guestKernel Kernel that owns contiguous allocations and must outlive the buffer.
-        /// @param gpuThread Optional consumer of the written methods. Native frames need only the title-visible space.
-        PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread* gpuThread);
+        /// @param gpuThread Stock command queue consuming methods for this session.
+        PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread);
         /// Returns any allocated storage to the kernel.
         ~PushBuffer();
         /// Prevents two buffers from owning the same allocation.
@@ -78,7 +78,7 @@ namespace foundry::host::d3d
 
     private:
         bkrnl::Kernel& kernel;         ///< Provider of contiguous title storage.
-        nv2a::GPUThread* gpu;          ///< Destination for recorded methods and stream restarts.
+        nv2a::GPUThread& gpu;          ///< Destination for recorded methods and stream restarts.
         bjit::guest::Address base = 0; ///< Start of the current allocation, zero until allocated.
         std::uint32_t size = 0;        ///< Allocated bytes including Slack.
         /// The first word not handed over yet.

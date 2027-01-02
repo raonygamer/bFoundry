@@ -139,7 +139,8 @@ namespace foundry::display
     {
         using black::Draw2D;
         using black::RenderWareState;
-        if (!RenderWareState::Open || !RenderWareState::Current || !RenderWareState::Parameters || !Draw2D::ApplyMaterial ||
+        if (!RenderWareState::SetVertexProgram || !RenderWareState::SetPixelProgram ||
+            !RenderWareState::Open || !RenderWareState::Current || !RenderWareState::Parameters || !Draw2D::ApplyMaterial ||
             !Draw2D::RenderStates || !Draw2D::RenderStateChanged || !Draw2D::RenderStateChanges || !Draw2D::RenderStateChangeCount ||
             !Draw2D::StageStates || !Draw2D::StageStateChanged || !Draw2D::StageStateChanges || !Draw2D::StageStateChangeCount ||
             !Draw2D::Material || !Draw2D::AppliedTextures)
@@ -161,6 +162,19 @@ namespace foundry::display
         {
             *RenderWareState::Current = {};
             cache.Open(*RenderWareState::Parameters);
+        }) && hooks.HookFunction(RenderWareState::SetVertexProgram, [](auto&, std::uint32_t program)
+        {
+            // The title saves and restores this value across draws. The actual shader belongs to the native pipeline.
+            RenderWareState::Current->VertexProgram = program;
+        }) && hooks.HookFunction(RenderWareState::SetPixelProgram, [](auto&, GPointer<const black::PixelProgram> program)
+        {
+            auto& selected = RenderWareState::Current->PixelProgram;
+            if (selected == program.GetAddress())
+                return;
+            selected = program.GetAddress();
+            // USA 0x2F447 retains the last stage selection on unbind (0x26BD20).
+            if (program && program->Data)
+                Draw2D::RenderStates[0x88] = program->Data->Stages;
         }) && hooks.HookFunction(Draw2D::ApplyMaterial, [cache](auto&)
         {
             cache.Apply();

@@ -34,7 +34,7 @@ namespace foundry::display
         void Apply() const noexcept;
 
         /// @param hooks Native session's registration group.
-        /// @return Whether the title cache and both routines were available.
+        /// @return Whether the title cache and its routines were available.
         static bool Install(HookGroup& hooks);
     };
 }
