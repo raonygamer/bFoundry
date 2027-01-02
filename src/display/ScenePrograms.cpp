@@ -48,7 +48,7 @@ namespace foundry::display
         setup(Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
         setup(Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
         setup(Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
-        setup(Character, vertex("Character.vert.spv"), Surface.Pipeline.FragmentShader);
+        setup(Character, vertex("Character.vert.spv"), Color.Pipeline.FragmentShader);
         if (recorder.GetCapabilities().Velocity)
         {
             World.Velocity = { vertex("WorldVelocity.vert.spv"), fragment("WorldVelocity.frag.spv") };
@@ -57,7 +57,7 @@ namespace foundry::display
             Surface.Velocity = { vertex("SurfaceVelocity.vert.spv"), fragment("SurfaceVelocity.frag.spv") };
             WeaponDraw.Velocity = { vertex("SkinVelocity.vert.spv"), fragment("ReflectVelocity.frag.spv") };
             Reflective.Velocity = { vertex("ReflectVelocity.vert.spv"), WeaponDraw.Velocity.Fragment };
-            Character.Velocity = { vertex("CharacterVelocity.vert.spv"), Surface.Velocity.Fragment };
+            Character.Velocity = { vertex("CharacterVelocity.vert.spv"), Color.Velocity.Fragment };
         }
         setup(Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
         setup(Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));

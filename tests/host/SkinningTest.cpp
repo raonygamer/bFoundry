@@ -68,6 +68,15 @@ namespace foundry::host::tests
             RUNNER_CHECK(std::abs(evaluate(0, 0, 1) - (0.477765f + 0.169317f)) < 0.00001f);
             RUNNER_CHECK(std::abs(evaluate(0.6f, 0.8f, 0) - (0.477765f + 0.36f * 0.003529f + 0.64f * 0.058682f - 0.48f * 0.231448f - 0.6f * 0.212196f + 0.8f * 0.295806f)) < 0.00001f);
             RUNNER_CHECK(std::abs(light.Tint[0] - 0.600203f) < 0.00001f && light.Tint[3] < 0.f);
+            const black::DrawTransform transform = { { { { -0.612709f, 0.f, -0.790309f, 0.f },
+                                                         { 0.f, 1.f, 0.f, 0.f },
+                                                         { 0.790309f, 0.f, -0.612709f, 0.f },
+                                                         { 0.f, 0.f, 0.f, 1.f } } } };
+            const auto local = display::SkinLight(light, transform);
+            RUNNER_CHECK(std::abs(local.Linear[3] - 0.477765f) < 0.00001f);
+            RUNNER_CHECK(std::abs(local.Linear[0] + 0.212196f) < 0.00001f);
+            RUNNER_CHECK(std::abs(local.Square[0] - 0.003529f) < 0.00001f && local.Square[2] == 0.f);
+            RUNNER_CHECK(std::abs(local.Cross[0] + 0.231448f) < 0.00001f);
             const auto neutral = display::SurfaceLight({ .Kind = 2, .Flags = 0x22 }, nullptr, gain);
             RUNNER_CHECK(std::abs(neutral.Tint[0] - 0.500055f) < 0.00001f && neutral.Tint[3] == 128.f / 255.f);
         });

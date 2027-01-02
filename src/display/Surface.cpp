@@ -50,7 +50,7 @@ namespace foundry::display
         return result;
     }
 
-    SurfaceLighting WeaponLight(const SurfaceLighting& light, const black::DrawTransform& transform, bool firing) noexcept
+    SurfaceLighting SkinLight(const SurfaceLighting& light, const black::DrawTransform& transform) noexcept
     {
         SurfaceLighting result = {};
         result.Tint = light.Tint;
@@ -73,6 +73,12 @@ namespace foundry::display
         result.Square[0] -= result.Square[2];
         result.Square[1] -= result.Square[2];
         result.Square[2] = 0.f;
+        return result;
+    }
+
+    SurfaceLighting WeaponLight(const SurfaceLighting& light, const black::DrawTransform& transform, bool firing) noexcept
+    {
+        auto result = SkinLight(light, transform);
         if (firing)
         {
             // USA 0x16EFF0 through 0x16F026 raise X, Z and XZ in the local frame.

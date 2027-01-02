@@ -120,6 +120,16 @@ namespace foundry::display
             float Cutoff;            ///< Alpha rejection threshold.
         };
 
+        /// Shared skin lighting and vertex-colour fragment inputs.
+        struct CharacterParameters
+        {
+            graphics::LinearFog Fog;     ///< Same prefix as the vertex-colour fragment material.
+            std::array<float, 4> Cutoff; ///< Alpha threshold in the first component.
+            SurfaceLighting Lighting;    ///< Transformed before interpolation by the skin vertex shader.
+        };
+
+        static_assert(offsetof(CharacterParameters, Cutoff) == 32 && offsetof(CharacterParameters, Lighting) == 48);
+
         /// Per-view and per-material parameters in the lit fragment shader.
         struct LitParameters
         {
@@ -440,10 +450,6 @@ namespace foundry::display
             data.PrepareWorld(owner, layer);
             return;
         }
-        auto& draw = layer.ID == graphics::Characters ? data.Programs.Character : data.Programs.WeaponDraw;
-        if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
-            return;
-        const auto kind = layer.ID == graphics::Characters ? 5 : 7;
         std::size_t used = 0;
         for (std::size_t i = 0; i < data.Entries.size(); ++i)
         {
@@ -451,7 +457,13 @@ namespace foundry::display
             if (index >= data.Entries.size())
                 continue;
             const auto& entry = data.Entries[index];
-            if (!entry.Mesh || !entry.Transform || !entry.Material || entry.Material->Kind != kind)
+            if (!entry.Mesh || !entry.Transform || !entry.Material)
+                continue;
+            const auto kind = entry.Material->Kind;
+            if (kind != 5 && kind != 7)
+                continue;
+            auto& draw = kind == 5 ? data.Programs.Character : data.Programs.WeaponDraw;
+            if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
                 continue;
             const auto& mesh = *entry.Mesh;
             if (mesh.Stride != sizeof(black::SkinVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
@@ -536,6 +548,7 @@ namespace foundry::display
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
         VolumeParameters volume;
         LitParameters lit = { view.Fog, {} };
+        CharacterParameters character = { view.Fog, {}, {} };
         ColorParameters color = { view.Fog, 0.f };
         ReflectionParameters reflection = { view.Fog, {}, { data.Eye[0], data.Eye[1], data.Eye[2], 0.f }, {} };
         render::TextureBinding environment;
@@ -603,7 +616,16 @@ namespace foundry::display
                 }
                 draw.FragmentUniforms = { std::as_bytes(std::span(&reflection, 1)) };
             }
-            else if (material.Kind == 2 || material.Kind == 5)
+            else if (material.Kind == 5)
+            {
+                // USA 0x173257 copies the mesh frame before 0x16F38F rotates its light.
+                // 0x16F394 applies the same firing override as the reflective skin material.
+                const auto light = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
+                character.Lighting = data.Illuminated ? WeaponLight(light, *item.Entry.Transform, true) : SkinLight(light, *item.Entry.Transform);
+                character.Cutoff[0] = light.Tint[3];
+                draw.FragmentUniforms = { std::as_bytes(std::span(&character, 1)) };
+            }
+            else if (material.Kind == 2)
             {
                 lit.Lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
                 draw.FragmentUniforms = { std::as_bytes(std::span(&lit, 1)) };
