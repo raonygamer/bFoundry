@@ -57,6 +57,12 @@ namespace foundry::graphics
     /// Additive projectile streaks and laser sights.
     inline constexpr Identifier Tracers = Identifier("foundry:tracers");
 
+    /// Ejected and stationary cartridge cases before the late world list.
+    inline constexpr Identifier Casings = Identifier("foundry:casings");
+
+    /// First-person flashes in the world camera, after camera blur.
+    inline constexpr Identifier MuzzleFlash = Identifier("foundry:muzzle_flash");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 

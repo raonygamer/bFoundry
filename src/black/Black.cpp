@@ -16,6 +16,7 @@
 #include <foundry/black/AI.hpp>
 #include <foundry/black/ActorResources.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/CasingList.hpp>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/CharacterModels.hpp>
 #include <foundry/black/Collision.hpp>
@@ -138,6 +139,7 @@ namespace black
 
     constinit decltype(Mission::Continue) Mission::Continue = { "Mission::continue", Cdecl, { { 0x001240D0 }, "56 8B 35 ? ? ? ? 57 6A 00 8D BE E7 38 00 00 6A 00 68 ? ? ? ? 8B C7" } };
 
+    constinit decltype(CasingList::Draw) CasingList::Draw = { "CasingList::draw", Stdcall, { 0x00173650, "55 8B EC 83 E4 F0 81 EC F4 00 00 00 8B 4D 08 53 33 C0 56 33 F6 81 C1 B0 37 00 00" } };
     constinit decltype(SceneEffects::Draw) SceneEffects::Draw = { "SceneEffects::draw", Stdcall, { 0x00178C80, "51 53 8B 5C 24 0C 56 57 8D 83 A0 3E 05 00 E8 ? ? ? ? 8D BB 20 D0 02 00" } };
     constinit decltype(CameraBlur::Update) CameraBlur::Update = { "CameraBlur::update", Cdecl, { 0x00168A30, "55 8B EC 83 E4 F0 81 EC 80 00 00 00 0F 28 06 8B 0D ? ? ? ?" } };
     constinit decltype(CameraBlur::Draw) CameraBlur::Draw = { "CameraBlur::draw", Cdecl, { 0x00173C30, "55 8B EC 83 E4 F0 81 EC 44 02 00 00 53 56 57 8B F1 E8 ? ? ? ? F3 0F 10 05" } };
@@ -953,6 +955,7 @@ namespace black
             &GameState::Fail,
             &GameState::Complete,
             &Mission::Continue,
+            &CasingList::Draw,
             &SceneEffects::Draw,
             &CameraBlur::Update,
             &CameraBlur::Draw,

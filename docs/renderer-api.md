@@ -28,6 +28,12 @@ The USA driver and view upload previously wrote 104 and 76 bytes per camera sele
 
 Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`. The stock path continues to query the XDK viewport.
 
+### First-person firing and ejected cases
+
+The title submits [cartridges](../src/display/CasingBatch.cpp) to `graphics::Casings` at USA 0x173650. Each live slot keeps its identity while attached to a weapon socket and after release. The three lists in each visible stationary group select models one, three and five. Both paths use the same indexed rigid surfaces and resident textures as the world. The kind-four reflection map remains outstanding.
+
+After camera blur, `graphics::MuzzleFlash` uses the world camera. The [sprite](../src/display/MuzzleSprite.cpp) reads the current firing stage, variant, suppressor and socket, applies the local roll and submits four corners using [Muzzle.vert](../assets/shaders/Muzzle.vert) with the tracer fragment program. The simulation retains control of the timers. The native path never calls the immediate draw at USA 0x16B1E0. Both views also run when an independent producer subscribes and the title has no instances.
+
 ### Contact shadows
 
 Subscribe to `graphics::ContactShadows` for the scene pass before ground cover. USA 0x1700B0 supplied up to eight contacts. [ContactShadows](../src/display/ContactShadows.cpp) batches the triangles returned by the title's sphere query and the tangent planes of moving surfaces. The [vertex shader](../assets/shaders/Shadow.vert) projects each footprint in XZ and applies the title's colour quantization. The [fragment shader](../assets/shaders/Shadow.frag) clips to the footprint and samples the level's SDT texture. Depth testing stays enabled with writes disabled. No title memory is borrowed during playback.

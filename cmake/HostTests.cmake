@@ -26,6 +26,8 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/DecalBatchTest.cpp
         tests/host/SkyDomeTest.cpp
         tests/host/SparkTrailsTest.cpp
+        tests/host/CasingBatchTest.cpp
+        tests/host/MuzzleSpriteTest.cpp
         tests/host/TracerBatchTest.cpp
         tests/host/GlassBatchTest.cpp
         tests/host/ParticleBatchTest.cpp

@@ -10,12 +10,14 @@
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/CameraFilter.hpp>
+#include <foundry/display/CasingBatch.hpp>
 #include <foundry/display/ContactShadows.hpp>
 #include <foundry/display/DecalBatch.hpp>
 #include <foundry/display/GlassBatch.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/InterfaceBatch.hpp>
 #include <foundry/display/MaterialImages.hpp>
+#include <foundry/display/MuzzleSprite.hpp>
 #include <foundry/display/ParticleBatch.hpp>
 #include <foundry/display/SceneGlow.hpp>
 #include <foundry/display/SceneView.hpp>
@@ -258,6 +260,9 @@ namespace foundry::display
         const black::Glass* Panes = nullptr;                                            ///< Borrowed only while composing glass.
         bool GlassReported = false;                                                     ///< Logged the first nonempty view.
         bool GlassFailed = false;                                                       ///< Logged the first unavailable view.
+        render::DrawCall Muzzle;                                                        ///< Flash projection with the shared sprite fragment program.
+        const black::MuzzleFlash* Flash = nullptr;                                      ///< Borrowed during the muzzle view.
+        bool FlashFailed = false;                                                       ///< Logged an unavailable view.
         TracerBatch Beams;                                                              ///< Projectile endpoints retained across simulation steps.
         render::DrawCall Tracers;                                                       ///< Sprites and beam shaders.
         const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
@@ -298,6 +303,8 @@ namespace foundry::display
         Layer People = Layer(graphics::Characters);                                     ///< Skinned third-person list.
         Layer Transparent = Layer(graphics::Translucent);                               ///< Depth-ordered surfaces.
         Layer Volumes = Layer(graphics::LightVolumes);                                  ///< Additive meshes sharing scene depth.
+        Layer Cartridges = Layer(graphics::Casings);                                    ///< Live and settled cases.
+        std::vector<CasingDraw> Cases;                                                  ///< Pool references and world poses in material order.
         Layer Weapon = Layer(graphics::Viewmodel);                                      ///< First-person list.
         std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max();              ///< Last resource collection.
         std::vector<Submission> Pending;                                                ///< Visible meshes and instance handles.
@@ -415,7 +422,7 @@ namespace foundry::display
         bool BindEffects(host::d3d::Direct3D& device, const graphics::Producer& producer)
         {
             using List = black::ParticleQueues;
-            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Update || !black::EffectQuad::Draw)
+            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Update)
                 return false;
             // The secondary camera enters the particle routine independently of the main scene.
             return Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
@@ -477,7 +484,18 @@ namespace foundry::display
                         Blur.Record(surface, blur.Projection, blur.Intensity, { viewport[1] / height, viewport[3] / height });
                     });
                 }
-                black::EffectQuad::Draw(GPointer<black::EffectQuad>::Of(&effects->Quad));
+                if (effects->Quad.Flash.Stage < 3 || Composition.HasOtherProducer(graphics::MuzzleFlash, producer))
+                {
+                    device.RecordFrame([&](auto& surface)
+                    {
+                        const auto size = surface.Begin();
+                        if (!size.Width || !size.Height)
+                            return;
+                        Flash = &effects->Quad.Flash;
+                        EffectView(*display, graphics::MuzzleFlash, size, FlashFailed);
+                        Flash = nullptr;
+                    });
+                }
             });
         }
 
@@ -600,7 +618,8 @@ namespace foundry::display
         {
             for (const auto& [address, strip] : Strips)
                 Release(strip);
-            // Character and Surface share the same fragment program.
+            // Character shares Surface's fragment program and Muzzle shares Tracers'.
+            Recorder.DestroyShader(Muzzle.Pipeline.VertexShader);
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
             Recorder.DestroyShader(TintShader);
             for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
@@ -627,6 +646,8 @@ namespace foundry::display
                 return Transparent;
             if (id == graphics::LightVolumes.Value)
                 return Volumes;
+            if (id == graphics::Casings.Value)
+                return Cartridges;
             return id == graphics::Characters.Value ? People : Weapon;
         }
 
@@ -655,26 +676,22 @@ namespace foundry::display
         void PrepareWorld(graphics::Provider& owner, Layer& layer)
         {
             const auto frame = Recorder.GetFrameIndex();
-            for (std::size_t i = 0; i < Entries.size(); ++i)
+            const auto prepare = [&](const black::DrawEntry& entry, bjit::guest::Address identity, auto&& transform)
             {
-                const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
-                if (index >= Entries.size())
-                    continue;
-                const auto& entry = Entries[index];
-                if (!entry.Mesh || !entry.Transform || !entry.Material)
-                    continue;
+                if (!entry.Mesh || !entry.Material)
+                    return;
                 const auto& mesh = *entry.Mesh;
                 const auto kind = entry.Material->Kind;
                 auto* draw = RigidProgram(kind);
                 if (!draw || !draw->Pipeline.VertexShader || !draw->Pipeline.FragmentShader || mesh.Stride != draw->Pipeline.Bindings[0].Stride ||
                     mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
-                    continue;
+                    return;
                 render::TextureBinding base;
                 render::TextureBinding light;
                 if (kind == 10)
                 {
                     if (!entry.Parameters)
-                        continue;
+                        return;
                 }
                 else if (kind == 1)
                 {
@@ -682,7 +699,7 @@ namespace foundry::display
                     base = Images.Bind(material.Base);
                     light = Images.Bind(material.Light);
                     if (!light.Texture)
-                        continue;
+                        return;
                 }
                 else
                 {
@@ -690,23 +707,45 @@ namespace foundry::display
                     base = kind == 0 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
                 }
                 if (kind != 10 && !base.Texture)
-                    continue;
-                auto& rigid = layer.Transforms[entry.Transform.GetAddress()];
+                    return;
+                auto& rigid = layer.Transforms[identity];
                 if (!rigid.Object.Generation || rigid.Frame != frame)
                 {
-                    const graphics::Pose pose = { SceneTransform(*entry.Transform), {} };
+                    const graphics::Pose pose = { transform(), {} };
                     if (!rigid.Object.Generation)
                     {
                         const auto object = owner.Spawn(pose);
                         if (!object)
-                            continue;
+                            return;
                         rigid.Object = *object;
                     }
                     else if (!owner.Update(rigid.Object, pose))
-                        continue;
+                        return;
                     rigid.Frame = frame;
                 }
                 Pending.push_back({ *draw, entry, base, rigid.Object, light });
+            };
+            if (layer.ID == graphics::Casings)
+            {
+                for (const auto& item : Cases)
+                    prepare(item.Entry, item.Slot, [&]
+                    {
+                        return item.Pose;
+                    });
+            }
+            else
+            {
+                for (std::size_t i = 0; i < Entries.size(); ++i)
+                {
+                    const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
+                    if (index >= Entries.size() || !Entries[index].Transform)
+                        continue;
+                    const auto& entry = Entries[index];
+                    prepare(entry, entry.Transform.GetAddress(), [&]
+                    {
+                        return SceneTransform(*entry.Transform);
+                    });
+                }
             }
             std::erase_if(layer.Transforms, [&](const auto& item)
             {
@@ -831,6 +870,7 @@ namespace foundry::display
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
         setup(data.Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));
         setup(data.Tracers, vertex("Tracer.vert.spv"), fragment("Tracer.frag.spv"));
+        setup(data.Muzzle, vertex("Muzzle.vert.spv"), data.Tracers.Pipeline.FragmentShader);
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
@@ -1023,13 +1063,28 @@ namespace foundry::display
             Logger::Warn("graphics: contact shadow routines unavailable");
         if (!data.BindDecals(*session.Direct3D))
             Logger::Warn("graphics: impact decal routines unavailable");
+        if (!black::CasingList::Draw || !data.Hooks.HookFunction(black::CasingList::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::CasingList> pool)
+        {
+            const auto* display = black::Display::Get();
+            const auto* world = black::World::Get();
+            if (!pool || !world || !display)
+                return;
+            device->RecordFrame([&](auto& surface)
+            {
+                CollectCasings(state->Cases, *pool, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
+                if (!state->Cases.empty() || !state->Cartridges.Transforms.empty() || state->Composition.HasOtherProducer(graphics::Casings, *this))
+                    state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, {}, state->Cartridges);
+                state->Cases.clear();
+            });
+        }))
+            Logger::Warn("graphics: casing pool unavailable");
         if (!data.BindTracers())
             Logger::Warn("graphics: tracer routines unavailable");
         if (!data.BindEffects(*session.Direct3D, *this))
             Logger::Warn("graphics: scene effects unavailable");
         if (!data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
-        constexpr std::array Views = { graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -1051,10 +1106,10 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::ParticleGlow.Value || view.ID == graphics::ParticleHalo.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::MuzzleFlash.Value || view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::ParticleGlow.Value || view.ID == graphics::ParticleHalo.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
-        if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes)
+        if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes || layer.ID == graphics::Casings)
         {
             data.PrepareWorld(owner, layer);
             return;
@@ -1148,6 +1203,13 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::MuzzleFlash.Value)
+        {
+            const auto* world = black::World::Get();
+            if (data.Flash && world)
+                RecordMuzzleFlash(data.Recorder, data.Images, *data.Flash, world->Local, view, data.Muzzle);
+            return;
+        }
         if (view.ID == graphics::ScreenTint.Value)
         {
             if (data.Picture && data.Tint && !TintFilter::Record(*data.Picture, data.TintShader, *data.Tint) && !data.TintFailed)
@@ -1301,6 +1363,8 @@ namespace foundry::display
         {
             if (layer.ID == graphics::LightVolumes)
                 Logger::Info("graphics: {} light volume strips submitted", submitted);
+            else if (layer.ID == graphics::Casings)
+                Logger::Info("graphics: {} casing strips submitted", submitted);
             else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
                 Logger::Info("graphics: {} submitted {} strips ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, data.Pending.size(), layer.Transforms.size());
             else

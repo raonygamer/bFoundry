@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/DrawMesh.hpp>
 #include <foundry/black/Inventory.hpp>
 #include <foundry/black/LookController.hpp>
 #include <foundry/black/ScriptObject.hpp>
@@ -160,7 +161,9 @@ namespace black
         std::array<GPointer<CharacterAttachments>, 7> Accessories;
 
         Inventory Carried;                 ///< Its weapons, the one in hand among them, and their ammunition.
-        Padding<0x2D8 - 0x2C0> Unknown2C0; ///< Unmapped bytes before MeasuredSpeed.
+        Padding<8> Unknown2C0;             ///< Before Lighting.
+        DrawLighting Lighting;             ///< Local player's lighting at World + 0x2F8 (USA 0x1736E6).
+        Padding<3> Unknown2D5;             ///< Before MeasuredSpeed.
         float MeasuredSpeed;               ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
         Padding<4> Unknown2DC;             ///< Before Height.
         float Height;                      ///< Stance height interpolated at 0x1F0B98. The area sweep uses half at 0x1C92E6.
@@ -265,6 +268,7 @@ namespace black
     static_assert(offsetof(Character, Explosion) == 0x1E0);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
+    static_assert(offsetof(Character, Lighting) == 0x2C8);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
     static_assert(offsetof(Character, CollisionShape) == 0xB8 && offsetof(Character, Diameter) == 0x310 && offsetof(Character, ShieldDamage) == 0x314);
     static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4 && offsetof(Character, StanceRate) == 0x2F4);

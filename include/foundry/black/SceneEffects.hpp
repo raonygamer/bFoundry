@@ -5,6 +5,7 @@
 #include <foundry/black/Glass.hpp>
 #include <foundry/black/Muzzle.hpp>
 #include <foundry/black/Sparks.hpp>
+#include <foundry/black/Weapon.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -223,9 +224,8 @@ namespace black
     /// Textured effect after camera blur at USA 0x178CE6.
     struct EffectQuad
     {
-        foundry::Padding<0xC9> Unknown0; ///< Geometry, emitter and texture selection.
-        std::int8_t Index;               ///< First three variants draw at USA 0x16B1F9.
-        foundry::Padding<6> UnknownCA;   ///< End of the effect.
+        MuzzleFlash Flash;             ///< First-person firing state read at USA 0x16B1F9.
+        foundry::Padding<4> UnknownCC; ///< Alignment before the tracer list.
 
         /// USA 0x16B1E0 reads the effect from ESI and returns without stack arguments.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<EffectQuad>>)>::Resolved Draw;
