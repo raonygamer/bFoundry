@@ -92,6 +92,16 @@ namespace foundry::graphics
         });
     }
 
+    bool Composition::HasOtherProducer(Identifier view, const Producer& source)
+    {
+        const std::lock_guard lock(mutex);
+        const auto found = std::ranges::find(layers, view, &Layer::ID);
+        return found != layers.end() && std::ranges::any_of((*found)->Entries, [&](const auto& entry)
+        {
+            return entry->Enabled && &entry->Source != &source;
+        });
+    }
+
     Result<void> Composition::Render(const View& view, bool history)
     {
         const std::lock_guard lock(mutex);

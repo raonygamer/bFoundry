@@ -16,7 +16,7 @@ After converting the translucent pass, the cursor stayed fixed through 0x1EE9AA 
 
 The ground-cover call between 0x1EE9F5 and 0x1EEA35 accounted for 6,072 of those bytes. Its native replacement advanced the cursor by zero bytes on both sampled frames. A mod submitted in all five views. The remaining total from 0x1EE9AA through 0x1EEAB6 was 1,692 bytes, including 724 from 0x1700B0. The other intervals in the frame still include guest rendering code.
 
-The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA. The effects call at 0x1EEAFC still issued guest commands, including a variable number of inline writes inside 0x16C9B0.
+The native fog setup removed the remaining 28-byte constant write between 0x1EE92D and 0x1EE93F. Two samples with an ABI 78 producer showed a stationary cursor from 0x1EE92D through 0x1EE9AA.
 
 ### RenderWare cameras
 
@@ -56,7 +56,7 @@ This replaces USA 0x173B80, 0x1EC010 and 0x1EB080. In Veblensk the six guest slo
 
 Subscribe to `graphics::Sparks` to draw alongside spark effects in the scene camera. The native producer replaces USA 0x16FC40, including all CPU expansion in 0x16C9B0. [SparkTrails](../src/display/SparkTrails.cpp) samples the camera on simulation ticks, including skipped pictures. Each visible trajectory takes 80 bytes. One page can hold 160 trajectories and the entire 32-sample history within the 16 KiB uniform limit. Consecutive instances with the same segment interval share a draw. The [vertex shader](../assets/shaders/Sparks.vert) evaluates both endpoints and expands the ribbon using a persistent index buffer. The [fragment shader](../assets/shaders/Sparks.frag) modulates the sprite before additive blending.
 
-A Veblensk capture contained 29 quads. With a uniform test texture, replaying the recorded positions and running the procedural shader produced identical 2048 × 1024 images in both playback modes, covering 914 pixels. A separate debugger run with a mod drawing in six views measured zero guest bytes from 0x178C93 to 0x178C9E in two consecutive frames. The adjacent effects still issued commands.
+A Veblensk capture contained 29 quads. With a uniform test texture, replaying the recorded positions and running the procedural shader produced identical 2048 × 1024 images in both playback modes, covering 914 pixels. A separate debugger run with a mod drawing in six views measured zero guest bytes from 0x178C93 to 0x178C9E in two consecutive frames.
 
 ### Breakable glass
 
@@ -66,15 +66,26 @@ Subscribe to `graphics::Glass` after impact decals and before sparks. [GlassBatc
 
 ### Additive light volumes
 
-Subscribe to `graphics::LightVolumes` after tracers. The native path takes display list three at USA 0x178C20 and draws against scene depth at the active resolution. This changes the sampling footprint from the original lower-resolution particle target. Material ten uses a 28-byte stream with packed normals and BGRA tint, without a texture. [LightVolume.vert](../assets/shaders/LightVolume.vert) computes the fourth-power angular response and range fade before interpolation. [LightVolume.frag](../assets/shaders/LightVolume.frag) applies the material’s alpha threshold. The target setup at USA 0x171134 disables scene fog via 0x0CD25E.
+Subscribe to `graphics::LightVolumes` after tracers. The main effects producer submits display list three into the quarter-resolution glow target. Set the viewport and scissor from the supplied view and use its depth attachment. Material ten uses a 28-byte stream with packed normals and BGRA tint, without a texture. [LightVolume.vert](../assets/shaders/LightVolume.vert) computes the fourth-power angular response and range fade before interpolation. [LightVolume.frag](../assets/shaders/LightVolume.frag) applies the material’s alpha threshold. The target setup at USA 0x171134 disables scene fog via 0x0CD25E.
 
 For a scene draw, set 1 binding 0 holds the view and instance block and binding 2 holds transforms. The material block in `DrawCall::FragmentUniforms` at set 1 binding 1 is now readable in both shader stages. Use a common layout or explicit member offsets. Both stages read the same upload. The light volume program reads surface parameters at byte zero in the vertex stage and the alpha threshold at byte 48 in the fragment stage.
 
 ### Particle views
 
-Subscribe to `graphics::Particles` after light volumes or to `graphics::SecondaryParticles` in the secondary camera. [ParticleBatch](../src/display/ParticleBatch.cpp) consumes the three ordered world lists or the single secondary list at USA 0x175B80. The title owns the simulation. Each list returns to it even on skipped frames. The renderer copies 48 bytes per live seed into pages of up to 320 instances and reuses one indexed quad across all materials.
+The main scene submits glass, sparks, tracers and emission layers together at USA 0x178C80. The following views run in order. Set viewport and scissor from `View::Size` on each callback. A 373 × 210 scene, for instance, uses 93 × 52 and 46 × 26 glow targets. The secondary camera has its own `graphics::SecondaryParticles` list.
 
-[Particle.vert](../assets/shaders/Particle.vert) evaluates travel, spin, size, distance fade and the eight billboard lighting and orientation modes. [Particle.frag](../assets/shaders/Particle.frag) samples the material sprite and rejects transparent fragments. The pass uses the active scene resolution and depth. The original reduced-resolution composite and subsequent image effects remain outside this pass.
+| View | Attachment | Contents |
+| --- | --- | --- |
+| `graphics::LightVolumes` | Quarter resolution | Light meshes against sampled scene depth |
+| `graphics::ParticleGlow` | Same colour and depth as light volumes | Particle list one |
+| `graphics::ParticleHalo` | Eighth resolution | Particle list two, omitted when empty unless another producer subscribes |
+| `graphics::Particles` | Full scene | Particle list zero before the additive glow |
+
+[ParticleBatch](../src/display/ParticleBatch.cpp) returns the submitted lists to the simulation even on skipped frames. The renderer copies 48 bytes per live seed into pages of up to 320 instances and reuses one indexed quad across all materials. [Particle.vert](../assets/shaders/Particle.vert) evaluates travel, spin, size, distance fade and the eight billboard lighting and orientation modes. [Particle.frag](../assets/shaders/Particle.frag) samples the material sprite and rejects transparent fragments.
+
+[SceneGlow](../src/display/SceneGlow.cpp) samples scene depth directly in [GlowDepth.frag](../assets/shaders/GlowDepth.frag), avoiding the original depth reinterpretation at USA 0x1728F0. [GlowBlur.frag](../assets/shaders/GlowBlur.frag) samples three points 7/6 texel apart per axis. The second quarter-resolution pass also upsamples the halo and accumulates 60% new light with 40% history. A resolution change, a gap in scene submissions or a transition between early and deferred weapon drawing replaces the previous history. [GlowScale.frag](../assets/shaders/GlowScale.frag) adds the result over the full scene. Modes other than zero and four can reuse the quarter-resolution buffers for the subsequent screen blur.
+
+For custom offscreen passes, `FrameSurface::GetFilterVertex()` returns the session’s borrowed triangle shader. Bind your own target through the recorder, use a count of three and compute UVs from the fragment coordinates and destination extent. Resume the main scene with `FrameSurface::Begin()` before drawing into it. Keep reduced-view submissions on the supplied attachment.
 
 ### Projectile tracers and sights
 
@@ -94,7 +105,7 @@ BLACK’s filter replaces USA 0x16FF20. It derives hue and saturation from the e
 
 ### Measured guest writes
 
-Two Veblensk frames with a test producer showed no command writes during the native particle and tint draws. The interval from 0x1EE836 to the next 0x1EE836 still advanced 6,084 bytes in one sample. Of those, 744 came from the reduced-resolution setup, 1,460 from compositing, 772 from post-processing, 308 from the following interface setup, 64 before 0x1EEF3B and 2,736 before the next scene. These are per-sample measurements, not a complete inventory of title paths. The native renderer does not consume those commands.
+The cursor stayed fixed from 0x1EE836 to 0x1EEB49 in two sampled Veblensk frames, including the main effects block that previously wrote 2,976 bytes. The next scene began 2,888 bytes later in one sample. The interface setup accounted for 148 bytes, a further 24 preceded 0x1EEF3B and the remaining 2,716 preceded the next scene. The native renderer does not consume those commands. The independent camera blur and textured quad routines at 0x173C30 and 0x16B1E0 still run in title code and were inactive in these samples. The separate secondary camera path at 0x179041 still sets up its own title targets.
 
 ### Threaded playback (mod ABI 76)
 

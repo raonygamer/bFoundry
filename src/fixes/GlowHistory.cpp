@@ -6,6 +6,7 @@
 #include <foundry/black/SceneEffects.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
+#include <foundry/host/d3d/Direct3D.hpp>
 
 namespace foundry::fixes
 {
@@ -55,7 +56,7 @@ namespace foundry::fixes
             { 0x00177C24, "F3 0F 10 05 ? ? ? ? 68 CD CC CC 3E" },
             Blend,
         };
-        if (GetHost().Direct3D && game::Present(game::CodeSearch(*GetRunner().Machine), "viewmodel glow", Sites))
+        if (const auto* device = GetHost().Direct3D; device && !device->GetFrameSurface() && game::Present(game::CodeSearch(*GetRunner().Machine), "viewmodel glow", Sites))
             hooks.HookInstruction(Blend.Address, GlowHistory{});
     }
 }

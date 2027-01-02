@@ -1,0 +1,82 @@
+#pragma once
+
+#include <foundry/host/render/FrameSurface.hpp>
+
+namespace foundry::display
+{
+    /// Two depth-tested emission layers, separable blur and temporal accumulation.
+    class FOUNDRY_API SceneGlow
+    {
+    public:
+        /// @param renderer Recorder owning all targets.
+        explicit SceneGlow(host::render::Renderer& renderer) noexcept;
+        /// Retire attachments and owned programs in command order.
+        ~SceneGlow();
+        SceneGlow(const SceneGlow&) = delete;
+        SceneGlow& operator=(const SceneGlow&) = delete;
+
+        /// Install the offline fragment programs before the first picture. Transfers ownership.
+        /// @param depth Clear colour and sample the scene depth.
+        /// @param blur Separable blur and accumulation.
+        /// @param scale Full-screen texture sampling.
+        void SetShaders(host::render::ShaderHandle depth, host::render::ShaderHandle blur, host::render::ShaderHandle scale) noexcept;
+
+        /// Begin quarter-resolution rendering with scene depth and a black colour attachment.
+        /// @param surface Admitted native picture.
+        /// @return Emission extent, empty if the effect is unavailable.
+        host::render::Extent Begin(host::render::FrameSurface& surface);
+        /// Begin the optional eighth-resolution layer in the same picture.
+        /// @return Halo extent, empty if allocation failed.
+        host::render::Extent BeginHalo();
+        /// Finish both reduced passes and return to the scene for full-resolution particles.
+        /// @param surface Picture passed to Begin.
+        /// @param cut Discard history on a camera discontinuity.
+        /// @return Full scene dimensions.
+        host::render::Extent Resolve(host::render::FrameSurface& surface, bool cut);
+        /// Add resolved glow after the scene particles, then optionally blur the combined picture.
+        /// @param surface Picture passed to Begin.
+        /// @param blurAmount Weight of the optional full-scene blur after the glow.
+        void Composite(host::render::FrameSurface& surface, float blurAmount);
+
+    private:
+        /// Persistent resources at one scale.
+        struct Layer
+        {
+            host::render::Extent Size;            ///< Raster dimensions.
+            host::render::TargetHandle Color;     ///< Emission and vertical blur destination.
+            host::render::TargetHandle Depth;     ///< Downsampled scene depth.
+            host::render::TargetHandle Temporary; ///< Horizontal blur destination.
+        };
+
+        /// @param layer Target set to release.
+        void Release(Layer& layer);
+        /// @param layer Target set to prepare for emission.
+        /// @param divisor Linear reduction factor.
+        /// @return Actual raster dimensions or zero.
+        host::render::Extent Open(Layer& layer, unsigned divisor);
+        /// @param layer Source and temporary attachment.
+        /// @param output Destination of the vertical pass.
+        /// @param accumulate Whether to integrate with the previous glow.
+        void Blur(const Layer& layer, host::render::TargetHandle output, bool accumulate);
+        /// Draw a triangle in the current pass.
+        /// @param shader Fragment program.
+        /// @param source Sampled image or depth.
+        /// @param parameters Fragment uniforms.
+        /// @param blend Blending rule for this destination.
+        /// @param extra Optional low-frequency halo.
+        void Draw(host::render::ShaderHandle shader, host::render::TargetHandle source, const std::array<float, 4>& parameters, host::render::BlendState blend = {}, host::render::TargetHandle extra = {});
+
+        host::render::Renderer& recorder;       ///< Shared recording device.
+        host::render::ShaderHandle vertex;      ///< Borrowed full-screen triangle.
+        host::render::ShaderHandle depthShader; ///< Depth reduction.
+        host::render::ShaderHandle blurShader;  ///< Three-tap filter.
+        host::render::ShaderHandle scaleShader; ///< Composite and screen blur.
+        host::render::Extent size;              ///< Scene resolution for this allocation.
+        host::render::TargetHandle sceneDepth;  ///< Borrowed until composition.
+        Layer glow;                             ///< Quarter-resolution light and particle target.
+        Layer halo;                             ///< Optional eighth-resolution particle target.
+        host::render::TargetHandle history;     ///< Last accumulated picture.
+        bool fresh = true;                      ///< Overwrite history on the next resolve.
+        bool wide = false;                      ///< This picture includes the halo layer.
+    };
+}

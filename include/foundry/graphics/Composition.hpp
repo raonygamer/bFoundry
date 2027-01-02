@@ -36,6 +36,12 @@ namespace foundry::graphics
     /// World particles in the scene camera.
     inline constexpr Identifier Particles = Identifier("foundry:particles");
 
+    /// Quarter-resolution emissions sharing depth and colour with the light volumes.
+    inline constexpr Identifier ParticleGlow = Identifier("foundry:particle_glow");
+
+    /// Eighth-resolution emissions spread over a wider area.
+    inline constexpr Identifier ParticleHalo = Identifier("foundry:particle_halo");
+
     /// Particles submitted by the secondary scene camera.
     inline constexpr Identifier SecondaryParticles = Identifier("foundry:secondary_particles");
 
@@ -91,6 +97,12 @@ namespace foundry::graphics
         /// Withdraw a producer and drain running callbacks before releasing its instance storage.
         /// @param producer Registration to remove before stopping the module.
         void Detach(Producer& producer);
+        /// Check demand before allocating optional targets. Call outside producer callbacks.
+        /// @param view Optional view.
+        /// @param source Producer with no work of its own for this picture.
+        /// @return Whether another enabled producer subscribes to this view.
+        bool HasOtherProducer(Identifier view, const Producer& source);
+
         /// Record a single-view scene in the active pass, with no callbacks retained for playback.
         /// @param view Active camera.
         /// @param history Whether to retain prior poses.

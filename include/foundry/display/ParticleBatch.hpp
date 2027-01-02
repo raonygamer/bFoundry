@@ -30,6 +30,18 @@ namespace foundry::display
         /// @return Number of live instances submitted before frustum rejection.
         std::size_t Record(MaterialImages& images, const black::ParticleQueues& queues, bool secondary, float now, const black::ParticleView& camera, const graphics::Projection& eye, const graphics::View& view, const host::render::DrawCall& draw);
 
+        /// Draw one ordered material list into its selected attachment.
+        /// @param images Resident scene textures.
+        /// @param queues Simulation lists borrowed during recording.
+        /// @param index Zero for scene colour, one for glow, two for halo or three for the secondary camera.
+        /// @param now Simulation time in seconds.
+        /// @param camera Particle lens and clip limits.
+        /// @param eye World-to-view transform for directional light.
+        /// @param view Current projection and viewport.
+        /// @param draw Particle shader pair.
+        /// @return Number of live instances submitted before frustum rejection.
+        std::size_t RecordList(MaterialImages& images, const black::ParticleQueues& queues, std::size_t index, float now, const black::ParticleView& camera, const graphics::Projection& eye, const graphics::View& view, const host::render::DrawCall& draw);
+
         /// Finish submission even when the frame was skipped.
         /// @param queues Lists to return to the simulation.
         /// @param secondary Select only the secondary list.

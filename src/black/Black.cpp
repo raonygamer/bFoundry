@@ -136,6 +136,9 @@ namespace black
 
     constinit decltype(Mission::Continue) Mission::Continue = { "Mission::continue", Cdecl, { { 0x001240D0 }, "56 8B 35 ? ? ? ? 57 6A 00 8D BE E7 38 00 00 6A 00 68 ? ? ? ? 8B C7" } };
 
+    constinit decltype(SceneEffects::Draw) SceneEffects::Draw = { "SceneEffects::draw", Stdcall, { 0x00178C80, "51 53 8B 5C 24 0C 56 57 8D 83 A0 3E 05 00 E8 ? ? ? ? 8D BB 20 D0 02 00" } };
+    constinit decltype(CameraBlur::Draw) CameraBlur::Draw = { "CameraBlur::draw", Cdecl, { 0x00173C30, "55 8B EC 83 E4 F0 81 EC 44 02 00 00 53 56 57 8B F1 E8 ? ? ? ? F3 0F 10 05" } };
+    constinit decltype(EffectQuad::Draw) EffectQuad::Draw = { "EffectQuad::draw", Cdecl, { 0x0016B1E0, "55 8B EC 83 E4 F0 81 EC 38 01 00 00 A1 ? ? ? ? 53 57 8B B8 90 D5 00 00" } };
     constinit decltype(SceneEffects::Current) SceneEffects::Current = { "SceneEffects::current", 0x002D1990 };
 
     constinit decltype(SceneEffects::Neutral) SceneEffects::Neutral = { "SceneEffects::neutral", 0x002AD690 };
@@ -923,6 +926,9 @@ namespace black
             &GameState::Fail,
             &GameState::Complete,
             &Mission::Continue,
+            &SceneEffects::Draw,
+            &CameraBlur::Draw,
+            &EffectQuad::Draw,
             &SceneEffects::Current,
             &SceneEffects::Neutral,
             &UnitEffects::Detach,

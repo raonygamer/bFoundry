@@ -1,0 +1,107 @@
+#include "Check.hpp"
+
+#include <foundry/display/SceneGlow.hpp>
+#include <foundry/host/render/null/NullRenderer.hpp>
+
+#include <cstring>
+#include <memory>
+#include <vector>
+
+namespace foundry::host::tests
+{
+    namespace
+    {
+        /// Observe target lifetime and filtering on the playback thread.
+        struct GlowRecorder final : render::NullRenderer
+        {
+            std::size_t Created = 0;                   ///< Includes the main colour and depth.
+            std::size_t Retired = 0;                   ///< All targets retired after the surface leaves scope.
+            bool Feedback = false;                     ///< Detected a read of the current output.
+            std::vector<bool> Accumulated;             ///< History blend enable for each picture.
+            std::vector<bool> Halos;                   ///< Eighth-resolution input to the vertical pass.
+            std::vector<render::TargetHandle> History; ///< Output of each temporal pass.
+            std::vector<render::TargetHandle> Depths;  ///< Depth samples used by the reduced views.
+            std::vector<float> Weights;                ///< Full-scene blur weights.
+
+            void CreateTarget(render::TargetHandle, const render::TargetDescription&) override
+            {
+                ++Created;
+            }
+
+            void DestroyTarget(render::TargetHandle) override
+            {
+                ++Retired;
+            }
+
+            void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch&) override
+            {
+                if (call.Count != 3 || call.FragmentUniforms.Bytes.size() != 16 || call.State.Viewport.Width != pass.Size.Width || call.State.Viewport.Height != pass.Size.Height)
+                    return;
+                for (const auto& slot : call.Textures)
+                    if (slot.Target && (slot.Target == pass.Color || slot.Target == pass.Depth))
+                        Feedback = true;
+                std::array<float, 4> values;
+                std::memcpy(values.data(), call.FragmentUniforms.Bytes.data(), sizeof(values));
+                const auto& blend = call.Pipeline.Blend;
+                if (call.State.DepthWrite && call.State.DepthTest && call.State.DepthCompare == render::CompareOperation::Always && call.Textures[0].Sampler.Minify == render::Filter::Nearest)
+                    Depths.push_back(call.Textures[0].Target);
+                if (values[1] == 1.f && values[2] == 0.6f && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
+                {
+                    History.push_back(pass.Color);
+                    Accumulated.push_back(blend.Enable);
+                    Halos.push_back(call.Textures[1].Target && values[3] == 1.f);
+                }
+                if (pass.BackBuffer && blend.Enable && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
+                    Weights.push_back(values[2]);
+            }
+        };
+
+        /// A change in draw order starts new history even if the same allocation is retained.
+        const TestCase Glow("Glow reuses the reduced attachments and resets history on camera cuts and resize", []
+        {
+            for (bool threaded : { false, true })
+            {
+                auto device = std::make_unique<GlowRecorder>();
+                const auto& log = *device;
+                render::Renderer renderer(std::move(device), threaded);
+                {
+                    render::FrameSurface surface(renderer);
+                    display::SceneGlow glow(renderer);
+                    surface.SetFilterVertex({ 1 });
+                    RUNNER_CHECK(!glow.Begin(surface).Width);
+                    glow.SetShaders({ 2 }, { 3 }, { 4 });
+                    for (unsigned i = 0; i < 4; ++i)
+                    {
+                        if (i == 3)
+                            surface.SetHeight(210);
+                        const auto size = surface.Begin();
+                        const auto main = *renderer.GetCurrentPass();
+                        const auto quarter = glow.Begin(surface);
+                        RUNNER_CHECK(quarter.Width == size.Width / 4 && quarter.Height == size.Height / 4);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->Depth != main.Depth);
+                        if (i == 1)
+                        {
+                            const auto halo = glow.BeginHalo();
+                            RUNNER_CHECK(halo.Width == size.Width / 8 && halo.Height == size.Height / 8);
+                        }
+                        RUNNER_CHECK(glow.Resolve(surface, i == 2) == size);
+                        const auto index = renderer.GetCurrentPass()->Index;
+                        glow.Composite(surface, i == 2 ? 0.75f : 0.f);
+                        if (i != 2)
+                            RUNNER_CHECK(renderer.GetCurrentPass()->Index == index);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->Color == main.Color && renderer.GetCurrentPass()->Depth == main.Depth);
+                        RUNNER_CHECK(!glow.BeginHalo().Width);
+                        surface.Present();
+                    }
+                }
+                renderer.Finish();
+                RUNNER_CHECK(!log.Feedback && log.Created == 15 && log.Retired == log.Created);
+                RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, true, false, false }));
+                RUNNER_CHECK(log.Halos == std::vector<bool>({ false, true, false, false }));
+                RUNNER_CHECK(log.History.at(0) == log.History.at(2) && log.History.at(2) != log.History.at(3));
+                RUNNER_CHECK(log.Depths.size() == 5 && log.Depths.at(0) == log.Depths.at(3) && log.Depths.at(3) != log.Depths.at(4));
+                RUNNER_CHECK(log.Weights == std::vector<float>({ 0.75f }));
+            }
+        });
+    }
+}

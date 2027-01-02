@@ -81,7 +81,10 @@ namespace foundry::host::tests
             Participant title(events, 1), before(events, 2), after(events, 3), replacement(events, 4);
             graphics::Composition scene(renderer, 3);
             RUNNER_CHECK(scene.Attach(title));
+            RUNNER_CHECK(!scene.HasOtherProducer(graphics::Viewmodel, title));
             RUNNER_CHECK(scene.Attach(after));
+            RUNNER_CHECK(scene.HasOtherProducer(graphics::Viewmodel, title));
+            RUNNER_CHECK(!scene.HasOtherProducer(graphics::ParticleHalo, title));
             RUNNER_CHECK(scene.Attach(before, -1));
             RUNNER_CHECK(!scene.Attach(title, 2));
             renderer.BeginPass({ 1 }, {}, view.Size, false);
@@ -98,6 +101,9 @@ namespace foundry::host::tests
             RUNNER_CHECK(before.Object.Slot == replacement.Object.Slot);
             RUNNER_CHECK(before.Object.Generation != replacement.Object.Generation);
             RUNNER_CHECK(before.Valid && title.Valid && after.Valid && replacement.Valid);
+            scene.Detach(after);
+            scene.Detach(replacement);
+            RUNNER_CHECK(!scene.HasOtherProducer(graphics::Viewmodel, title));
             renderer.EndPass();
         });
     }

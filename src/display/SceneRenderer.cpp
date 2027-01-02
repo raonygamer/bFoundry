@@ -15,6 +15,7 @@
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/ParticleBatch.hpp>
+#include <foundry/display/SceneGlow.hpp>
 #include <foundry/display/SceneView.hpp>
 #include <foundry/display/Skinning.hpp>
 #include <foundry/display/SkyDome.hpp>
@@ -263,6 +264,9 @@ namespace foundry::display
         render::FrameSurface* Picture = nullptr;                                        ///< Active picture during the filter callbacks.
         const black::ScreenTint* Tint = nullptr;                                        ///< Scene colours borrowed during recording.
         bool TintFailed = false;                                                        ///< Logged first unavailable pass.
+        SceneGlow Glow;                                                                 ///< Persistent reduced targets and colour history.
+        bool Deferred = false;                                                          ///< Previous frame drew the weapon after blur.
+        bool GlowFailed = false;                                                        ///< Logged an unavailable effect.
         ParticleBatch Sprites;                                                          ///< Instanced scene and secondary view particles.
         render::DrawCall Particles;                                                     ///< Shared billboard shaders.
         bool ParticlesReported = false;                                                 ///< Logged first nonempty batch.
@@ -307,6 +311,7 @@ namespace foundry::display
             Impacts(Recorder),
             Windows(Recorder, Watch),
             Beams(Recorder),
+            Glow(Recorder),
             Sprites(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
@@ -347,13 +352,66 @@ namespace foundry::display
             });
         }
 
+        /// @param display Current camera.
+        /// @param id Registered particle or effect view.
+        /// @param size Active attachment dimensions.
+        /// @param failed Suppress repeated logging for this stage.
+        void EffectView(const black::Display& display, Identifier id, render::Extent size, bool& failed)
+        {
+            auto view = SceneView(display, id.Value, size);
+            view.Fog = Fog;
+            const auto result = Composition.Render(view, false);
+            if (!result && !failed)
+            {
+                Logger::Warn("graphics: effect view {} unavailable ({})", id.Value, static_cast<unsigned>(result.error()));
+                failed = true;
+            }
+        }
+
+        /// @param surface Admitted picture.
+        /// @param display Scene camera.
+        /// @param effects Simulation state for this picture.
+        /// @param producer Main producer, excluded when checking for optional mod submissions.
+        void Emissions(render::FrameSurface& surface, const black::Display& display, const black::SceneEffects& effects, const graphics::Producer& producer)
+        {
+            const auto& queues = *black::ParticleQueues::Current;
+            const auto quarter = Glow.Begin(surface);
+            const bool reduced = quarter.Width != 0;
+            if (!reduced && !GlowFailed)
+            {
+                Logger::Warn("graphics: glow unavailable, drawing emissions at scene resolution");
+                GlowFailed = true;
+            }
+            const auto extent = reduced ? quarter : surface.Begin();
+            const auto frame = surface.GetSubmittedFrames();
+            const bool cut = Deferred != effects.IsViewmodelDeferred() || frame != Volumes.LastFrame + 1;
+            Deferred = effects.IsViewmodelDeferred();
+            Render(frame, extent, display, display.SceneLists[3], Volumes);
+            EffectView(display, graphics::ParticleGlow, extent, ParticlesFailed);
+            if (queues.Counts[2] > 0 || Composition.HasOtherProducer(graphics::ParticleHalo, producer))
+            {
+                const auto halo = reduced ? Glow.BeginHalo() : extent;
+                EffectView(display, graphics::ParticleHalo, halo.Width ? halo : extent, ParticlesFailed);
+            }
+            const auto full = reduced ? Glow.Resolve(surface, cut) : extent;
+            EffectView(display, graphics::Particles, full, ParticlesFailed);
+            if (reduced)
+            {
+                // USA 0x1772EC excludes normal rendering and mode four from the full-scene blur.
+                const bool blur = effects.ScreenEffect != 0 && effects.ScreenEffect != 4;
+                Glow.Composite(surface, blur ? effects.Blend : 0.f);
+            }
+        }
+
         /// @param device Frame recorder synchronized with presentation.
-        /// @return Whether both particle views can consume their simulation lists.
-        bool BindParticles(host::d3d::Direct3D& device)
+        /// @param producer Registered title producer.
+        /// @return Whether the main and secondary scene particle entry points were bound.
+        bool BindEffects(host::d3d::Direct3D& device, const graphics::Producer& producer)
         {
             using List = black::ParticleQueues;
-            if (!List::Draw || !List::Current || !List::Time)
+            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Draw || !black::EffectQuad::Draw)
                 return false;
+            // The secondary camera enters the particle routine independently of the main scene.
             return Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
             {
                 const bool secondary = (mode & 0xFF) != 0;
@@ -363,29 +421,55 @@ namespace foundry::display
                     device.RecordFrame([&](auto& surface)
                     {
                         const auto size = surface.Begin();
-                        if (!size.Width || !size.Height)
-                            return;
-                        const auto id = secondary ? graphics::SecondaryParticles : graphics::Particles;
-                        auto view = SceneView(*display, id.Value, size);
-                        view.Fog = Fog;
-                        const auto result = Composition.Render(view, false);
-                        if (!result && !ParticlesFailed)
-                        {
-                            Logger::Warn("graphics: particle pass unavailable ({})", static_cast<unsigned>(result.error()));
-                            ParticlesFailed = true;
-                        }
+                        if (size.Width && size.Height)
+                            EffectView(*display, secondary ? graphics::SecondaryParticles : graphics::Particles, size, ParticlesFailed);
                     });
                 }
                 ParticleBatch::Consume(*List::Current, secondary);
+            }) && Hooks.HookFunction(black::SceneEffects::Draw, [this, &device, &producer](auto&, GPointer<black::SceneEffects> effects)
+            {
+                const auto* display = black::Display::Get();
+                if (!display || !effects)
+                    return;
+                device.RecordFrame([&](auto& surface)
+                {
+                    const auto* world = black::World::Get();
+                    const auto* game = black::Game::Get();
+                    if (world && game)
+                    {
+                        const bool frozen = game->Paused || game->Stalled || game->FreezeEffects == 1;
+                        const auto* camera = frozen ? black::Camera::Get() : nullptr;
+                        Trails.Sample(display->View.WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
+                    }
+                    const auto size = surface.Begin();
+                    if (!size.Width || !size.Height)
+                        return;
+                    Panes = &effects->Windows;
+                    EffectView(*display, graphics::Glass, size, GlassFailed);
+                    Panes = nullptr;
+                    SparkProjection = display->View.ViewToClip;
+                    if (effects->Sparks.Emitters)
+                        Emitters = { effects->Sparks.Emitters.Get(), effects->Sparks.Count };
+                    EffectView(*display, graphics::Sparks, size, SparksFailed);
+                    Emitters = {};
+                    Shots = &effects->Streaks;
+                    EffectView(*display, graphics::Tracers, size, TracersFailed);
+                    Shots = nullptr;
+                    Emissions(surface, *display, *effects, producer);
+                });
+                TracerBatch::Consume(effects->Streaks);
+                ParticleBatch::Consume(*List::Current, false);
+                // These independent effects run after the glow. Their camera update must also run on skipped frames.
+                black::CameraBlur::Draw(GPointer<black::CameraBlur>::Of(&effects->Blur));
+                black::EffectQuad::Draw(GPointer<black::EffectQuad>::Of(&effects->Quad));
             });
         }
 
-        /// @param device Frame recorder synchronized with presentation.
         /// @return Whether the scene can retain projectile endpoints from creation to expiry.
-        bool BindTracers(host::d3d::Direct3D& device)
+        bool BindTracers()
         {
             using List = black::Tracers;
-            if (!List::Initialize || !List::Build || !List::Advance || !List::Draw || !List::Primary || !List::Secondary || !List::Laser ||
+            if (!List::Initialize || !List::Build || !List::Advance || !List::Primary || !List::Secondary || !List::Laser ||
                 !black::SceneEffects::Current || !black::Resources::FindTexture)
                 return false;
             return Hooks.HookFunction(List::Initialize, [this](auto&, GPointer<List> list)
@@ -407,27 +491,6 @@ namespace foundry::display
             }) && Hooks.HookFunction(List::Advance, [](auto&, GPointer<List> list)
             {
                 TracerBatch::Advance(*list);
-            }) && Hooks.HookFunction(List::Draw, [this, &device](auto&, GPointer<List> list)
-            {
-                const auto* display = black::Display::Get();
-                if (display)
-                {
-                    device.RecordFrame([&](auto& surface)
-                    {
-                        const auto size = surface.Begin();
-                        if (!size.Width || !size.Height)
-                            return;
-                        Shots = list.Get();
-                        const auto result = Composition.Render(SceneView(*display, graphics::Tracers.Value, size), false);
-                        Shots = nullptr;
-                        if (!result && !TracersFailed)
-                        {
-                            Logger::Warn("graphics: tracers unavailable ({})", static_cast<unsigned>(result.error()));
-                            TracersFailed = true;
-                        }
-                    });
-                }
-                TracerBatch::Consume(*list);
             });
         }
 
@@ -666,17 +729,14 @@ namespace foundry::display
             }
         }
 
-        /// @param surface Current frame.
+        /// @param frame Admitted picture index.
+        /// @param size Active raster extent.
         /// @param display Active camera and visible lists.
         /// @param list Title entries for this pass.
         /// @param layer Persistent view state.
-        void Render(render::FrameSurface& surface, const black::Display& display, const black::DrawList& list, Layer& layer)
+        void Render(std::uint32_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer)
         {
-            const auto frame = surface.GetSubmittedFrames();
-            if (frame == layer.LastFrame)
-                return;
-            const auto size = surface.Begin();
-            if (!size.Width || !size.Height)
+            if (frame == layer.LastFrame || !size.Width || !size.Height)
                 return;
             auto view = SceneView(display, layer.ID.Value, size, frame != layer.LastFrame + 1);
             view.Fog = Fog;
@@ -758,6 +818,7 @@ namespace foundry::display
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
+        data.Glow.SetShaders(fragment("GlowDepth.frag.spv"), fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
@@ -819,7 +880,7 @@ namespace foundry::display
             }
             device->RecordFrame([&](auto& surface)
             {
-                state->Render(surface, *display, *list, *layer);
+                state->Render(surface.GetSubmittedFrames(), surface.Begin(), *display, *list, *layer);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
@@ -902,36 +963,6 @@ namespace foundry::display
             *Sky::Overcast = nullptr;
         }))
             Logger::Warn("graphics: sky routines unavailable");
-        if (!data.Hooks.HookFunction(black::SparkSystem::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::SparkSystem> system)
-        {
-            const auto* display = black::Display::Get();
-            const auto* world = black::World::Get();
-            const auto* game = black::Game::Get();
-            if (!display || !world || !game)
-                return;
-            device->RecordFrame([&](auto& surface)
-            {
-                const bool frozen = game->Paused || game->Stalled || game->FreezeEffects == 1;
-                const auto* camera = frozen ? black::Camera::Get() : nullptr;
-                state->Trails.Sample(display->View.WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
-                const auto size = surface.Begin();
-                if (!size.Width || !size.Height)
-                    return;
-                state->SparkProjection = display->View.ViewToClip;
-                if (system->Emitters)
-                    state->Emitters = { system->Emitters.Get(), system->Count };
-                auto view = SceneView(*display, graphics::Sparks.Value, size, false);
-                view.Fog = state->Fog;
-                const auto result = state->Composition.Render(view, false);
-                state->Emitters = {};
-                if (!result && !state->SparksFailed)
-                {
-                    Logger::Warn("graphics: spark pass unavailable ({})", static_cast<unsigned>(result.error()));
-                    state->SparksFailed = true;
-                }
-            });
-        }))
-            Logger::Warn("graphics: spark routine unavailable");
         using black::ShadowList;
         if (!ShadowList::Draw || !ShadowList::Visit || !ShadowList::Query || !ShadowList::TextureName || !black::Resources::FindTexture ||
             !data.Sphere.Reserve(*session.Runner.Machine, sizeof(std::array<float, 4>)) ||
@@ -962,50 +993,15 @@ namespace foundry::display
             return true;
         }))
             Logger::Warn("graphics: contact shadow routines unavailable");
-        // USA 0x178C20 switches targets around list three. Use scene depth directly at the active resolution.
-        if (!black::LightVolume::Draw || !data.Hooks.HookFunction(black::LightVolume::Draw, [this, device = session.Direct3D](auto&, GPointer<void>, GPointer<void>)
-        {
-            const auto* display = black::Display::Get();
-            if (!display)
-                return;
-            device->RecordFrame([&](auto& surface)
-            {
-                state->Render(surface, *display, display->SceneLists[3], state->Volumes);
-            });
-        }))
-            Logger::Warn("graphics: light volume routine unavailable");
-        if (!black::Glass::Draw || !data.Hooks.HookFunction(black::Glass::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::Glass> list)
-        {
-            const auto* display = black::Display::Get();
-            if (!display || !list)
-                return;
-            device->RecordFrame([&](auto& surface)
-            {
-                const auto size = surface.Begin();
-                if (!size.Width || !size.Height)
-                    return;
-                state->Panes = list.Get();
-                auto view = SceneView(*display, graphics::Glass.Value, size);
-                view.Fog = state->Fog;
-                const auto result = state->Composition.Render(view, false);
-                state->Panes = nullptr;
-                if (!result && !state->GlassFailed)
-                {
-                    Logger::Warn("graphics: glass unavailable ({})", static_cast<unsigned>(result.error()));
-                    state->GlassFailed = true;
-                }
-            });
-        }))
-            Logger::Warn("graphics: glass routine unavailable");
         if (!data.BindDecals(*session.Direct3D))
             Logger::Warn("graphics: impact decal routines unavailable");
-        if (!data.BindTracers(*session.Direct3D))
+        if (!data.BindTracers())
             Logger::Warn("graphics: tracer routines unavailable");
-        if (!data.BindParticles(*session.Direct3D))
-            Logger::Warn("graphics: particle routine unavailable");
+        if (!data.BindEffects(*session.Direct3D, *this))
+            Logger::Warn("graphics: scene effects unavailable");
         if (!data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
-        constexpr std::array Views = { graphics::ScreenTint, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -1022,7 +1018,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::ScreenTint.Value || view.ID == graphics::Particles.Value || view.ID == graphics::ParticleGlow.Value || view.ID == graphics::ParticleHalo.Value || view.ID == graphics::SecondaryParticles.Value || view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes)
@@ -1128,13 +1124,20 @@ namespace foundry::display
             }
             return;
         }
-        if (view.ID == graphics::Particles.Value || view.ID == graphics::SecondaryParticles.Value)
+        if (view.ID == graphics::Particles.Value || view.ID == graphics::ParticleGlow.Value || view.ID == graphics::ParticleHalo.Value || view.ID == graphics::SecondaryParticles.Value)
         {
             using List = black::ParticleQueues;
             const auto* display = black::Display::Get();
             if (!display || !display->ParticleCamera || !List::Current || !List::Time)
                 return;
-            const auto count = data.Sprites.Record(data.Images, *List::Current, view.ID == graphics::SecondaryParticles.Value, *List::Time, *display->ParticleCamera, display->View.WorldToView, view, data.Particles);
+            std::size_t index = 0;
+            if (view.ID == graphics::ParticleGlow.Value)
+                index = 1;
+            else if (view.ID == graphics::ParticleHalo.Value)
+                index = 2;
+            else if (view.ID == graphics::SecondaryParticles.Value)
+                index = 3;
+            const auto count = data.Sprites.RecordList(data.Images, *List::Current, index, *List::Time, *display->ParticleCamera, display->View.WorldToView, view, data.Particles);
             if (count && !data.ParticlesReported)
             {
                 Logger::Info("graphics: recorded {} live particles", count);

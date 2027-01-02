@@ -51,6 +51,12 @@ namespace foundry::host::render
             filterVertex = vertex;
         }
 
+        /// @return Borrowed full-screen triangle program for passes targeting custom attachments.
+        ShaderHandle GetFilterVertex() const noexcept
+        {
+            return filterVertex;
+        }
+
         /// Replace scene colour with a full-screen pass, retaining scene depth for subsequent draws.
         /// @param fragment Program writing every pixel. Set 0 binding 2 samples the previous scene colour.
         /// @param parameters Fragment block at set 1 binding 1, copied during recording.

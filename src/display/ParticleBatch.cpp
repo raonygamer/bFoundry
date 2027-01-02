@@ -62,6 +62,19 @@ namespace foundry::display
 
     std::size_t ParticleBatch::Record(MaterialImages& images, const black::ParticleQueues& queues, bool secondary, float now, const black::ParticleView& camera, const graphics::Projection& eye, const graphics::View& view, const host::render::DrawCall& draw)
     {
+        std::size_t total = 0;
+        for (std::size_t i = secondary ? 3 : 0; i < (secondary ? 4 : 3); ++i)
+            total += RecordList(images, queues, i, now, camera, eye, view, draw);
+        return total;
+    }
+
+    std::size_t ParticleBatch::RecordList(MaterialImages& images, const black::ParticleQueues& queues, std::size_t index, float now, const black::ParticleView& camera, const graphics::Projection& eye, const graphics::View& view, const host::render::DrawCall& draw)
+    {
+        if (index >= queues.Groups.size())
+            return 0;
+        const auto count = queues.Counts[index];
+        if (count <= 0 || static_cast<std::size_t>(count) > queues.Groups[index].size())
+            return 0;
         using namespace host::render;
         if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader || !(camera.Scale[0] > 0.f))
             return 0;
@@ -93,42 +106,36 @@ namespace foundry::display
             used = 0;
         };
 
-        for (std::size_t i = secondary ? 3 : 0; i < (secondary ? 4 : 3); ++i)
+        for (const auto group : std::span(queues.Groups[index]).first(count))
         {
-            const auto count = queues.Counts[i];
-            if (count <= 0 || static_cast<std::size_t>(count) > queues.Groups[i].size())
+            if (!group || !group->Style)
                 continue;
-            for (const auto group : std::span(queues.Groups[i]).first(count))
+            const auto& style = *group->Style;
+            if (style.Mode > 7 || style.Blend > 2 || !(style.Lifetime > 0.f))
+                continue;
+            bool bound = false;
+            for (auto block = group->Head; block; block = block->Next)
             {
-                if (!group || !group->Style)
+                if (!block->Seeds)
                     continue;
-                const auto& style = *group->Style;
-                if (style.Mode > 7 || style.Blend > 2 || !(style.Lifetime > 0.f))
-                    continue;
-                bool bound = false;
-                for (auto block = group->Head; block; block = block->Next)
+                for (const auto& seed : std::span(block->Seeds.Get(), block->Count))
                 {
-                    if (!block->Seeds)
+                    const float age = now - seed.Origin[3];
+                    if (!(age > 0.f && age < style.Lifetime))
                         continue;
-                    for (const auto& seed : std::span(block->Seeds.Get(), block->Count))
+                    if (!bound)
                     {
-                        const float age = now - seed.Origin[3];
-                        if (!(age > 0.f && age < style.Lifetime))
-                            continue;
-                        if (!bound)
-                        {
-                            Prepare(style, camera, eye, distanceScale);
-                            SetSurfaceState(call, static_cast<std::uint8_t>(0x10 | (2U << style.Blend) | (~style.Flags & 1)));
-                            call.Textures[0] = images.Bind(style.Texture);
-                            bound = true;
-                        }
-                        page.Seeds[used] = seed;
-                        if (++used == page.Seeds.size())
-                            flush();
+                        Prepare(style, camera, eye, distanceScale);
+                        SetSurfaceState(call, static_cast<std::uint8_t>(0x10 | (2U << style.Blend) | (~style.Flags & 1)));
+                        call.Textures[0] = images.Bind(style.Texture);
+                        bound = true;
                     }
+                    page.Seeds[used] = seed;
+                    if (++used == page.Seeds.size())
+                        flush();
                 }
-                flush();
             }
+            flush();
         }
         return total;
     }

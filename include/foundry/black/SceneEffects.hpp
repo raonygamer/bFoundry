@@ -2,7 +2,9 @@
 
 #include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Glass.hpp>
 #include <foundry/black/Muzzle.hpp>
+#include <foundry/black/Sparks.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -201,12 +203,39 @@ namespace black
     static_assert(sizeof(PlacedEffect) == 0x130 && offsetof(PlacedEffect, Effect) == 0xB0);
     static_assert(sizeof(UnitEffects) == 8 && offsetof(UnitEffects, Count) == 4);
 
+    /// Camera-dependent effect updated at USA 0x168A30.
+    struct CameraBlur
+    {
+        std::array<float, 4> Direction;  ///< Most recent camera sample.
+        std::array<float, 4> Projection; ///< Screen coordinates at 0x173D66.
+        float Intensity;                 ///< Effect enabled above 1/128 at 0x173C4E.
+
+        /// USA 0x177D34 passes the state in ECX. Plain ret at 0x175B7F.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<CameraBlur>>)>::Resolved Draw;
+    };
+
+    /// Textured effect after camera blur at USA 0x178CE6.
+    struct EffectQuad
+    {
+        foundry::Padding<0xC9> Unknown0; ///< Geometry, emitter and texture selection.
+        std::int8_t Index;               ///< First three variants draw at USA 0x16B1F9.
+        foundry::Padding<6> UnknownCA;   ///< End of the effect.
+
+        /// USA 0x16B1E0 reads the effect from ESI and returns without stack arguments.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<EffectQuad>>)>::Resolved Draw;
+    };
+
     /// Scene effects passed to the drawing routine at USA 0x178C80.
     struct SceneEffects
     {
-        foundry::Padding<0x4E2C0> Unknown0;                                     ///< Particle pools.
+        foundry::Padding<0x2D020> Unknown0;                                     ///< Particle pools.
+        SparkSystem Sparks;                                                     ///< Trail emitters at USA 0x178C93.
+        foundry::Padding<0x4E1F0 - 0x2D020 - sizeof(SparkSystem)> Unknown33030; ///< Other effects.
+        EffectQuad Quad;                                                        ///< Final textured quad.
         Tracers Streaks;                                                        ///< Tracer list at 0x1DC4EB.
-        foundry::Padding<0x65690 - 0x4E2C0 - sizeof(Tracers)> Unknown506C0;     ///< Other effects.
+        foundry::Padding<0x53EA0 - 0x506C0> Unknown506C0;                       ///< Other effects.
+        Glass Windows;                                                          ///< Breakable panes at USA 0x178C88.
+        foundry::Padding<0x65690 - 0x53EA0 - sizeof(Glass)> Unknown65664;       ///< Target selection.
         FireEffects Fire;                                                       ///< Muzzle effects at 0x1DB8FD.
         foundry::Padding<0x82B10 - 0x65690 - sizeof(FireEffects)> Unknown68AEA; ///< Transient particle storage.
         std::array<UnitEffects, 2> Units;                                       ///< Placements registered at 0x1EB66A and updated at 0x17810D.
@@ -217,6 +246,12 @@ namespace black
         std::uint32_t ScreenEffect;                                             ///< Mode of the screen effect at 0x830A0.
 
         std::uint32_t Previous; ///< Previous effect mode.
+
+        foundry::Padding<4> Unknown830DC; ///< Alignment before the camera history.
+        CameraBlur Blur;                  ///< Camera-dependent blur at USA 0x177D28.
+
+        /// Main scene effect submission at USA 0x1EEAFC. Returns with ret 4 at 0x178CEF.
+        FOUNDRY_API static GFunction<void(GPointer<SceneEffects>)>::Resolved Draw;
 
         /// Scene effects selected by the level (0x13279C).
         FOUNDRY_API static GPointer<GPointer<SceneEffects>>::Resolved Current;
@@ -233,6 +268,8 @@ namespace black
     };
 
     static_assert(offsetof(EffectSource, Frame) == 0x70 && offsetof(FireEffects, Count) == 0x3458);
+    static_assert(offsetof(SceneEffects, Sparks) == 0x2D020 && offsetof(SceneEffects, Quad) == 0x4E1F0);
+    static_assert(offsetof(SceneEffects, Windows) == 0x53EA0 && offsetof(SceneEffects, Blur) == 0x830E0);
     static_assert(offsetof(SceneEffects, Streaks) == 0x4E2C0 && offsetof(SceneEffects, Fire) == 0x65690);
     static_assert(offsetof(SceneEffects, Units) == 0x82B10);
     static_assert(offsetof(SceneEffects, Colour) == 0x830A0 && offsetof(SceneEffects, ScreenEffect) == 0x830D4 && offsetof(SceneEffects, Previous) == 0x830D8);
