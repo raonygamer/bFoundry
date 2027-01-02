@@ -223,7 +223,7 @@ namespace foundry::display
         auto& pipeline = call.Pipeline;
         pipeline.VertexShader = vertexShader;
         pipeline.FragmentShader = fragmentShader;
-        pipeline.ColorFormat = Format::BGRA8;
+        pipeline.ColorFormat = surface.GetColorFormat();
         pipeline.PrimitiveTopology = mode.Type;
         pipeline.Blend = Blend(state);
         pipeline.AttributeCount = 3;

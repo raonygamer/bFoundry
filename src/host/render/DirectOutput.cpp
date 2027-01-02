@@ -116,7 +116,7 @@ namespace foundry::host::render
             output.Image = picture->Image;
         }
 
-        const PassInfo surface = { .Frame = device.frameIndex, .Color = output.Target, .Depth = {}, .Size = output.Size };
+        const PassInfo surface = { .Frame = device.frameIndex, .Color = output.Target, .Depth = {}, .Material = {}, .Size = output.Size, .ColorFormat = Format::BGRA8 };
         device.BeginPass(surface);
         device.Clear(surface, { .Color = true, .Area = { 0, 0, output.Size.Width, output.Size.Height } });
         // Composite from the completed colour pass, never from a partially written title
@@ -148,7 +148,7 @@ namespace foundry::host::render
             device.Draw(surface, call);
         }
         device.EndPass(surface);
-        PresentInfo present = { .Frame = device.frameIndex, .Source = output.Target, .Size = output.Size, .VerticalSync = verticalSync.load(std::memory_order_relaxed) };
+        PresentInfo present = { .Frame = device.frameIndex, .Source = output.Target, .Size = output.Size, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Curve = {} };
         EncodeHDR(device, present, Encoding(device));
         device.Present(present);
         device.frameIndex++;

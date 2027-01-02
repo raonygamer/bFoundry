@@ -65,17 +65,18 @@ namespace foundry::display
         /// @param extra Optional low-frequency halo.
         void Draw(host::render::ShaderHandle shader, host::render::TargetHandle source, const std::array<float, 4>& parameters, host::render::BlendState blend = {}, host::render::TargetHandle extra = {});
 
-        host::render::Renderer& recorder;       ///< Shared recording device.
-        host::render::ShaderHandle vertex;      ///< Borrowed full-screen triangle.
-        host::render::ShaderHandle depthShader; ///< Borrowed depth resampling program.
-        host::render::ShaderHandle blurShader;  ///< Three-tap filter.
-        host::render::ShaderHandle scaleShader; ///< Composite and screen blur.
-        host::render::Extent size;              ///< Scene resolution for this allocation.
-        host::render::TargetHandle sceneDepth;  ///< Borrowed until composition.
-        Layer glow;                             ///< Quarter-resolution light and particle target.
-        Layer halo;                             ///< Optional eighth-resolution particle target.
-        host::render::TargetHandle history;     ///< Last accumulated picture.
-        bool fresh = true;                      ///< Overwrite history on the next resolve.
-        bool wide = false;                      ///< This picture includes the halo layer.
+        host::render::Renderer& recorder;                                 ///< Shared recording device.
+        host::render::ShaderHandle vertex;                                ///< Borrowed full-screen triangle.
+        host::render::ShaderHandle depthShader;                           ///< Borrowed depth resampling program.
+        host::render::ShaderHandle blurShader;                            ///< Three-tap filter.
+        host::render::ShaderHandle scaleShader;                           ///< Composite and screen blur.
+        host::render::Format colorFormat = host::render::Format::Unknown; ///< Storage shared with the scene.
+        host::render::Extent size;                                        ///< Scene resolution for this allocation.
+        host::render::TargetHandle sceneDepth;                            ///< Borrowed until composition.
+        Layer glow;                                                       ///< Quarter-resolution light and particle target.
+        Layer halo;                                                       ///< Optional eighth-resolution particle target.
+        host::render::TargetHandle history;                               ///< Last accumulated picture.
+        bool fresh = true;                                                ///< Overwrite history on the next resolve.
+        bool wide = false;                                                ///< This picture includes the halo layer.
     };
 }

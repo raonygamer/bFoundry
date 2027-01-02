@@ -39,6 +39,19 @@ namespace foundry::host::render
             height.store(pixels, std::memory_order_relaxed);
         }
 
+        /// @param enabled Request 16-bit colour when supported. Takes effect on the next new picture.
+        /// @note May be called from the window thread.
+        void SetDeepColor(bool enabled) noexcept
+        {
+            deepColor.store(enabled, std::memory_order_relaxed);
+        }
+
+        /// @return Colour storage of the current picture. Read on the recording thread after Begin or BeginInterface.
+        Format GetColorFormat() const noexcept
+        {
+            return colorFormat;
+        }
+
         /// @param pixels Drawable window extent before fitting the picture. Zero keeps the scene resolution.
         /// @note May be called by the window thread.
         void SetOutputSize(Extent pixels) noexcept
@@ -178,6 +191,8 @@ namespace foundry::host::render
         /// @return True when the recorder reserved space for this frame.
         bool Admit();
         Renderer& renderer;                       ///< Recording destination.
+        std::atomic<bool> deepColor = false;      ///< Request sampled on the first draw of a new picture.
+        Format colorFormat = Format::BGRA8;       ///< Storage retained across repeat presentations.
         std::atomic<std::uint32_t> height = 0;    ///< Requested height sampled once per frame.
         std::atomic<std::uint32_t> submitted = 0; ///< Frame boundaries published to title pool owners.
         DisplayCurve curve;                       ///< Current display settings on the recording thread.

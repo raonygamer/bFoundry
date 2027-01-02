@@ -337,6 +337,7 @@ namespace foundry::graphics
         uniforms.PreviousClip = data.Previous[view];
         auto& draws = data.Draws;
         auto call = state;
+        call.Pipeline.ColorFormat = data.Recorder.GetCurrentPass()->ColorFormat;
         call.VertexStorage = data.Table;
         while (!sections.empty())
         {

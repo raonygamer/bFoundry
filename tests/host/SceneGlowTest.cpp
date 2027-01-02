@@ -14,6 +14,7 @@ namespace foundry::host::tests
         /// Observe target lifetime and filtering on the playback thread.
         struct GlowRecorder final : render::NullRenderer
         {
+            using NullRenderer::NullRenderer;
             std::size_t Created = 0;                   ///< Includes the main colour and depth.
             std::size_t Retired = 0;                   ///< All targets retired after the surface leaves scope.
             bool Feedback = false;                     ///< Detected a read of the current output.
@@ -61,7 +62,7 @@ namespace foundry::host::tests
         {
             for (bool threaded : { false, true })
             {
-                auto device = std::make_unique<GlowRecorder>();
+                auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
                 const auto& log = *device;
                 render::Renderer renderer(std::move(device), threaded);
                 {
@@ -71,13 +72,15 @@ namespace foundry::host::tests
                     RUNNER_CHECK(!glow.Begin(surface).Width);
                     surface.SetDepthShader({ 2 });
                     glow.SetShaders({ 3 }, { 4 });
-                    for (unsigned i = 0; i < 4; ++i)
+                    for (unsigned i = 0; i < 5; ++i)
                     {
+                        surface.SetDeepColor(i == 4);
                         if (i == 3)
                             surface.SetHeight(210);
                         const auto size = surface.Begin();
                         const auto main = *renderer.GetCurrentPass();
                         const auto quarter = glow.Begin(surface);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->ColorFormat == (i == 4 ? render::Format::RGBA16 : render::Format::BGRA8));
                         RUNNER_CHECK(quarter.Width == size.Width / 4 && quarter.Height == size.Height / 4);
                         RUNNER_CHECK(renderer.GetCurrentPass()->Depth != main.Depth);
                         if (i == 1)
@@ -96,11 +99,12 @@ namespace foundry::host::tests
                     }
                 }
                 renderer.Finish();
-                RUNNER_CHECK(!log.Feedback && log.Created == 15 && log.Retired == log.Created);
-                RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, true, false, false }));
-                RUNNER_CHECK(log.Halos == std::vector<bool>({ false, true, false, false }));
+                RUNNER_CHECK(!log.Feedback && log.Created == 20 && log.Retired == log.Created);
+                RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, true, false, false, false }));
+                RUNNER_CHECK(log.Halos == std::vector<bool>({ false, true, false, false, false }));
                 RUNNER_CHECK(log.History.at(0) == log.History.at(2) && log.History.at(2) != log.History.at(3));
-                RUNNER_CHECK(log.Depths.size() == 5 && log.Depths.at(0) == log.Depths.at(3) && log.Depths.at(3) != log.Depths.at(4));
+                RUNNER_CHECK(log.Depths.size() == 6 && log.Depths.at(0) == log.Depths.at(3) && log.Depths.at(3) != log.Depths.at(4));
+                RUNNER_CHECK(log.History.at(3) != log.History.at(4) && log.Depths.at(4) == log.Depths.at(5));
                 RUNNER_CHECK(log.Weights == std::vector<float>({ 0.75f }));
             }
         });

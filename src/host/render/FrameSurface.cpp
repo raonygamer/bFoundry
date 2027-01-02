@@ -40,7 +40,7 @@ namespace foundry::host::render
             targets.Size = requested;
         }
         if (!targets.Color)
-            targets.Color = renderer.CreateTarget({ requested, Format::BGRA8 });
+            targets.Color = renderer.CreateTarget({ requested, colorFormat });
         return bool(targets.Color);
     }
 
@@ -60,7 +60,20 @@ namespace foundry::host::render
     {
         if (!Admit())
             return {};
-        const auto limit = std::max(1u, renderer.GetCapabilities().MaxTargetSize);
+        const auto& capabilities = renderer.GetCapabilities();
+        const auto format = deepColor.load(std::memory_order_relaxed) ? capabilities.TitleColor : Format::BGRA8;
+        if (colorFormat != format)
+        {
+            for (auto* targets : { &scene, &foreground })
+            {
+                renderer.DestroyTarget(targets->Alternate);
+                renderer.DestroyTarget(targets->Color);
+                targets->Alternate = {};
+                targets->Color = {};
+            }
+            colorFormat = format;
+        }
+        const auto limit = std::max(1u, capabilities.MaxTargetSize);
         const auto wanted = height.load(std::memory_order_relaxed);
         const auto ratio = renderer.GetDisplayAspect();
         const float aspect = std::isfinite(ratio) && ratio > 0 ? ratio : float(Canvas.Width) / Canvas.Height;
@@ -131,7 +144,7 @@ namespace foundry::host::render
         constexpr std::array<NativeVertex, 3> Triangle = { { { 0, 0, 0, 0 }, { 2.f * Canvas.Width, 0, 2, 0 }, { 0, 2.f * Canvas.Height, 0, 2 } } };
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Unknown, fitted, Canvas, { 0, 0, fitted.Width, fitted.Height }, Triangle, {});
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, colorFormat, Format::Unknown, fitted, Canvas, { 0, 0, fitted.Width, fitted.Height }, Triangle, {});
         call.Pipeline.Blend = {};
         call.Textures[0].Target = scene.Color;
         renderer.Draw(call);
@@ -166,14 +179,14 @@ namespace foundry::host::render
                 return false;
         if (!alternate)
         {
-            alternate = renderer.CreateTarget({ size, Format::BGRA8 });
+            alternate = renderer.CreateTarget({ size, colorFormat });
             if (!alternate)
                 return false;
         }
 
         call.Pipeline.VertexShader = filterVertex;
         call.Pipeline.FragmentShader = fragment;
-        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.ColorFormat = colorFormat;
         call.Pipeline.DepthFormat = depth ? Format::Depth24Stencil8 : Format::Unknown;
         call.State.Viewport = call.State.Scissor = { 0, 0, size.Width, size.Height };
         call.FragmentUniforms = parameters;
@@ -191,7 +204,7 @@ namespace foundry::host::render
         if (!active && (!repeat || !current->Color))
             Begin();
         if (Admit())
-            renderer.Present(current->Color, current->Size, Format::BGRA8, !repeat, {}, curve);
+            renderer.Present(current->Color, current->Size, colorFormat, !repeat, {}, curve);
         else
             skipped.fetch_add(1, std::memory_order_relaxed);
         active = false;
@@ -291,7 +304,7 @@ namespace foundry::host::render
             return;
         DrawCall call;
         std::array<float, 4> mapping;
-        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, depth ? Format::Depth24Stencil8 : Format::Unknown, target, Canvas, scissor, triangles, texture);
+        PrepareNativeDraw(call, mapping, imageVertex, imageFragment, colorFormat, depth ? Format::Depth24Stencil8 : Format::Unknown, target, Canvas, scissor, triangles, texture);
         call.State.DepthTest = depthMode != NativeDepth::Overlay;
         call.State.DepthWrite = depthMode == NativeDepth::Write;
         renderer.Draw(call);

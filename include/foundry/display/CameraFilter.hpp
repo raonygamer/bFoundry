@@ -33,11 +33,12 @@ namespace foundry::display
         bool Record(host::render::FrameSurface& surface, const std::array<float, 4>& projection, float intensity, std::array<float, 2> bounds = { 0, 1 });
 
     private:
-        host::render::Renderer& recorder;       ///< Owner of the device handles.
-        host::render::ShaderHandle coordinates; ///< Projection shader.
-        host::render::ShaderHandle reduction;   ///< Half-resolution program.
-        host::render::ShaderHandle composition; ///< Return to the scene.
-        host::render::TargetHandle reduced;     ///< Colour reused between passes.
-        host::render::Extent size;              ///< Allocated half-resolution dimensions.
+        host::render::Renderer& recorder;                                 ///< Owner of the device handles.
+        host::render::ShaderHandle coordinates;                           ///< Projection shader.
+        host::render::ShaderHandle reduction;                             ///< Half-resolution program.
+        host::render::ShaderHandle composition;                           ///< Return to the scene.
+        host::render::TargetHandle reduced;                               ///< Colour reused between passes.
+        host::render::Format colorFormat = host::render::Format::Unknown; ///< Storage shared with the scene.
+        host::render::Extent size;                                        ///< Allocated half-resolution dimensions.
     };
 }

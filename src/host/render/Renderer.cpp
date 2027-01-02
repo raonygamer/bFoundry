@@ -114,6 +114,7 @@ namespace foundry::host::render
     TargetHandle Renderer::CreateTarget(const TargetDescription& description)
     {
         const auto target = ReserveTarget();
+        targetFormats.emplace(target.Value, description.PixelFormat);
         Record(CreateTargetCommand{ target, description });
         return target;
     }
@@ -122,6 +123,7 @@ namespace foundry::host::render
     {
         if (target)
         {
+            targetFormats.erase(target.Value);
             Record(DestroyTargetCommand{ target });
         }
     }
@@ -272,6 +274,7 @@ namespace foundry::host::render
         {
             BeginFrame();
         }
+        const auto format = targetFormats.find(color.Value);
         pass = PassInfo{
             .Frame = frame.Index,
             .Index = passCount++,
@@ -279,6 +282,7 @@ namespace foundry::host::render
             .Depth = depth,
             .Material = color && depth ? MaterialOf(depth) : TargetHandle{},
             .Size = size,
+            .ColorFormat = format == targetFormats.end() ? Format::Unknown : format->second,
             .BackBuffer = backBuffer,
             .Sample = sample,
         };
@@ -339,14 +343,24 @@ namespace foundry::host::render
         {
             return;
         }
+        const auto format = pass->ColorFormat;
         if (!threaded)
         {
+            if (format != Format::Unknown && call.Pipeline.ColorFormat != format)
+            {
+                auto resolved = call;
+                resolved.Pipeline.ColorFormat = format;
+                Play(resolved, indexed);
+                return;
+            }
             Play(call, indexed);
             return;
         }
         // The draw keeps what it reads in the batch: the title may change its memory, and
         // the NV2A layer its own buffers, before the render thread gets to it.
         DrawCall& recorded = batch->Draws.emplace_back(call);
+        if (format != Format::Unknown)
+            recorded.Pipeline.ColorFormat = format;
         for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
         {
             recorded.Vertices[i] = call.VertexBuffers[i].Buffer ? std::span<const std::byte>{} : Copy(call.Vertices[i]);
@@ -476,7 +490,7 @@ namespace foundry::host::render
             .V = AddressMode::ClampToEdge,
             .W = AddressMode::ClampToEdge,
         };
-        const PassInfo filterPass = { .Frame = present.Frame, .Index = UINT32_MAX, .Color = filterTarget, .Depth = {}, .Size = present.Size };
+        const PassInfo filterPass = { .Frame = present.Frame, .Index = UINT32_MAX, .Color = filterTarget, .Depth = {}, .Material = {}, .Size = present.Size, .ColorFormat = format };
         implementation.BeginPass(filterPass);
         implementation.Draw(filterPass, call);
         implementation.EndPass(filterPass);
@@ -542,7 +556,7 @@ namespace foundry::host::render
             .V = AddressMode::ClampToEdge,
             .W = AddressMode::ClampToEdge,
         };
-        const PassInfo encoderPass = { .Frame = present.Frame, .Index = UINT32_MAX, .Color = encoderTarget, .Depth = {}, .Size = present.Size };
+        const PassInfo encoderPass = { .Frame = present.Frame, .Index = UINT32_MAX, .Color = encoderTarget, .Depth = {}, .Material = {}, .Size = present.Size, .ColorFormat = Format::RGB10A2 };
         implementation.BeginPass(encoderPass);
         implementation.Draw(encoderPass, call);
         implementation.EndPass(encoderPass);

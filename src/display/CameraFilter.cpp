@@ -42,14 +42,15 @@ namespace foundry::display
         if (!full.Width)
             return false;
         const Extent requested = { std::max(1u, full.Width / 2), std::max(1u, full.Height / 2) };
-        if (requested != size)
+        if (requested != size || colorFormat != surface.GetColorFormat())
         {
             recorder.DestroyTarget(reduced);
             reduced = {};
             size = requested;
+            colorFormat = surface.GetColorFormat();
         }
         if (!reduced)
-            reduced = recorder.CreateTarget({ size, Format::BGRA8 });
+            reduced = recorder.CreateTarget({ size, colorFormat });
         if (!reduced)
             return false;
 
@@ -59,7 +60,7 @@ namespace foundry::display
         DrawCall call;
         call.Pipeline.VertexShader = coordinates;
         call.Pipeline.FragmentShader = reduction;
-        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.ColorFormat = colorFormat;
         call.Pipeline.DepthFormat = Format::Unknown;
         call.State.Viewport = call.State.Scissor = { 0, 0, size.Width, size.Height };
         call.VertexUniforms = { std::as_bytes(std::span(parameters)) };

@@ -20,6 +20,7 @@ namespace foundry::host::tests
         /// Observe commands at playback without any native graphics device.
         struct SurfaceRecorder final : render::NullRenderer
         {
+            using NullRenderer::NullRenderer;
             std::vector<std::array<float, 8>> Tints;        ///< Filter uniforms at playback.
             std::vector<render::TargetHandle> Sources;      ///< Scene source for each filter.
             std::vector<render::DisplayCurve> Curves;       ///< Transform captured by each output draw.
@@ -61,7 +62,7 @@ namespace foundry::host::tests
             /// @param call Shared native draw state.
             void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch&) override
             {
-                if (bool(pass.Depth) != (call.Pipeline.DepthFormat != render::Format::Unknown))
+                if (pass.ColorFormat != call.Pipeline.ColorFormat || bool(pass.Depth) != (call.Pipeline.DepthFormat != render::Format::Unknown))
                     FormatMismatch = true;
                 if (call.State.DepthWrite && call.Pipeline.Blend.WriteMask == 0 && call.Textures[0].Sampler.Minify == render::Filter::Nearest)
                     ScaledDepths.push_back(call.Textures[0].Target);
@@ -335,6 +336,59 @@ namespace foundry::host::tests
                 RUNNER_CHECK(log.ScaledDepths == std::vector{ sceneDepth } && !log.FormatMismatch);
                 RUNNER_CHECK(log.Draws.size() == 6 && log.Images.at(1) && log.Images.at(4));
                 RUNNER_CHECK(log.Draws.at(4).Scissor.Width == 400 && log.Draws.at(4).Scissor.Height == 225);
+            }
+        });
+
+        /// Precision changes must leave a repeated picture intact and preserve compatible depth storage.
+        const TestCase Precision("Picture precision follows capability and changes only on new frames", []
+        {
+            using render::Format;
+            for (bool threaded : { false, true })
+            {
+                for (const auto best : { Format::BGRA8, Format::RGBA16 })
+                {
+                    auto backend = std::make_unique<SurfaceRecorder>(best);
+                    const auto& log = *backend;
+                    render::Renderer renderer(std::move(backend), threaded);
+                    {
+                        render::FrameSurface surface(renderer);
+                        surface.SetOutputSize({ 800, 600 });
+                        surface.SetImageShaders({ 1 }, { 2 });
+                        surface.SetFilterVertex({ 3 });
+                        surface.SetDepthShader({ 4 });
+                        surface.SetDeepColor(true);
+                        RUNNER_CHECK(surface.Begin().Width);
+                        const auto start = *renderer.GetCurrentPass();
+                        RUNNER_CHECK(start.ColorFormat == best);
+                        surface.SetDeepColor(false);
+                        RUNNER_CHECK(surface.ApplyFilter({ 5 }));
+                        RUNNER_CHECK(renderer.GetCurrentPass()->ColorFormat == best);
+                        RUNNER_CHECK(surface.BeginInterface().Width == 800);
+                        RUNNER_CHECK(surface.Begin().Width == 800);
+                        RUNNER_CHECK(surface.GetColorFormat() == best && renderer.GetCurrentPass()->ColorFormat == best);
+                        render::DrawCall draw;
+                        draw.Count = 3;
+                        draw.Pipeline.ColorFormat = Format::BGRA8;
+                        draw.Pipeline.DepthFormat = Format::Depth24Stencil8;
+                        renderer.Draw(draw);
+                        surface.Present();
+                        surface.RepeatFrame();
+                        surface.Present();
+                        RUNNER_CHECK(surface.Begin().Width);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->Depth == start.Depth);
+                        RUNNER_CHECK(surface.GetColorFormat() == Format::BGRA8);
+                        RUNNER_CHECK(surface.ApplyFilter({ 5 }));
+                        RUNNER_CHECK(renderer.GetCurrentPass()->ColorFormat == Format::BGRA8);
+                        RUNNER_CHECK((renderer.GetCurrentPass()->Color == start.Color) == (best == Format::BGRA8));
+                        surface.Present();
+                    }
+                    renderer.Finish();
+                    RUNNER_CHECK(log.Frames.size() == 3 && log.Draws.size() == 5);
+                    RUNNER_CHECK(log.Frames.at(0).Source == log.Frames.at(1).Source);
+                    RUNNER_CHECK(log.Frames.at(0).SourceFormat == best && log.Frames.at(1).SourceFormat == best);
+                    RUNNER_CHECK(log.Frames.at(2).SourceFormat == Format::BGRA8);
+                    RUNNER_CHECK(!log.FormatMismatch && log.Created == log.Retired);
+                }
             }
         });
 

@@ -21,6 +21,7 @@
 #include <optional>
 #include <span>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -235,7 +236,7 @@ namespace foundry::host::render
 
         /// Records a draw in the current pass, ignoring empty draws and draws outside a pass.
         ///
-        /// @param call Pipeline, state and data for this draw.
+        /// @param call Pipeline, state and data for this draw. The pass supplies the pipeline colour format.
         /// @param indexed Optional ordered sections in a persistent index buffer. Supply an empty Indices
         ///        span and use WideIndices to select element width. Count comes from each section.
         /// @note The caller may reuse spans on return. All sections share one attachment snapshot.
@@ -626,14 +627,15 @@ namespace foundry::host::render
         static constexpr std::size_t MaterialDepths = 4; ///< Depth targets that can carry a material target.
         /// Material target of each depth target's passes, empty entries with a zero depth.
         std::array<std::pair<TargetHandle, TargetHandle>, MaterialDepths> materials = {};
-        std::uint32_t nextTarget = 1;             ///< Next unused target identifier, including internal presentation targets.
-        std::uint32_t nextShader = 1;             ///< Next unused shader identifier, reserving zero for absence.
-        std::uint32_t nextTexture = 1;            ///< Next unused texture identifier, reserving zero for absence.
-        std::uint32_t nextBuffer = 1;             ///< Next unused geometry buffer identifier, reserving zero for absence.
-        std::uint64_t vertexVersion = 0;          ///< Last vertex uniform version retained in the current batch.
-        std::uint64_t fragmentVersion = 0;        ///< Last fragment uniform version retained in the current batch.
-        std::span<const std::byte> vertexBytes;   ///< Batch storage reusable for a matching vertex uniform version.
-        std::span<const std::byte> fragmentBytes; ///< Batch storage reusable for a matching fragment uniform version.
+        std::unordered_map<std::uint32_t, Format> targetFormats; ///< Live colour and depth formats on the recording thread.
+        std::uint32_t nextTarget = 1;                            ///< Next unused target identifier, including internal presentation targets.
+        std::uint32_t nextShader = 1;                            ///< Next unused shader identifier, reserving zero for absence.
+        std::uint32_t nextTexture = 1;                           ///< Next unused texture identifier, reserving zero for absence.
+        std::uint32_t nextBuffer = 1;                            ///< Next unused geometry buffer identifier, reserving zero for absence.
+        std::uint64_t vertexVersion = 0;                         ///< Last vertex uniform version retained in the current batch.
+        std::uint64_t fragmentVersion = 0;                       ///< Last fragment uniform version retained in the current batch.
+        std::span<const std::byte> vertexBytes;                  ///< Batch storage reusable for a matching vertex uniform version.
+        std::span<const std::byte> fragmentBytes;                ///< Batch storage reusable for a matching fragment uniform version.
 
         std::mutex mutex;                         ///< Protects the batch queues, playback status and stop request.
         std::condition_variable queueChanged;     ///< Signals work arrival, batch completion and shutdown.

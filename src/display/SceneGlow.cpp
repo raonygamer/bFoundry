@@ -43,7 +43,7 @@ namespace foundry::display
         DrawCall call;
         call.Pipeline.VertexShader = vertex;
         call.Pipeline.FragmentShader = shader;
-        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.ColorFormat = colorFormat;
         call.Pipeline.DepthFormat = pass.Depth ? Format::Depth24Stencil8 : Format::Unknown;
         call.Pipeline.Blend = blend;
         call.State.Viewport = call.State.Scissor = { 0, 0, pass.Size.Width, pass.Size.Height };
@@ -61,9 +61,9 @@ namespace foundry::display
         if (!layer.Color)
         {
             layer.Size = { std::max(1u, size.Width / divisor), std::max(1u, size.Height / divisor) };
-            layer.Color = recorder.CreateTarget({ layer.Size, Format::BGRA8 });
+            layer.Color = recorder.CreateTarget({ layer.Size, colorFormat });
             layer.Depth = recorder.CreateTarget({ layer.Size, Format::Depth24Stencil8 });
-            layer.Temporary = recorder.CreateTarget({ layer.Size, Format::BGRA8 });
+            layer.Temporary = recorder.CreateTarget({ layer.Size, colorFormat });
             if (!layer.Color || !layer.Depth || !layer.Temporary)
             {
                 Release(layer);
@@ -84,7 +84,7 @@ namespace foundry::display
         const auto requested = surface.Begin();
         if (!requested.Width || !requested.Height)
             return {};
-        if (requested != size)
+        if (requested != size || colorFormat != surface.GetColorFormat())
         {
             Release(glow);
             Release(halo);
@@ -92,6 +92,7 @@ namespace foundry::display
             history = {};
             fresh = true;
             size = requested;
+            colorFormat = surface.GetColorFormat();
         }
         sceneDepth = recorder.GetCurrentPass()->Depth;
         wide = false;
@@ -136,7 +137,7 @@ namespace foundry::display
             return surface.Begin();
         sceneDepth = {};
         if (!history)
-            history = recorder.CreateTarget({ glow.Size, Format::BGRA8 });
+            history = recorder.CreateTarget({ glow.Size, colorFormat });
         if (!history)
             return surface.Begin();
         fresh |= cut;
@@ -148,7 +149,7 @@ namespace foundry::display
 
     void SceneGlow::Composite(FrameSurface& surface, float blurAmount)
     {
-        if (!history || surface.Begin() != size)
+        if (!history || surface.Begin() != size || surface.GetColorFormat() != colorFormat)
             return;
         BlendState blend;
         blend.Enable = true;

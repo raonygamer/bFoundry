@@ -2,8 +2,10 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/display/GameBrightness.hpp>
+#include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/nv2a/GPU.hpp>
 #include <foundry/host/platform/Window.hpp>
+#include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/Renderer.hpp>
 #include <foundry/interface/FrameCounter.hpp>
 #include <foundry/settings/Settings.hpp>
@@ -58,11 +60,21 @@ namespace foundry::display
         static_assert(FrameBudget(DisplaySettings::GPUBudget, 95) == DisplaySettings::GPUShare && FrameBudget(DisplaySettings::GPUBudget, 70) == 70);
         static_assert(FrameBudget(DisplaySettings::GPUBudget, 0) == DisplaySettings::GPUShare);
 
-        /// @return The active GPU if it can render 16-bit title surfaces.
-        foundry::host::nv2a::GPU* DeepColorGPU() noexcept
+        /// @return Whether the active renderer can store 16-bit colour attachments.
+        bool SupportsDeepColor() noexcept
         {
             const auto& host = GetHost();
-            return host.Renderer && host.Renderer->GetCapabilities().TitleColor == foundry::host::render::Format::RGBA16 ? host.GPU : nullptr;
+            return host.Renderer && host.Renderer->GetCapabilities().TitleColor == foundry::host::render::Format::RGBA16;
+        }
+
+        /// @param enabled Requested precision for subsequent pictures.
+        void ApplyDeepColor(bool enabled) noexcept
+        {
+            const auto& host = GetHost();
+            if (auto* surface = host.Direct3D ? host.Direct3D->GetFrameSurface() : nullptr)
+                surface->SetDeepColor(enabled);
+            else if (host.GPU)
+                host.GPU->SetDeepColor(enabled);
         }
 
         /// Persisted strings in foundry::host::WindowMode order.
@@ -105,8 +117,7 @@ namespace foundry::display
         frameLimit = static_cast<std::uint32_t>(settings.Integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         verticalSync = settings.Flag(Section, "vsync", true);
         deepColor = settings.Integer(Section, "color_depth", 16, 8, 16) != 8;
-        if (auto* gpu = DeepColorGPU())
-            gpu->SetDeepColor(deepColor);
+        ApplyDeepColor(deepColor);
         hdr = settings.Flag(Section, "hdr_output", true);
         ApplyFrameLimit();
         presentation.SetVerticalSync(verticalSync);
@@ -179,14 +190,14 @@ namespace foundry::display
                     7);
         auto depth = OptionRow::Choice("foundry-display/color_depth", { "8 BIT", "16 BIT" }, [this]
         {
-            return deepColor && DeepColorGPU() ? 1 : 0;
+            return deepColor && SupportsDeepColor() ? 1 : 0;
         }, [this](std::int32_t index)
         {
             SetDeepColor(index == 1);
         });
         depth.SetAvailable([]
         {
-            return DeepColorGPU() != nullptr;
+            return SupportsDeepColor();
         });
         monitor.Add(std::move(depth), 10);
         monitor.Add(OptionRow::Toggle("foundry-display/vertical_sync", [this]
@@ -417,8 +428,7 @@ namespace foundry::display
     void DisplaySettings::SetDeepColor(bool enabled)
     {
         deepColor = enabled;
-        if (auto* gpu = DeepColorGPU())
-            gpu->SetDeepColor(enabled);
+        ApplyDeepColor(enabled);
         settings.SetInteger(Section, "color_depth", enabled ? 16 : 8);
     }
 

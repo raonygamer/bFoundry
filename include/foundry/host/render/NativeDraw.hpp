@@ -72,7 +72,7 @@ namespace foundry::host::render
         DrawCall call;
         call.Pipeline.VertexShader = vertex;
         call.Pipeline.FragmentShader = fragment;
-        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.ColorFormat = renderer.GetCurrentPass()->ColorFormat;
         call.Pipeline.DepthFormat = Format::Depth24Stencil8;
         call.Pipeline.Blend.WriteMask = clearColor ? 0xF : 0;
         call.State.Viewport = call.State.Scissor = { 0, 0, target.Width, target.Height };

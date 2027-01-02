@@ -51,9 +51,10 @@ namespace foundry::host::render
         TargetHandle Depth;      ///< Depth or depth-stencil attachment, zero if absent.
         /// Second colour attachment for material channels, zero if absent. See Renderer::SetMaterialTarget().
         TargetHandle Material;
-        Extent Size;             ///< Drawable area of the pass in target pixels.
-        bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
-        SceneSample Sample = {}; ///< Sampling of depth-tested world draws. Empty for other targets.
+        Extent Size;                          ///< Drawable area of the pass in target pixels.
+        Format ColorFormat = Format::Unknown; ///< Storage of the colour attachment, if present.
+        bool BackBuffer = false;              ///< Whether this pass writes the target the title presents.
+        SceneSample Sample = {};              ///< Sampling of depth-tested world draws. Empty for other targets.
     };
 
     /// The rendered world at its own resolution immediately before foreground drawing.

@@ -14,6 +14,8 @@ namespace foundry::host::tests
         /// Observe texture dependencies, colour masks and distinct uniforms at playback.
         struct FilterRecorder final : render::NullRenderer
         {
+            using NullRenderer::NullRenderer;
+
             struct Pass
             {
                 render::PassInfo Target;
@@ -52,7 +54,7 @@ namespace foundry::host::tests
         {
             for (bool threaded : { false, true })
             {
-                auto backend = std::make_unique<FilterRecorder>();
+                auto backend = std::make_unique<FilterRecorder>(render::Format::RGBA16);
                 const auto& log = *backend;
                 render::Renderer renderer(std::move(backend), threaded);
                 renderer.SetDisplayAspect(16.f / 9.f);
@@ -66,9 +68,10 @@ namespace foundry::host::tests
                     RUNNER_CHECK(!blur.Record(surface, projection, 1.f, { 0.6f, 0.4f }));
                     RUNNER_CHECK(!blur.Record(surface, { 0, 0, 0, 1 }, 1.f));
                     RUNNER_CHECK(!renderer.GetCurrentPass());
-                    for (unsigned i = 0; i < 3; ++i)
+                    for (unsigned i = 0; i < 4; ++i)
                     {
-                        surface.SetHeight(i == 2 ? 480 : 210);
+                        surface.SetHeight(i >= 2 ? 480 : 210);
+                        surface.SetDeepColor(i == 3);
                         const auto size = surface.Begin();
                         const auto pass = *renderer.GetCurrentPass();
                         RUNNER_CHECK(blur.Record(surface, projection, i ? 1.f : 0.5f, { 0.1f, 0.9f }));
@@ -78,7 +81,9 @@ namespace foundry::host::tests
                     }
                 }
                 renderer.Finish();
-                RUNNER_CHECK(log.Passes.size() == 6 && log.Created == 6 && log.Retired == log.Created);
+                RUNNER_CHECK(log.Passes.size() == 8 && log.Created == 8 && log.Retired == log.Created);
+                RUNNER_CHECK(log.Passes.at(4).Target.ColorFormat == render::Format::BGRA8);
+                RUNNER_CHECK(log.Passes.at(6).Target.ColorFormat == render::Format::RGBA16 && log.Passes.at(7).Target.ColorFormat == render::Format::RGBA16);
                 const auto& first = log.Passes.at(0);
                 const auto& second = log.Passes.at(1);
                 RUNNER_CHECK(first.Target.Size.Width == 186 && first.Target.Size.Height == 105 && !first.Target.Depth);

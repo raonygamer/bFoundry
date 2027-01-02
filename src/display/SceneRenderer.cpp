@@ -895,7 +895,6 @@ namespace foundry::display
             auto& pipeline = draw.Pipeline;
             pipeline.VertexShader = vs;
             pipeline.FragmentShader = fs;
-            pipeline.ColorFormat = render::Format::BGRA8;
             pipeline.DepthFormat = render::Format::Depth24Stencil8;
             pipeline.PrimitiveTopology = render::Topology::TriangleStrip;
             draw.State.DepthTest = true;
