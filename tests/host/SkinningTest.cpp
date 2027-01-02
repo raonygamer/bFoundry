@@ -12,6 +12,19 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Reference the extended-precision remainder independently of the fixed-point calculation.
+        const TestCase DetailMotion("World detail scroll follows the signed rate over the full title clock", []
+        {
+            for (const auto frame : { 0u, 1u, 37u, 100u, 101u, 0x7FFFFFFFu, 0x80000000u, 0xFFFFFFFFu })
+                for (int rate = -128; rate <= 127; ++rate)
+                {
+                    const auto phase = std::fmod(static_cast<long double>(frame) * rate * 0.01f, 1.L);
+                    const auto offset = display::WorldScroll(static_cast<std::int8_t>(rate), frame);
+                    // MSVC long double has the precision of double. Compare periodic values at the wrap.
+                    RUNNER_CHECK(std::abs(std::remainder(offset - phase, 1.L)) < 0.000001L);
+                }
+        });
+
         /// Material constants captured before USA 0x16EA43, with and without a colour override.
         const TestCase Volume("Light volumes use the local eye and preserve packed colour and opacity", []
         {

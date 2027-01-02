@@ -198,6 +198,15 @@ namespace foundry::display
             }
         };
 
+        /// Shared material block for World.vert and World.frag.
+        struct WorldParameters
+        {
+            graphics::LinearFog Fog; ///< Camera atmosphere.
+            float Scroll;            ///< Signed offset of the detail image.
+        };
+
+        static_assert(offsetof(WorldParameters, Scroll) == 32 && sizeof(WorldParameters) == 36);
+
         /// Fragment blocks shared with Color.frag and Surface.frag.
         struct ColorParameters
         {
@@ -1346,9 +1355,12 @@ namespace foundry::display
         ReflectionParameters reflection = { view.Fog, {}, { data.Eye[0], data.Eye[1], data.Eye[2], 0.f }, {} };
         render::TextureBinding environment;
         bool resolved = false;
-        // A whole run of lightmapped strips shares the same fragment block in the recorder and on the GPU.
-        const auto bytes = std::as_bytes(std::span(&view.Fog, 1));
-        const render::UniformData fog = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
+        // The common stationary case shares one version across adjacent strips.
+        const WorldParameters stationary = { view.Fog, 0.f };
+        const auto bytes = std::as_bytes(std::span(&stationary, 1));
+        const render::UniformData world = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
+        WorldParameters moving = stationary;
+        const auto frame = black::GameTimer::Frame ? *black::GameTimer::Frame : 0u;
         std::size_t submitted = 0;
         for (const auto& item : data.Pending)
         {
@@ -1395,7 +1407,16 @@ namespace foundry::display
                 draw.FragmentUniforms = { std::as_bytes(std::span(&lit, 1)) };
             }
             else
-                draw.FragmentUniforms = fog;
+            {
+                const auto mapping = item.Entry.Parameters.As<const black::WorldMapping>();
+                if (mapping && mapping->Scroll)
+                {
+                    moving.Scroll = WorldScroll(mapping->Scroll, frame);
+                    draw.FragmentUniforms = { std::as_bytes(std::span(&moving, 1)) };
+                }
+                else
+                    draw.FragmentUniforms = world;
+            }
             draw.Textures[0] = item.Base;
             draw.Textures[1] = material.Kind == 4 || material.Kind == 7 ? environment : item.Light;
             const auto& mesh = *item.Entry.Mesh;

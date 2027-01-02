@@ -34,6 +34,20 @@ namespace foundry::display
 
     static_assert(sizeof(SurfaceLighting) == 64 && offsetof(SurfaceLighting, Cross) == 48);
 
+    /// @param rate Signed detail texture speed in hundredths of a repeat per frame.
+    /// @param frame Unsigned title clock, including frames skipped by the renderer.
+    /// @return Signed fractional offset supplied to the base UV pair in World.vert.
+    constexpr float WorldScroll(std::int8_t rate, std::uint32_t frame) noexcept
+    {
+        // USA 0x16EAC6 multiplies by the single-precision 0.01 at 0x295CA8 before
+        // taking the x87 remainder. Its exact denominator is 2^29. Keep the low
+        // bits through the remainder even when the title counter crosses 2^31.
+        constexpr std::int64_t Unit = 1LL << 29;
+        constexpr auto Step = static_cast<std::int64_t>(0.01f * Unit);
+        const auto phase = (std::int64_t{ frame } * rate * Step) % Unit;
+        return static_cast<float>(phase) / Unit;
+    }
+
     /// @param flags Material state byte.
     /// @return Reject alpha up to this threshold, negative when disabled.
     constexpr float SurfaceCutoff(std::uint8_t flags) noexcept

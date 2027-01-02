@@ -107,6 +107,15 @@ namespace black
 
     static_assert(sizeof(WorldMaterial) == 12 && offsetof(WorldMaterial, Light) == 4 && offsetof(WorldMaterial, Base) == 8);
 
+    /// Per-strip parameters passed to the second kind-one material method at USA 0x173269.
+    struct WorldMapping
+    {
+        Padding<0x20> Unknown0; ///< Precedes the signed speed read at USA 0x16EA9C.
+        std::int8_t Scroll;     ///< Hundredths of a repeat per title frame along both detail axes.
+    };
+
+    static_assert(offsetof(WorldMapping, Scroll) == 0x20);
+
     /// Vertex declaration at USA 0x289D3C used by the world program created at 0x1784CB.
     struct WorldVertex
     {
