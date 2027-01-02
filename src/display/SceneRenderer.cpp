@@ -205,6 +205,14 @@ namespace foundry::display
             SurfaceLighting Lighting; ///< Irradiance and tint of this object.
         };
 
+        /// Shared material binding in both stages of the light volume program.
+        struct VolumeParameters
+        {
+            VolumeLighting Lighting; ///< Per-strip colours, local eye and distance scale.
+            float Cutoff;            ///< Alpha rejection threshold in the fragment stage.
+        };
+
+        static_assert(offsetof(VolumeParameters, Cutoff) == 48);
         static_assert(offsetof(ColorParameters, Cutoff) == 32 && offsetof(LitParameters, Lighting) == 32);
 
         /// A prepared draw with no borrowed references to the scene provider.
@@ -262,6 +270,8 @@ namespace foundry::display
         render::DrawCall WeaponDraw;                                                    ///< First-person skin.
         render::DrawCall Character;                                                     ///< Animated lit mesh.
         render::DrawCall Color;                                                         ///< Rigid vertex-coloured mesh.
+        render::DrawCall Volume;                                                        ///< Untextured light volume.
+        std::array<float, 3> Eye = {};                                                  ///< World-space camera captured with the active draw list.
         render::DrawCall Surface;                                                       ///< Rigid lit mesh.
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
@@ -269,6 +279,7 @@ namespace foundry::display
         Layer Primary = Layer(graphics::World);                                         ///< Main opaque list.
         Layer People = Layer(graphics::Characters);                                     ///< Skinned third-person list.
         Layer Transparent = Layer(graphics::Translucent);                               ///< Depth-ordered surfaces.
+        Layer Volumes = Layer(graphics::LightVolumes);                                  ///< Additive meshes sharing scene depth.
         Layer Weapon = Layer(graphics::Viewmodel);                                      ///< First-person list.
         std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max();              ///< Last resource collection.
         std::vector<Submission> Pending;                                                ///< Visible meshes and instance handles.
@@ -436,7 +447,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -458,6 +469,8 @@ namespace foundry::display
                 return Primary;
             if (id == graphics::Translucent.Value)
                 return Transparent;
+            if (id == graphics::LightVolumes.Value)
+                return Volumes;
             return id == graphics::Characters.Value ? People : Weapon;
         }
 
@@ -474,6 +487,8 @@ namespace foundry::display
             case 2:
             case 4:
                 return &Surface;
+            case 10:
+                return &Volume;
             default:
                 return nullptr;
             }
@@ -500,7 +515,12 @@ namespace foundry::display
                     continue;
                 render::TextureBinding base;
                 render::TextureBinding light;
-                if (kind == 1)
+                if (kind == 10)
+                {
+                    if (!entry.Parameters)
+                        continue;
+                }
+                else if (kind == 1)
                 {
                     const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
                     base = Images.Bind(material.Base);
@@ -513,7 +533,7 @@ namespace foundry::display
                     const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
                     base = kind == 0 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
                 }
-                if (!base.Texture)
+                if (kind != 10 && !base.Texture)
                     continue;
                 auto& rigid = layer.Transforms[entry.Transform.GetAddress()];
                 if (!rigid.Object.Generation || rigid.Frame != frame)
@@ -583,6 +603,7 @@ namespace foundry::display
                 return;
             auto view = SceneView(display, layer.ID.Value, size, frame != layer.LastFrame + 1);
             view.Fog = Fog;
+            Eye = display.View.Position;
             layer.LastFrame = frame;
             if (list.Entries && list.Count <= list.Capacity)
             {
@@ -651,6 +672,7 @@ namespace foundry::display
         setup(data.WeaponDraw, vertex("Skin.vert.spv"), fragment("Skin.frag.spv"));
         setup(data.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
         setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
+        setup(data.Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
@@ -669,6 +691,14 @@ namespace foundry::display
         SetSkinLayout(data.WeaponDraw.Pipeline);
         SetSkinLayout(data.Character.Pipeline);
         auto& layout = data.World.Pipeline;
+        auto& volume = data.Volume.Pipeline;
+        using black::LightVolumeVertex;
+        volume.BindingCount = 1;
+        volume.Bindings[0].Stride = sizeof(LightVolumeVertex);
+        volume.AttributeCount = 3;
+        volume.Attributes[0] = { 0, 0, { render::VertexComponent::Float32, 3 }, offsetof(LightVolumeVertex, Position) };
+        volume.Attributes[1] = { 1, 0, { render::VertexComponent::UInt32, 1 }, offsetof(LightVolumeVertex, Normal) };
+        volume.Attributes[2] = { 2, 0, { render::VertexComponent::UNorm8BGRA, 4 }, offsetof(LightVolumeVertex, Tint) };
         using black::WorldVertex;
         using render::VertexComponent;
         layout.BindingCount = 1;
@@ -853,6 +883,18 @@ namespace foundry::display
             return true;
         }))
             Logger::Warn("graphics: contact shadow routines unavailable");
+        // USA 0x178C20 switches targets around list three. Use scene depth directly at the active resolution.
+        if (!black::LightVolume::Draw || !data.Hooks.HookFunction(black::LightVolume::Draw, [this, device = session.Direct3D](auto&, GPointer<void>, GPointer<void>)
+        {
+            const auto* display = black::Display::Get();
+            if (!display)
+                return;
+            device->RecordFrame([&](auto& surface)
+            {
+                state->Render(surface, *display, display->SceneLists[3], state->Volumes);
+            });
+        }))
+            Logger::Warn("graphics: light volume routine unavailable");
         if (!black::Glass::Draw || !data.Hooks.HookFunction(black::Glass::Draw, [this, device = session.Direct3D](auto&, GPointer<const black::Glass> list)
         {
             const auto* display = black::Display::Get();
@@ -880,7 +922,7 @@ namespace foundry::display
             Logger::Warn("graphics: impact decal routines unavailable");
         if (!data.BindTracers(*session.Direct3D))
             Logger::Warn("graphics: tracer routines unavailable");
-        constexpr std::array Views = { graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -900,7 +942,7 @@ namespace foundry::display
         if (view.ID == graphics::Glass.Value || view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
-        if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
+        if (layer.ID == graphics::World || layer.ID == graphics::Translucent || layer.ID == graphics::LightVolumes)
         {
             data.PrepareWorld(owner, layer);
             return;
@@ -1064,6 +1106,7 @@ namespace foundry::display
         }
         constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
         const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
+        VolumeParameters volume;
         LitParameters lit = { view.Fog, {} };
         ColorParameters color = { view.Fog, 0.f };
         // A whole run of lightmapped strips shares the same fragment block in the recorder and on the GPU.
@@ -1080,6 +1123,12 @@ namespace foundry::display
             {
                 color.Cutoff = SurfaceCutoff(material.Flags);
                 draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };
+            }
+            else if (material.Kind == 10)
+            {
+                volume.Lighting = VolumeLight(*item.Entry.Parameters.As<const black::LightVolume>(), *item.Entry.Transform, data.Eye, item.Entry.Auxiliary.As<const float>().Get());
+                volume.Cutoff = SurfaceCutoff(material.Flags);
+                draw.FragmentUniforms = { std::as_bytes(std::span(&volume, 1)) };
             }
             else if (material.Kind == 2 || material.Kind == 4 || material.Kind == 5)
             {
@@ -1108,7 +1157,9 @@ namespace foundry::display
         auto& layer = data.ForView(view.ID);
         if (submitted && !layer.Reported)
         {
-            if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
+            if (layer.ID == graphics::LightVolumes)
+                Logger::Info("graphics: {} light volume strips submitted", submitted);
+            else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
                 Logger::Info("graphics: {} submitted {} strips ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, data.Pending.size(), layer.Transforms.size());
             else
                 Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());

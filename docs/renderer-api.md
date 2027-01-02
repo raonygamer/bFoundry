@@ -62,7 +62,13 @@ A Veblensk capture contained 29 quads. With a uniform test texture, replaying th
 
 Subscribe to `graphics::Glass` after impact decals and before sparks. [GlassBatch](../src/display/GlassBatch.cpp) reads the unit groups and shard lists at USA 0x16FD60. Each streamed pane table stays in vertex storage. Breaking a window changes a bit in the per-view visibility mask. The title still simulates the shards. All active materials share one bounded pose and geometry upload for moving pieces. No title pointers cross to playback.
 
-[Glass.vert](../assets/shaders/Glass.vert) applies the shard pose, projects the reflection and computes the angle-dependent opacity and highlight from the full-precision plane normal. The projected coordinates cancel perspective correction for the reflection. Plain surfaces retain their authored UVs. [Glass.frag](../assets/shaders/Glass.frag) combines the texture, highlight and fog before source-alpha blending with depth writes disabled.
+[Glass.vert](../assets/shaders/Glass.vert) applies the shard pose, projects the reflection and computes the angle-dependent opacity and highlight from the full-precision plane normal. The projected coordinates cancel perspective correction for the reflection. Plain surfaces retain their authored UVs. [Glass.frag](../assets/shaders/Glass.frag) combines the texture and highlight before source-alpha blending with depth writes disabled.
+
+### Additive light volumes
+
+Subscribe to `graphics::LightVolumes` after tracers. The native path takes display list three at USA 0x178C20 and draws against scene depth at the active resolution. This changes the sampling footprint from the original lower-resolution particle target. Material ten uses a 28-byte stream with packed normals and BGRA tint, without a texture. [LightVolume.vert](../assets/shaders/LightVolume.vert) computes the fourth-power angular response and range fade before interpolation. [LightVolume.frag](../assets/shaders/LightVolume.frag) applies the material’s alpha threshold. The target setup at USA 0x171134 disables scene fog via 0x0CD25E.
+
+For a scene draw, set 1 binding 0 holds the view and instance block and binding 2 holds transforms. The material block in `DrawCall::FragmentUniforms` at set 1 binding 1 is now readable in both shader stages. Use a common layout or explicit member offsets. Both stages read the same upload. The light volume program reads surface parameters at byte zero in the vertex stage and the alpha threshold at byte 48 in the fragment stage.
 
 ### Projectile tracers and sights
 

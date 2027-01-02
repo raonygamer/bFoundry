@@ -30,6 +30,9 @@ namespace foundry::graphics
     /// Impact marks on world geometry, rigid props and individual components.
     inline constexpr Identifier Decals = Identifier("foundry:decals");
 
+    /// Additive light volumes before the particle pass.
+    inline constexpr Identifier LightVolumes = Identifier("foundry:light_volumes");
+
     /// Intact window panes and simulated glass shards before sparks.
     inline constexpr Identifier Glass = Identifier("foundry:glass");
 

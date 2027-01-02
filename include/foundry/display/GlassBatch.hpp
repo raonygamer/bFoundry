@@ -24,7 +24,7 @@ namespace foundry::display
         /// @param list Current unit and simulation lists.
         /// @param eye Camera position.
         /// @param right World X and Z of the lateral camera axis.
-        /// @param view Scene projection, extent and atmosphere.
+        /// @param view Scene projection and extent.
         /// @param draw Packaged glass shaders.
         /// @return Number of intact panes and moving fragments submitted.
         std::size_t Record(MaterialImages& images, const black::Glass& list, const std::array<float, 3>& eye, const std::array<float, 2>& right, const graphics::View& view, const host::render::DrawCall& draw);

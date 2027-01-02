@@ -12,6 +12,30 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Material constants captured before USA 0x16EA43, with and without a colour override.
+        const TestCase Volume("Light volumes use the local eye and preserve packed colour and opacity", []
+        {
+            black::LightVolume volume = {};
+            volume.Face = { 1, 1, 1, 0.4f };
+            volume.Edge = { 1, 1, 0.75f, 0.1f };
+            volume.Range = 50.f;
+            black::DrawTransform pose = {};
+            pose.Rows[0] = { -0.00174479f, 0, -0.99999845f };
+            pose.Rows[1] = { 0, 1, 0 };
+            pose.Rows[2] = { 0.99999845f, 0, -0.00174479f };
+            pose.Rows[3] = { -88.604034f, 3.6309216f, 32.038883f };
+            constexpr std::array Eye = { -72.4f, -2.2484195f, 33.92f };
+            auto result = display::VolumeLight(volume, pose, Eye, nullptr);
+            RUNNER_CHECK(std::abs(result.Eye[0] + 1.909386f) < 0.00001f && std::abs(result.Eye[1] + 5.879341f) < 0.00001f && std::abs(result.Eye[2] - 16.200727f) < 0.00001f);
+            RUNNER_CHECK(result.Range == 50.f && result.Face == volume.Face && result.Edge == volume.Edge);
+            float value = -255.5f;
+            result = display::VolumeLight(volume, pose, Eye, &value);
+            RUNNER_CHECK(result.Face[1] == 0.5f && result.Face[2] == 0.f && result.Face[3] == 0.2f && result.Edge[3] == 0.05f);
+            value = 0.25f;
+            result = display::VolumeLight(volume, pose, Eye, &value);
+            RUNNER_CHECK(result.Face[2] == 1.f && result.Face[3] == 0.1f && result.Edge[3] == 0.025f);
+        });
+
         /// Measured Veblensk character inputs and the equivalent polynomial in its local basis.
         const TestCase Irradiance("Native surface light preserves the title's rotated irradiance", []
         {

@@ -1,10 +1,28 @@
 #pragma once
 
-#include <foundry/black/DrawMesh.hpp>
+#include <foundry/black/LightVolume.hpp>
 #include <foundry/host/render/DrawTypes.hpp>
 
 namespace foundry::display
 {
+    /// Camera-relative parameters for the additive volume program.
+    struct VolumeLighting
+    {
+        std::array<float, 4> Face; ///< Colour along the normal.
+        std::array<float, 4> Edge; ///< Colour at grazing incidence.
+        std::array<float, 3> Eye;  ///< Camera in local coordinates.
+        float Range;               ///< Distance before opacity falls off.
+    };
+
+    static_assert(sizeof(VolumeLighting) == 48 && offsetof(VolumeLighting, Range) == 44);
+
+    /// @param volume Per-strip shading data from material kind ten.
+    /// @param transform Rigid pose of the light mesh.
+    /// @param eye Camera origin in world coordinates.
+    /// @param modulation Optional opacity multiplier or packed negative colour shift.
+    /// @return Material vectors used with the shared scene transform table.
+    FOUNDRY_API VolumeLighting VolumeLight(const black::LightVolume& volume, const black::DrawTransform& transform, const std::array<float, 3>& eye, const float* modulation) noexcept;
+
     /// Fragment parameters for diffuse surfaces. XYZ channels use the same world basis as the scene.
     struct SurfaceLighting
     {

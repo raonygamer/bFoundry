@@ -160,8 +160,6 @@ namespace foundry::display
         {
             parameters.Reflective = mode;
             parameters.Moving = 0;
-            const auto fog = mode ? view.Fog : graphics::LinearFog{};
-            call.FragmentUniforms = { std::as_bytes(std::span(&fog, 1)) };
             for (const auto& material : list.Materials)
             {
                 if (!material.Texture)

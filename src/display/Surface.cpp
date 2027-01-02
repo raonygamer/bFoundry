@@ -1,7 +1,34 @@
 #include <foundry/display/Surface.hpp>
 
+#include <algorithm>
+#include <cmath>
+
 namespace foundry::display
 {
+    VolumeLighting VolumeLight(const black::LightVolume& volume, const black::DrawTransform& transform, const std::array<float, 3>& eye, const float* modulation) noexcept
+    {
+        VolumeLighting result = { volume.Face, volume.Edge, {}, volume.Range };
+        // USA 0x16E91E inverts the rigid pose, then transforms the eye into the same basis as the packed normals.
+        for (std::size_t i = 0; i < eye.size(); ++i)
+            for (std::size_t j = 0; j < eye.size(); ++j)
+                result.Eye[i] += (eye[j] - transform.Rows[3][j]) * transform.Rows[i][j];
+        if (modulation)
+        {
+            float opacity = *modulation;
+            // USA 0x16E960 encodes a signed blue offset in the whole part and opacity in the fraction.
+            if (opacity < -0.1f)
+            {
+                const float shift = std::trunc(opacity);
+                result.Face[2] = std::clamp(result.Face[2] + shift / 255.f, 0.f, 1.f);
+                result.Face[1] = std::clamp(result.Face[1] + shift / 510.f, 0.f, 1.f);
+                opacity = shift - opacity;
+            }
+            result.Face[3] *= opacity;
+            result.Edge[3] *= opacity;
+        }
+        return result;
+    }
+
     SurfaceLighting SurfaceLight(const black::DrawMaterial& material, const black::DrawLighting* sample, const std::array<float, 4>& gain) noexcept
     {
         // USA 0x16EE3E and 0x16F2F0 select the sample at 0x2A7DFC and white at 0x2888D8.

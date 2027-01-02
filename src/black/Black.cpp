@@ -26,6 +26,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Glass.hpp>
+#include <foundry/black/LightVolume.hpp>
 #include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Muzzle.hpp>
 #include <foundry/black/Physics.hpp>
@@ -206,6 +207,7 @@ namespace black
     constinit decltype(AIManager::ReportShot) AIManager::ReportShot = { "AIManager::reportShot", Stdcall, { { 0x001A22B0 }, "55 8B EC 83 E4 F0 83 EC 08 83 F8 0B 53 56 74 6C" } };
 
     constinit decltype(Glass::Draw) Glass::Draw = { "Glass::draw", Cdecl, { 0x0016FD60, "56 57 8B F8 E8 ? ? ? ? 32 C0 E8 ? ? ? ? 8D B7 04 16 01 00 6A 00 8B C6" } };
+    constinit decltype(LightVolume::Draw) LightVolume::Draw = { "LightVolume::draw", Cdecl, { 0x00178C20, "56 8B C7 E8 ? ? ? ? 8B 35 ? ? ? ? 81 C6 B4 CA 00 00 E8 ? ? ? ? E8" } };
     constinit decltype(Tracers::Initialize) Tracers::Initialize = { "Tracers::initialize", Cdecl, { 0x00165890, "F6 05 ? ? ? ? 01 75 40 F3 0F 10 05 ? ? ? ? A1 ? ? ? ? F3 0F 11 05" } };
     constinit decltype(Tracers::Primary) Tracers::Primary = { "Tracers::primary", 0x00290008 };
     constinit decltype(Tracers::Secondary) Tracers::Secondary = { "Tracers::secondary", 0x0028FFFC };
@@ -953,6 +955,7 @@ namespace black
             &WeaponRig::Request,
             &AIManager::ReportShot,
             &Glass::Draw,
+            &LightVolume::Draw,
             &Tracers::Initialize,
             &Tracers::Primary,
             &Tracers::Secondary,

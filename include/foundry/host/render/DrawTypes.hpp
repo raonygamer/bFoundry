@@ -22,7 +22,7 @@ namespace foundry::host::render
         constexpr std::uint32_t TextureSet = 0;           ///< Descriptor set containing the fragment stage's sampled textures.
         constexpr std::uint32_t UniformSet = 1;           ///< Descriptor set holding both stages' uniform blocks.
         constexpr std::uint32_t VertexUniforms = 0;       ///< Vertex block binding in UniformSet.
-        constexpr std::uint32_t FragmentUniforms = 1;     ///< Fragment block binding in UniformSet.
+        constexpr std::uint32_t FragmentUniforms = 1;     ///< Material block shared by vertex and fragment shaders.
         constexpr std::uint32_t VertexStorage = 2;        ///< Optional read-only storage binding in UniformSet.
         constexpr std::uint32_t FirstTexture = 2;         ///< Binding of the first sampler in the consecutive texture slots.
         constexpr std::uint32_t TextureSlots = 4;         ///< Number of texture slots exposed to each fragment shader.
@@ -462,7 +462,7 @@ namespace foundry::host::render
         /// Entire read-only buffer at binding::VertexStorage. Required when the vertex shader reads that binding.
         BufferHandle VertexStorage;
         UniformData VertexUniforms;   ///< Constants for vertex processing.
-        UniformData FragmentUniforms; ///< Constants for fragment shading.
+        UniformData FragmentUniforms; ///< Material constants readable by both shader stages.
         /// Resources and samplers indexed from binding::FirstTexture.
         std::array<TextureBinding, binding::TextureSlots> Textures = {};
         /// Interim pipeline used while Pipeline builds if Capabilities::FallbackShaders is available.
