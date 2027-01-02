@@ -71,15 +71,38 @@ namespace foundry::display
             }
         }
         recorder.BeginPass(layer.Color, layer.Depth, layer.Size, false);
-        ScaleDepth(recorder, vertex, depthShader, sceneDepth, layer.Size, true);
+        if (sceneDepth)
+            ScaleDepth(recorder, vertex, depthShader, sceneDepth, layer.Size, true);
+        else
+            recorder.Clear({ .Color = true, .Depth = true, .Stencil = true, .Area = { 0, 0, layer.Size.Width, layer.Size.Height } });
         return layer.Size;
     }
 
     Extent SceneGlow::Begin(FrameSurface& surface)
     {
+        return Start(surface, true);
+    }
+
+    Extent SceneGlow::BeginReflection(FrameSurface& surface)
+    {
+        return Start(surface, false);
+    }
+
+    TargetHandle SceneGlow::ResolveReflection(FrameSurface& surface)
+    {
+        const auto* pass = recorder.GetCurrentPass();
+        if (!pass || !glow.Color || pass->Color != glow.Color || sceneDepth)
+            return {};
+        Blur(glow, glow.Color, false);
+        surface.Begin();
+        return glow.Color;
+    }
+
+    Extent SceneGlow::Start(FrameSurface& surface, bool shareDepth)
+    {
         vertex = surface.GetFilterVertex();
         depthShader = surface.GetDepthShader();
-        if (!vertex || !depthShader || !blurShader || !scaleShader)
+        if (!vertex || !blurShader || (shareDepth && (!depthShader || !scaleShader)))
             return {};
         const auto requested = surface.Begin();
         if (!requested.Width || !requested.Height)
@@ -94,7 +117,7 @@ namespace foundry::display
             size = requested;
             colorFormat = surface.GetColorFormat();
         }
-        sceneDepth = recorder.GetCurrentPass()->Depth;
+        sceneDepth = shareDepth ? recorder.GetCurrentPass()->Depth : TargetHandle{};
         wide = false;
         const auto extent = Open(glow, 4);
         if (!extent.Width)

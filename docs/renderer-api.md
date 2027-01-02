@@ -56,7 +56,13 @@ BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) an
 
 The main effects pass reads list three directly into `graphics::LightVolumes`. The secondary camera submits lists three and four at USA 0x1791A7 and 0x1792A5 before its particle pass. Keeping the main glow view separate lets both cameras draw during the same frame. The late world list follows the casing pass at USA 0x1EEAB6.
 
-In Veblensk, the seven indices matched the title list slots. A local ABI 82 test producer drew in the empty late world pass. A diagnostic replay then submitted one kind-ten mesh to each secondary list and one kind-four mesh to the late list. Both BLACK and the external producer recorded draws in all three views. This verifies routing with controlled entries. It does not establish parity for the original secondary camera targets.
+In Veblensk, the seven indices matched the title list slots. A local ABI 82 test producer drew in the empty late world pass. A diagnostic replay then submitted one kind-ten mesh to each secondary list and one kind-four mesh to the late list. Both BLACK and the external producer recorded draws in all three views. This verifies routing with controlled entries.
+
+### Water reflections
+
+The [water plane](../include/foundry/black/Water.hpp) uses the camera BLACK prepares at USA 0x178D00. Between 0x17903F and 0x17941F, the [scene producer](../src/display/SceneRenderer.cpp) records `graphics::ReflectedSky`, `graphics::SecondaryLightVolumes`, `graphics::SecondaryEmissions` and `graphics::SecondaryParticles` into a quarter-resolution target with cleared depth. The two sky views have separate identifiers. Material fifteen uses the same shader pair and texture layout as material zero. [SceneGlow](../src/display/SceneGlow.cpp) blurs this picture independently of the main camera’s temporal history.
+
+After the game restores the camera, selects the animated texture and updates fog, `graphics::Water` records the indexed plane meshes in the main scene. [Water.frag](../assets/shaders/Water.frag) combines the projected reflection and optional caustic layer in one pass. The reflection is consumed before the main glow reuses the attachments. A subscriber must copy any data it needs beyond that lifetime.
 
 ### First-person firing and ejected cases
 
@@ -543,6 +549,23 @@ An independent timing mod measured elapsed time on the title thread from USA 0x1
 The title interval covers scene submission. It excludes later interface work, presentation and asynchronous CPU playback. The GPU timer covers the frame and weights each new reading by one eighth. The two paths still differ in effect coverage. These measurements do not establish full-frame parity or uncapped throughput.
 
 A separate diagnostic run instrumented all three RenderWare draw wrappers (USA 0x2ABC0, 0x2ABE0 and 0x2AC00) and the corresponding indexed, sequential and inline XDK entries (0x269F10, 0x269E40 and 0x269C90). The stock control reached the indexed and inline pairs over 500 times each. No probe at these six sites fired during native startup through the title screen, Veblensk gameplay or automatic fire in Tivliz. Both mission runs crossed the scene start and end probes at least 501 times each. These probes measure draw entry coverage only. In this build the intro film quads reached the interface batch without a texture. Other sequences and inline command writers still require coverage.
+
+### Uncapped 20% runs
+
+Linux USA, Ryzen 5 9600X, Radeon RX 7600 with RADV, Release with `-O1 -DNDEBUG`, 8-bit colour and dummy SDL audio. These measurements include the native water pass. The sampled renderer skipped material kind eight, which was present in Dockyard. The launch used `--uncapped`, VSync off, debug HTTP for placement, no instruction debugger and a private headless Gamescope display. At 1920 × 1080, `BeforeInterface` reported 384 × 216 and the presentation source was 1920 × 1080. At 800 × 600 these were 213 × 120 and 800 × 450.
+
+An independent mod sampled the same scene boundaries as above, the title frame counter and recorder totals. A pass observer timestamped playback start, presentation and frame end in memory. Each window lasted eight seconds after a three-second warm-up for Veblensk or twelve seconds for the water levels. Veblensk used the position above. The other views used the first unit spawn. The rate counts completed backend presentations. The 1% low is the reciprocal of the mean of the slowest 1% of frame intervals. No sampled window had a skipped or repeated picture. These are short gameplay samples, independent of physical display refresh.
+
+| Scene | Playback | FPS | 1% low | Title CPU ms/frame | Playback worker CPU ms/frame | Mean smoothed GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Veblensk | Worker | 1,592 | 751 | 0.623 | 0.255 | 0.318 |
+| Veblensk, 240 Hz display | Worker | 1,570 | 747 | 0.629 | 0.253 | 0.320 |
+| Veblensk | Synchronous | 993 | 572 | 0.962 | — | 0.324 |
+| Veblensk, 800 × 600 | Worker | 1,491 | 693 | 0.662 | 0.256 | 0.215 |
+| Vratska Dockyard | Worker | 2,083 | 814 | 0.473 | 0.308 | 0.354 |
+| Graznei Bridge | Worker | 2,137 | 932 | 0.464 | 0.242 | 0.291 |
+
+The other runs used a 1,000 Hz virtual refresh. CPU times are per-thread scheduled runtime from Linux `schedstat` divided by completed frames. They overlap each other and the GPU. In the first run the title thread consumed 99.1% of one core. Scene submission averaged 0.111 ms of elapsed time within that thread. The main event thread used 0.021 ms CPU per frame, SDL audio 0.007 ms and the remaining 19 threads combined 0.001 ms. Total CPU time was 0.907 ms per frame across 1.44 cores. The corresponding synchronous run used 0.992 ms per frame across 0.98 cores.
 
 ### Acceptance criteria
 

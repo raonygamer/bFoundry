@@ -12,6 +12,12 @@ namespace foundry::graphics
     /// Camera-centred sky before depth-tested world geometry.
     inline constexpr Identifier Sky = Identifier("foundry:sky");
 
+    /// Sky of the reflected camera, before its additive geometry and particles.
+    inline constexpr Identifier ReflectedSky = Identifier("foundry:reflected_sky");
+
+    /// Water surfaces in the main scene, after the reflected camera is complete.
+    inline constexpr Identifier Water = Identifier("foundry:water");
+
     /// Opaque world geometry in the active scene camera.
     inline constexpr Identifier World = Identifier("foundry:world");
 

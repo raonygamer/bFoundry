@@ -24,6 +24,15 @@ namespace foundry::display
         /// @param surface Admitted native picture.
         /// @return Emission extent, empty if the effect is unavailable.
         host::render::Extent Begin(host::render::FrameSurface& surface);
+        /// Borrow the quarter-resolution attachments before main glow, with independent cleared depth.
+        /// @param surface Active main picture.
+        /// @return Raster extent for the secondary camera, empty on failure.
+        host::render::Extent BeginReflection(host::render::FrameSurface& surface);
+        /// Blur the reflected picture without sampling or changing temporal glow history.
+        /// @param surface Main picture to resume.
+        /// @return Sampled image valid until the next use of the reduced attachments.
+        host::render::TargetHandle ResolveReflection(host::render::FrameSurface& surface);
+
         /// Begin the optional eighth-resolution layer in the same picture.
         /// @return Halo extent, empty if allocation failed.
         host::render::Extent BeginHalo();
@@ -46,6 +55,11 @@ namespace foundry::display
             host::render::TargetHandle Depth;     ///< Downsampled scene depth.
             host::render::TargetHandle Temporary; ///< Horizontal blur destination.
         };
+
+        /// @param surface Picture supplying size and colour precision.
+        /// @param shareDepth Whether to downsample main depth for the reduced view.
+        /// @return Dimensions of the first layer.
+        host::render::Extent Start(host::render::FrameSurface& surface, bool shareDepth);
 
         /// @param layer Target set to release.
         void Release(Layer& layer);

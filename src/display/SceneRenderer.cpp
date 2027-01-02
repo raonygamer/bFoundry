@@ -9,6 +9,7 @@
 #include <foundry/black/SceneEffects.hpp>
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
+#include <foundry/black/Water.hpp>
 #include <foundry/display/CameraFilter.hpp>
 #include <foundry/display/CasingBatch.hpp>
 #include <foundry/display/ContactShadows.hpp>
@@ -27,6 +28,8 @@
 #include <foundry/display/Surface.hpp>
 #include <foundry/display/TintFilter.hpp>
 #include <foundry/display/TracerBatch.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/host/Context.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
@@ -263,6 +266,11 @@ namespace foundry::display
         MaterialImages Images;                                                          ///< Resident title textures.
         InterfaceBatch Interface;                                                       ///< Title HUD, captions and menu layers.
         graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
+        render::DrawCall Water;                                                         ///< Projected reflection and optional caustics.
+        render::TargetHandle Reflected;                                                 ///< Reduced colour borrowed until water submission.
+        const black::Water* PlaneMeshes = nullptr;                                      ///< Borrowed during the water view.
+        bool WaterReported = false;                                                     ///< Logged first submission.
+        bool WaterFailed = false;                                                       ///< Logged first unavailable view.
         SkyDome Dome;                                                                   ///< Indexed sectors shared across views.
         render::DrawCall Sky;                                                           ///< Procedural sky pipeline.
         bool SkyReported = false;                                                       ///< Logged the first sky submission.
@@ -403,6 +411,145 @@ namespace foundry::display
             {
                 Logger::Warn("graphics: effect view {} unavailable ({})", id.Value, static_cast<unsigned>(result.error()));
                 failed = true;
+            }
+        }
+
+        /// @param display Camera already reflected by BLACK.
+        /// @param surface Admitted picture whose scene attachments must survive this pass.
+        /// @param water Visible water surface and lighting.
+        void Reflect(const black::Display& display, render::FrameSurface& surface, const black::Water& water)
+        {
+            Reflected = {};
+            const auto size = Glow.BeginReflection(surface);
+            if (!size.Width)
+                return;
+            std::array<float, 3> tint;
+            std::ranges::transform(water.Tint, tint.begin(), [](auto channel)
+            {
+                return channel / 255.f;
+            });
+            Dome.Prepare(tint);
+            if (black::Sky::Planar && black::Sky::Gradient && black::Sky::Clouds && black::Sky::Overcast)
+            {
+                SelectSky(tint);
+                EffectView(display, graphics::ReflectedSky, size, SkyFailed);
+            }
+            const auto frame = surface.GetSubmittedFrames();
+            Render(frame, size, display, display.SceneLists[3], Lists[3]);
+            Render(frame, size, display, display.SceneLists[4], Lists[4]);
+            EffectView(display, graphics::SecondaryParticles, size, ParticlesFailed);
+            Reflected = Glow.ResolveReflection(surface);
+        }
+
+        /// @param tint Camera-specific sky modulation.
+        void SelectSky(const std::array<float, 3>& tint)
+        {
+            const bool planar = *black::Sky::Planar != 0;
+            Dome.Select(tint, planar);
+            Sky.Textures[0] = Images.Bind(*black::Sky::Gradient, 0);
+            Sky.Textures[1] = Images.Bind(planar ? *black::Sky::Overcast : *black::Sky::Clouds);
+        }
+
+        /// Install both drawing regions as a unit. BLACK retains the mirror transform, camera restore,
+        /// animation clock and environment update between them.
+        /// @param session Host providing the executable and recorder.
+        void BindWater(host::Context& session)
+        {
+            constexpr game::CodeSite Reflection = { 0x0017903F, "8B FB E8 ? ? ? ? 85 DB 74 21 8D 4B 28 51 8D 53 10 52" };
+            constexpr game::CodeSite Restore = { 0x0017941F, "A1 ? ? ? ? 8B 3D ? ? ? ? 05 40 07 00 00 81 C7 50 D4 00 00" };
+            constexpr game::CodeSite Plane = { 0x00177848, "A1 ? ? ? ? 33 DB 3B C3 A1 ? ? ? ? BF 01 00 00 00" };
+            constexpr game::CodeSite Done = { 0x00177BE0, "5F 5E 5B 8B E5 5D C2 04 00" };
+            constexpr std::array Sites = { Reflection, Restore, Plane, Done };
+            if (!game::Present(game::CodeSearch(*session.Runner.Machine), "water rendering", Sites))
+                return;
+
+            using bjit::guest::Register;
+            Hooks.HookInstruction(Reflection.Address, [this, device = session.Direct3D, resume = Restore.Address](bjit::hook::InstructionContext& context)
+            {
+                const auto* display = black::Display::Get();
+                const auto* water = bjit::guest::ToPointer<const black::Water>(context.GetRegister(Register::ESI));
+                if (display && water)
+                {
+                    device->RecordFrame([&](auto& surface)
+                    {
+                        Reflect(*display, surface, *water);
+                    });
+                }
+                if (black::ParticleQueues::Current)
+                    ParticleBatch::Consume(*black::ParticleQueues::Current, true);
+                context.ContinueAt(resume);
+            });
+            Hooks.HookInstruction(Plane.Address, [this, device = session.Direct3D, resume = Done.Address](bjit::hook::InstructionContext& context)
+            {
+                const auto* display = black::Display::Get();
+                const auto* water = bjit::guest::ToPointer<const black::Water>(context.GetRegister(Register::ESI));
+                if (display && water)
+                {
+                    // USA 0x17783C saves the selected texture before the fog call pops its argument.
+                    struct PlaneStack
+                    {
+                        Padding<0x18> Unknown0;                   ///< Registers and scratch before the current animation frame.
+                        GPointer<const black::DrawTexture> Image; ///< Caustic layer or null.
+                    };
+                    const auto image = bjit::guest::ToPointer<const PlaneStack>(context.GetRegister(Register::ESP))->Image;
+                    device->RecordFrame([&](auto& surface)
+                    {
+                        const auto size = surface.Begin();
+                        if (!size.Width)
+                            return;
+                        PlaneMeshes = water;
+                        Water.Textures[0].Target = Reflected;
+                        Water.Textures[1] = Images.Bind(image);
+                        EffectView(*display, graphics::Water, size, WaterFailed);
+                        PlaneMeshes = nullptr;
+                        Reflected = {};
+                    });
+                }
+                context.ContinueAt(resume);
+            });
+        }
+
+        /// @param view Restored scene camera, after the reflected view has finished.
+        void RecordWater(const graphics::View& view)
+        {
+            if (!PlaneMeshes || PlaneMeshes->Count <= 0 || static_cast<std::size_t>(PlaneMeshes->Count) > PlaneMeshes->Meshes.size() ||
+                !Water.Pipeline.VertexShader || !Water.Pipeline.FragmentShader || !Water.Textures[0].Target)
+                return;
+
+            struct Parameters
+            {
+                graphics::LinearFog Fog;    ///< Main view fog.
+                std::array<float, 2> Pixel; ///< Reciprocal main extent.
+                std::uint32_t Animated;     ///< A caustic image was selected.
+            };
+
+            const Parameters parameters = { view.Fog, { 1.f / view.Size.Width, 1.f / view.Size.Height }, bool(Water.Textures[1].Texture) };
+            auto call = Water;
+            call.State.Viewport = call.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
+            call.VertexUniforms = { std::as_bytes(std::span(&view.Clip, 1)) };
+            call.FragmentUniforms = { std::as_bytes(std::span(&parameters, 1)) };
+            std::size_t submitted = 0;
+            for (const auto mesh : std::span(PlaneMeshes->Meshes).first(PlaneMeshes->Count))
+            {
+                if (!mesh || mesh->Stride != sizeof(black::SurfaceVertex) || mesh->Count <= 0 || !Physical(mesh->Strips.GetAddress(), sizeof(black::DrawStrip) * mesh->Count))
+                    continue;
+                for (std::int32_t i = 0; i < mesh->Count; ++i)
+                {
+                    const auto& strip = mesh->Strips.Get()[i];
+                    auto& geometry = Strips[mesh->Strips.GetAddress() + i * sizeof(strip)];
+                    geometry.Frame = Recorder.GetFrameIndex();
+                    if (!geometry.Bind(Recorder, Watch, *mesh, strip))
+                        continue;
+                    call.VertexBuffers[0].Buffer = geometry.Vertices.Buffer;
+                    const render::IndexedDraw range = { strip.Count, 1, 0, -static_cast<std::int32_t>(geometry.First) };
+                    Recorder.Draw(call, { geometry.Indices.Buffer, std::span(&range, 1) });
+                    ++submitted;
+                }
+            }
+            if (submitted && !WaterReported)
+            {
+                Logger::Info("graphics: {} water strips submitted, animated = {}", submitted, parameters.Animated);
+                WaterReported = true;
             }
         }
 
@@ -671,7 +818,7 @@ namespace foundry::display
             Recorder.DestroyShader(Muzzle.Pipeline.VertexShader);
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
             Recorder.DestroyShader(TintShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &Water, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -692,6 +839,7 @@ namespace foundry::display
             switch (kind)
             {
             case 0:
+            case 15: // USA 0x171290 selects the same shaders and texture layout as 0x1712F0.
                 return &Color;
             case 1:
                 return &World;
@@ -739,7 +887,7 @@ namespace foundry::display
                 else
                 {
                     const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
-                    base = kind == 0 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
+                    base = kind == 0 || kind == 15 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
                 }
                 if (kind != 10 && !base.Texture)
                     return;
@@ -902,6 +1050,7 @@ namespace foundry::display
         };
         setup(data.WeaponDraw, vertex("Skin.vert.spv"), fragment("Reflect.frag.spv"));
         setup(data.Reflective, vertex("Reflect.vert.spv"), data.WeaponDraw.Pipeline.FragmentShader);
+        setup(data.Water, vertex("Water.vert.spv"), fragment("Water.frag.spv"));
         setup(data.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
         setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
         setup(data.Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
@@ -966,6 +1115,15 @@ namespace foundry::display
             pipeline->Attributes[1] = { 1, 0, tint ? render::VertexFormat{ VertexComponent::UNorm8BGRA, 4 } : render::VertexFormat{ VertexComponent::UInt32, 1 }, offsetof(SurfaceVertex, Attribute) };
             pipeline->Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(SurfaceVertex, UV) };
         }
+        auto& water = data.Water;
+        water.Pipeline.BindingCount = 1;
+        water.Pipeline.Bindings[0].Stride = sizeof(SurfaceVertex);
+        water.Pipeline.AttributeCount = 2;
+        water.Pipeline.Attributes[0] = data.Color.Pipeline.Attributes[0];
+        water.Pipeline.Attributes[1] = data.Color.Pipeline.Attributes[2];
+        water.Textures[0].Sampler.U = water.Textures[0].Sampler.V = render::AddressMode::ClampToEdge;
+        water.State.Cull = render::CullMode::None;
+        data.BindWater(session);
         if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
@@ -1038,10 +1196,7 @@ namespace foundry::display
                 const auto size = surface.Begin();
                 if (!size.Width || !size.Height)
                     return;
-                const bool planar = *Sky::Planar != 0;
-                state->Dome.Select(*tint, planar);
-                state->Sky.Textures[0] = state->Images.Bind(*Sky::Gradient, 0);
-                state->Sky.Textures[1] = state->Images.Bind(planar ? *Sky::Overcast : *Sky::Clouds);
+                state->SelectSky(*tint);
                 const auto result = state->Composition.Render(SceneView(*display, graphics::Sky.Value, size), false);
                 if (!result && !state->SkyFailed)
                 {
@@ -1119,7 +1274,7 @@ namespace foundry::display
             Logger::Warn("graphics: scene effects unavailable");
         if (!data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
-        constexpr std::array Views = { graphics::LateWorld, graphics::SecondaryLightVolumes, graphics::SecondaryEmissions, graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::Water, graphics::ReflectedSky, graphics::LateWorld, graphics::SecondaryLightVolumes, graphics::SecondaryEmissions, graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -1319,7 +1474,12 @@ namespace foundry::display
             }
             return;
         }
-        if (view.ID == graphics::Sky.Value)
+        if (view.ID == graphics::Water.Value)
+        {
+            data.RecordWater(view);
+            return;
+        }
+        if (view.ID == graphics::Sky.Value || view.ID == graphics::ReflectedSky.Value)
         {
             if (data.Dome.Record(view, data.Sky) && !data.SkyReported)
             {
@@ -1367,7 +1527,7 @@ namespace foundry::display
             const auto& material = *item.Entry.Material;
             draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
             SetSurfaceState(draw, material.Flags);
-            if (material.Kind == 0)
+            if (material.Kind == 0 || material.Kind == 15)
             {
                 color.Cutoff = SurfaceCutoff(material.Flags);
                 draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };

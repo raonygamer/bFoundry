@@ -17,6 +17,7 @@ namespace foundry::host::tests
             using NullRenderer::NullRenderer;
             std::size_t Created = 0;                   ///< Includes the main colour and depth.
             std::size_t Retired = 0;                   ///< All targets retired after the surface leaves scope.
+            std::size_t Reflections = 0;               ///< Reduced cameras clearing their own depth.
             bool Feedback = false;                     ///< Detected a read of the current output.
             std::vector<bool> Accumulated;             ///< History blend enable for each picture.
             std::vector<bool> Halos;                   ///< Eighth-resolution input to the vertical pass.
@@ -32,6 +33,12 @@ namespace foundry::host::tests
             void DestroyTarget(render::TargetHandle) override
             {
                 ++Retired;
+            }
+
+            void Clear(const render::PassInfo& pass, const render::ClearValues& values) override
+            {
+                if (!pass.BackBuffer && pass.Depth && values.Color && values.Depth && values.Stencil)
+                    ++Reflections;
             }
 
             void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch&) override
@@ -79,7 +86,17 @@ namespace foundry::host::tests
                             surface.SetHeight(210);
                         const auto size = surface.Begin();
                         const auto main = *renderer.GetCurrentPass();
+                        // The mirror precedes the normal effect pass and borrows the same attachments.
+                        const auto reflected = glow.BeginReflection(surface);
+                        const auto mirror = *renderer.GetCurrentPass();
+                        RUNNER_CHECK(mirror.Depth && mirror.Depth != main.Depth && mirror.Color != main.Color);
+                        RUNNER_CHECK(!glow.BeginHalo().Width);
+                        RUNNER_CHECK(glow.ResolveReflection(surface) == mirror.Color);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->Color == main.Color && renderer.GetCurrentPass()->Depth == main.Depth);
+                        RUNNER_CHECK(!glow.ResolveReflection(surface));
                         const auto quarter = glow.Begin(surface);
+                        RUNNER_CHECK(quarter == reflected && renderer.GetCurrentPass()->Color == mirror.Color && renderer.GetCurrentPass()->Depth == mirror.Depth);
+                        RUNNER_CHECK(!glow.ResolveReflection(surface));
                         RUNNER_CHECK(renderer.GetCurrentPass()->ColorFormat == (i == 4 ? render::Format::RGBA16 : render::Format::BGRA8));
                         RUNNER_CHECK(quarter.Width == size.Width / 4 && quarter.Height == size.Height / 4);
                         RUNNER_CHECK(renderer.GetCurrentPass()->Depth != main.Depth);
@@ -99,6 +116,7 @@ namespace foundry::host::tests
                     }
                 }
                 renderer.Finish();
+                RUNNER_CHECK(log.Reflections == 5);
                 RUNNER_CHECK(!log.Feedback && log.Created == 20 && log.Retired == log.Created);
                 RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, true, false, false, false }));
                 RUNNER_CHECK(log.Halos == std::vector<bool>({ false, true, false, false, false }));
