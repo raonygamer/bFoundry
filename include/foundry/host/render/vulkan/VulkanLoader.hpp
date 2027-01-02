@@ -121,6 +121,7 @@
     X(CmdBindVertexBuffers)                \
     X(CmdBindIndexBuffer)                  \
     X(CmdDraw)                             \
+    X(CmdDrawIndexedIndirect)              \
     X(CmdDrawIndexed)                      \
     X(CmdSetViewport)                      \
     X(CmdSetScissor)                       \

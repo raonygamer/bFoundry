@@ -539,6 +539,26 @@ namespace foundry::host::render
         {
             indexBuffer->ReadFrame = GetFrameIndex();
             vk.CmdBindIndexBuffer(commands, indexBuffer->Handle, 0, indexType);
+            // Short runs avoid the stream copy. Larger batches preserve order and
+            // base instances with one packet in this frame slot's coherent arena.
+            constexpr std::size_t MinimumIndirect = 8;
+            if (indexed.Ranges.size() >= MinimumIndirect && indexed.Ranges.size() <= indirectLimit)
+            {
+                using Command = VkDrawIndexedIndirectCommand;
+                static_assert(sizeof(Command) == sizeof(IndexedDraw));
+                static_assert(offsetof(Command, indexCount) == offsetof(IndexedDraw, Count));
+                static_assert(offsetof(Command, instanceCount) == offsetof(IndexedDraw, InstanceCount));
+                static_assert(offsetof(Command, firstIndex) == offsetof(IndexedDraw, FirstIndex));
+                static_assert(offsetof(Command, vertexOffset) == offsetof(IndexedDraw, VertexOffset));
+                static_assert(offsetof(Command, firstInstance) == offsetof(IndexedDraw, FirstInstance));
+                const auto packet = Stream(indexed.Ranges.size_bytes(), alignof(Command));
+                if (packet.Buffer)
+                {
+                    std::memcpy(packet.Pointer, indexed.Ranges.data(), indexed.Ranges.size_bytes());
+                    vk.CmdDrawIndexedIndirect(commands, packet.Buffer, packet.Offset, static_cast<std::uint32_t>(indexed.Ranges.size()), sizeof(Command));
+                    return;
+                }
+            }
             for (const auto& section : indexed.Ranges)
             {
                 if (section.Count && section.InstanceCount)

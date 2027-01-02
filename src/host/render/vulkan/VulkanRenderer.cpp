@@ -523,6 +523,7 @@ namespace foundry::host::render
         apiVersion = std::min(apiVersion, properties.apiVersion);
         capabilities.MaxVertexStorageBytes = properties.limits.maxStorageBufferRange;
         capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
+        indirectLimit = properties.limits.maxDrawIndirectCount;
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
 
         // Depth with stencil: 24-bit depth as the console's, or else 32-bit, which every
@@ -696,6 +697,8 @@ namespace foundry::host::render
         // Block-compressed textures and depth clamping are used where the device has them.
         VkPhysicalDeviceFeatures2 available = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
         vk.GetPhysicalDeviceFeatures2(physicalDevice, &available);
+        if (!available.features.multiDrawIndirect || !available.features.drawIndirectFirstInstance)
+            indirectLimit = 0;
         if (!available.features.samplerAnisotropy)
             capabilities.MaxAnisotropy = 1.0f;
         capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
@@ -803,6 +806,8 @@ namespace foundry::host::render
             .features = {
                 .independentBlend = available.features.independentBlend,
                 .sampleRateShading = available.features.sampleRateShading,
+                .multiDrawIndirect = indirectLimit ? VK_TRUE : VK_FALSE,
+                .drawIndirectFirstInstance = indirectLimit ? VK_TRUE : VK_FALSE,
                 .depthClamp = available.features.depthClamp,
                 .wideLines = available.features.wideLines,
                 .samplerAnisotropy = available.features.samplerAnisotropy,

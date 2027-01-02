@@ -683,6 +683,8 @@ namespace foundry::host::render
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> samplers;
         /// Sampleable combined attachment format, preferring D24S8 over D32S8.
         VkFormat depthStencilFormat = VK_FORMAT_UNDEFINED;
+        /// Maximum number of indexed commands with base instances, zero when unsupported.
+        std::uint32_t indirectLimit = 0;
         /// Required streaming alignment for dynamic uniform offsets, at least 16 bytes.
         VkDeviceSize uniformAlignment = 256;
         std::uint8_t rasterSamples = 1;            ///< Active sample count shared by the pass's attachments and pipeline.
