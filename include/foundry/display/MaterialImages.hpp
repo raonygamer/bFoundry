@@ -53,6 +53,7 @@ namespace foundry::display
         struct Entry
         {
             std::uint32_t Format = 0;                       ///< Shape and encoding.
+            std::uint32_t Size = 0;                         ///< Packed extent and pitch for linear images.
             std::uint32_t Data = 0;                         ///< Physical byte offset.
             host::texture::Shape Shape = {};                ///< Mip layout computed on allocation.
             host::render::TextureHandle Image;              ///< Current device storage.

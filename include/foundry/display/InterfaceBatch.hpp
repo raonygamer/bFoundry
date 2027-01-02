@@ -52,7 +52,7 @@ namespace foundry::display
         /// @param state Layer settings at the time of the flush.
         /// @param primitive Selector in BLACK's table at USA 0x28B470.
         /// @param texture Material header address, ignored by solid runs.
-        /// @param vertices Borrowed positions, normalized UVs and packed ARGB.
+        /// @param vertices Borrowed positions, UVs and packed ARGB. Linear images use texel coordinates.
         /// @return True when a draw was recorded.
         bool Record(host::render::FrameSurface& surface, const black::InterfaceState& state, std::uint32_t primitive, bjit::guest::Address texture, std::span<const black::Batch2D::Vertex> vertices);
 

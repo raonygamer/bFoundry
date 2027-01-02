@@ -3,6 +3,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
+#include <foundry/host/d3d/SurfaceShape.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -96,8 +97,8 @@ namespace foundry::display
             }
         }
 
-        /// Forget the texture preceding an intervening draw. The next primitive supplies its own binding.
-        void Restore()
+        /// Start or finish a 2D layer without retaining its texture.
+        void ResetMaterial()
         {
             *Draw2D::AppliedMaterial = 0;
             *Draw2D::Material = 0;
@@ -137,17 +138,18 @@ namespace foundry::display
             Begin(*Draw2D::State);
             *Batch2D::VertexCount = 0;
             *Batch2D::Primitive = Primitives.size();
-            Restore();
+            ResetMaterial();
         });
         hooks.HookFunction(Draw2D::Restore, [](auto&)
         {
-            Restore();
+            // USA 0xD72AB invalidates the cache. Keep the texture already selected at 0x121A90.
+            *Draw2D::AppliedMaterial = 0;
         });
         hooks.HookFunction(Draw2D::End, [](auto&)
         {
             Flush();
             Draw2D::State->Clip = Draw2D::ClipNone;
-            Restore();
+            ResetMaterial();
         });
         hooks.HookFunction(Draw2D::Clip, [this](auto&, GPointer<const std::array<float, 2>> most, GPointer<const std::array<float, 2>> least)
         {
@@ -232,6 +234,8 @@ namespace foundry::display
         pipeline.Bindings[0] = { .Stride = sizeof(Batch2D::Vertex) };
         call.Vertices[0] = std::as_bytes(vertices);
         const bool sampled = mode.Textured && texture && state.ColourWrite;
+        float u = 1.f;
+        float v = 1.f;
         if (sampled)
         {
             const GPointer<const host::d3d::layout::Texture> header(texture);
@@ -239,6 +243,13 @@ namespace foundry::display
             image.Texture = images.BindCanvas(header);
             if (!image.Texture)
                 return false;
+            if (header->Size)
+            {
+                // Linear textures use pixel coordinates. Ignore any row padding when normalizing.
+                const auto shape = host::d3d::SurfaceShape::Linear(header->Size);
+                u = 1.f / static_cast<float>(shape.Width);
+                v = 1.f / static_cast<float>(shape.Height);
+            }
             image.Sampler.U = state.Addressing & 1 ? AddressMode::Repeat : AddressMode::ClampToEdge;
             image.Sampler.V = state.Addressing & 2 ? AddressMode::Repeat : AddressMode::ClampToEdge;
             if (state.Filtering)
@@ -270,7 +281,7 @@ namespace foundry::display
         }
         pipeline.DepthFormat = recorder.GetCurrentPass()->Depth ? Format::Depth24Stencil8 : Format::Unknown;
         constexpr auto Canvas = FrameSurface::Canvas;
-        const std::array constants = { 2.f / Canvas.Width, 2.f / Canvas.Height, state.DepthTest || state.DepthWrite ? std::clamp(state.Depth / DepthRange, 0.f, 1.f) : 0.f, sampled ? 1.f : 0.f };
+        const std::array constants = { 2.f / Canvas.Width, 2.f / Canvas.Height, state.DepthTest || state.DepthWrite ? std::clamp(state.Depth / DepthRange, 0.f, 1.f) : 0.f, sampled ? 1.f : 0.f, u, v };
         call.VertexUniforms = { std::as_bytes(std::span(constants)) };
         call.Count = static_cast<std::uint32_t>(vertices.size());
         if (mode.Quads)

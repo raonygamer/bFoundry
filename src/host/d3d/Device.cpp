@@ -1,5 +1,6 @@
 #include <foundry/host/d3d/Device.hpp>
 
+#include <foundry/host/d3d/SurfaceShape.hpp>
 #include <foundry/host/d3d/Symbols.hpp>
 #include <foundry/host/d3d/VertexPacking.hpp>
 #include <foundry/host/nv2a/KelvinMethods.hpp>
@@ -29,7 +30,7 @@ namespace foundry::host::d3d
         /// Contiguous memory is mapped at 0x80000000 plus its physical address.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
         /// Rows of render targets start at multiples of 64 bytes.
-        constexpr std::uint32_t PitchAlignment = 64;
+        constexpr auto PitchAlignment = SurfaceShape::PitchAlignment;
         /// Linear 2D surface with one level in DMA context A. The format occupies bits 8 to 15.
         constexpr std::uint32_t SurfaceFormatBits = 0x00010021;
         /// Bytes reserved for the GPU time and adjacent library data.
@@ -126,14 +127,6 @@ namespace foundry::host::d3d
             return result.EAX;
         }
 
-        /// Dimensions and byte stride decoded from an XDK surface.
-        struct SurfaceShape
-        {
-            std::uint32_t Width;  ///< Pixels across a row.
-            std::uint32_t Height; ///< Rows of pixels.
-            std::uint32_t Pitch;  ///< Bytes between successive rows.
-        };
-
         /// Decodes a linear surface's packed size or a swizzled surface's power-of-two dimensions.
         ///
         /// @param surface Title's surface header.
@@ -148,11 +141,7 @@ namespace foundry::host::d3d
                 const std::uint32_t height = 1u << (surface.Format >> 24 & 0xF);
                 return { width, height, width * BytesPerPixel(static_cast<Format>(surface.Format >> 8 & 0xFF)) };
             }
-            return {
-                (surface.Size & 0xFFF) + 1,
-                (surface.Size >> 12 & 0xFFF) + 1,
-                ((surface.Size >> 24) + 1) * PitchAlignment,
-            };
+            return SurfaceShape::Linear(surface.Size);
         }
     }
 
@@ -596,7 +585,7 @@ namespace foundry::host::d3d
             .Data = data - PhysicalWindow,
             .Lock = 0,
             .Format = SurfaceFormatBits | static_cast<std::uint32_t>(LinearFormat(format)) << 8,
-            .Size = (width - 1) | (height - 1) << 12 | (pitch / PitchAlignment - 1) << 24,
+            .Size = SurfaceShape{ width, height, pitch }.Pack(),
             .Parent = 0,
         };
         bjit::guest::Store(header, surface);

@@ -143,6 +143,12 @@ BLACK queues its original 24-byte vertices. The [vertex shader](../assets/shader
 
 A raw palette selection at USA 0x26B530 copies the descriptor for the selected stage. Indexed images share a cached upload when the texture, physical palette offset and palette length agree. The worker receives no guest pointers. The stock scalable-font and icon-filter writers use NV2A texture materials and remain confined to stock sessions. Native mode samples the original bitmap glyphs and alpha atlas. Runtime fonts continue to use their own atlas.
 
+### Linear interface textures
+
+BLACK selects a film image at USA 0x121A90 before it restores the 2D state. The restore invalidates only the applied material. The next batch still samples the selected image. [Interface.vert](../assets/shaders/Interface.vert) normalizes pixel coordinates using the visible dimensions. Row pitch includes padding and affects uploads only.
+
+The opening films alternate two 640 × 480 BGRA images with a pitch of 2,560 bytes. The native cache retains both across the intervening frame and tracks writes to each allocation. [Shape::Upload](../src/host/texture/Shape.cpp) submits whole-texel BGRA rows directly to the recorder, which snapshots the bytes for asynchronous playback. This avoids CPU pixel conversion. The title still decodes the film.
+
 ### Foreground resolution (mod ABI 81)
 
 ABI 81 changed the [FrameSurface](../include/foundry/host/render/FrameSurface.hpp) layout. The first draw samples the render scale and drawable size. The scene uses the render scale. The title interface and canvas call `BeginInterface()` when drawing starts. A menu can start directly at the fitted display size. An existing scene at or above that size keeps its attachments.

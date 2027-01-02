@@ -2,6 +2,7 @@
 
 #include <foundry/display/InterfaceBatch.hpp>
 #include <foundry/display/MaterialImages.hpp>
+#include <foundry/host/d3d/SurfaceShape.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
 #include <cstring>
@@ -24,6 +25,7 @@ namespace foundry::host::tests
                 std::uint32_t Count;
                 std::uint32_t Colour;
                 float Layer;
+                std::array<float, 2> UVScale;
             };
 
             render::Capabilities Features = render::NullRenderer::GetCapabilities();
@@ -53,7 +55,7 @@ namespace foundry::host::tests
             void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch& indexed) override
             {
                 black::Batch2D::Vertex vertex;
-                std::array<float, 4> constants;
+                std::array<float, 6> constants;
                 if (call.Vertices[0].size() < sizeof(vertex) || call.VertexUniforms.Bytes.size() != sizeof(constants))
                 {
                     Valid = false;
@@ -64,9 +66,47 @@ namespace foundry::host::tests
                 const auto count = indexed.Ranges.empty() ? call.Count : indexed.Ranges.front().Count;
                 if (count > 4)
                     Valid &= Features.Buffers ? indexed.Buffer && indexed.Ranges.size() == 1 : call.Indices.size() == count * sizeof(std::uint16_t);
-                Runs.push_back({ pass.Depth, call.Pipeline.Blend, call.State, call.Pipeline.PrimitiveTopology, count, vertex.Colour, constants[2] });
+                Runs.push_back({ pass.Depth, call.Pipeline.Blend, call.State, call.Pipeline.PrimitiveTopology, count, vertex.Colour, constants[2], { constants[4], constants[5] } });
             }
         };
+
+        /// Film surfaces carry pixel coordinates, unlike the normalized coordinates of an atlas.
+        const TestCase FilmCoordinates("Canvas UV scale follows visible texels and resets after a pitched image", []
+        {
+            bjit::guest::Machine machine;
+            constexpr auto Base = support::MemoryWatch::PhysicalWindow;
+            constexpr auto Size = support::MemoryWatch::PhysicalSize;
+            if (machine.ReserveMemory(Base, Base + Size, Size) != Base || !machine.CommitMemory(Base, 4096))
+            {
+                RUNNER_CHECK(false);
+                return;
+            }
+            const GPointer<d3d::layout::Texture> header(Base);
+            header->Common = d3d::layout::Texture::TypeTexture;
+            header->Format = 0x11229;
+            header->Data = 256;
+            header->Size = d3d::SurfaceShape{ 12, 8, 64 }.Pack();
+            auto device = std::make_unique<InterfaceRecorder>();
+            auto& log = *device;
+            render::Renderer renderer(std::move(device), true);
+            render::FrameSurface surface(renderer);
+            support::MemoryWatch watch;
+            display::MaterialImages images(renderer, watch);
+            display::InterfaceBatch ui(renderer, images);
+            ui.SetShaders({ 1 }, { 2 });
+            black::InterfaceState state = {};
+            ui.Begin(state);
+            std::array<black::Batch2D::Vertex, 4> vertices = {};
+            RUNNER_CHECK(ui.Record(surface, state, 1, Base, vertices));
+            header->Format = 0x02211921;
+            header->Size = 0;
+            RUNNER_CHECK(ui.Record(surface, state, 1, Base, vertices));
+            surface.Present();
+            renderer.Finish();
+            RUNNER_CHECK(log.Valid && log.Runs.size() == 2);
+            RUNNER_CHECK((log.Runs.at(0).UVScale == std::array{ 1.f / 12.f, 1.f / 8.f }));
+            RUNNER_CHECK((log.Runs.at(1).UVScale == std::array{ 1.f, 1.f }));
+        });
 
         const TestCase Interface("Title UI draws preserve vertex data, clipping, quad reuse and isolated mask depth", []
         {

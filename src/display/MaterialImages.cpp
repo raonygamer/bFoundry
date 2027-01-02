@@ -1,5 +1,6 @@
 #include <foundry/display/MaterialImages.hpp>
 
+#include <foundry/host/d3d/SurfaceShape.hpp>
 #include <foundry/host/support/ContentHash.hpp>
 
 #include <algorithm>
@@ -81,7 +82,7 @@ namespace foundry::display
         if (!texture)
             return {};
         const auto& header = *texture;
-        if ((header.Common & 0x70000) != host::d3d::layout::Texture::TypeTexture || header.Size || (header.Format & 0xF4) != 0x20)
+        if ((header.Common & 0x70000) != host::d3d::layout::Texture::TypeTexture || (header.Format & 0xF4) != 0x20)
             return {};
         // The indexed format at 0x0B samples the selected allocation. Refcounts do
         // not change the pixels. Different lengths at one offset are distinct palettes.
@@ -93,15 +94,17 @@ namespace foundry::display
             key |= std::uint64_t{ colors.Data | (colors.Common & 0xC0000000) } << 32;
         }
         auto& entry = images[key];
-        if (entry.Format != header.Format || entry.Data != header.Data)
+        if (entry.Format != header.Format || entry.Size != header.Size || entry.Data != header.Data)
         {
-            const auto shape = host::texture::Shape::FromFormat(header.Format);
-            if (!shape || shape->Width > renderer.GetCapabilities().MaxTargetSize || shape->Height > renderer.GetCapabilities().MaxTargetSize || shape->TotalBytes > MemoryWatch::PhysicalSize)
+            const auto linear = host::d3d::SurfaceShape::Linear(header.Size);
+            const auto shape = host::texture::Shape::FromFormat(header.Format, { linear.Width, linear.Height }, linear.Pitch);
+            if (!shape || (header.Size && shape->Info.Layout != host::texture::TextureLayout::Linear) || shape->Width > renderer.GetCapabilities().MaxTargetSize || shape->Height > renderer.GetCapabilities().MaxTargetSize || shape->TotalBytes > MemoryWatch::PhysicalSize)
                 return {};
             renderer.DestroyTexture(entry.Image);
             entry = {};
             entry.Data = header.Data;
             entry.Format = header.Format;
+            entry.Size = header.Size;
             entry.Shape = *shape;
         }
 
@@ -127,7 +130,11 @@ namespace foundry::display
                     entry.PaletteHash = hash;
                 }
             }
-            if (watch.IsChanged(MemoryWatch::PhysicalWindow + entry.Data, bytes.size(), entry.Texels))
+            // Streaming surfaces are already in upload order. Avoid a second full read after a tracked write.
+            const bool touched = watch.IsChanged(MemoryWatch::PhysicalWindow + entry.Data, bytes.size(), entry.Texels);
+            if (watch.IsTracking() && entry.Shape.Pitch)
+                changed |= touched;
+            else if (touched)
             {
                 const auto hash = HashContents(bytes.data(), bytes.size());
                 changed |= hash != entry.Hash;
@@ -160,7 +167,9 @@ namespace foundry::display
         collected = frame;
         std::erase_if(images, [&](const auto& item)
         {
-            if (frame - item.second.Frame <= 1 && item.second.Image)
+            // BLACK alternates its two linear film surfaces. Keep both resident across the intervening frame.
+            const auto age = item.second.Shape.Pitch ? 2u : 1u;
+            if (frame - item.second.Frame <= age && item.second.Image)
                 return false;
             renderer.DestroyTexture(item.second.Image);
             return true;

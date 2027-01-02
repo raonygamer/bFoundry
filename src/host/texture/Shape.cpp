@@ -45,7 +45,7 @@ namespace foundry::host::texture
             shape.Height = linearSize.Height;
             shape.Levels = 1;
             shape.Pitch = pitch;
-            if (shape.Type != render::TextureType::Texture2D || shape.Width == 0 || shape.Height == 0 || shape.Pitch == 0)
+            if (shape.Type != render::TextureType::Texture2D || shape.Width == 0 || shape.Height == 0 || shape.Pitch < LevelBytes(*info, shape.Width, 1, 1))
             {
                 return std::nullopt;
             }
@@ -85,6 +85,12 @@ namespace foundry::host::texture
     {
         if (!destination || contents.size() < TotalBytes)
             return false;
+        // Linear A8R8G8B8 is already BGRA in memory. The recorder snapshots the pitched rows directly.
+        if (Info.Layout == TextureLayout::Linear && Info.Encoding == TexelEncoding::A8R8G8B8 && Pitch % sizeof(std::uint32_t) == 0)
+        {
+            renderer.UpdateTexture(destination, 0, 0, contents.first(TotalBytes), Pitch);
+            return true;
+        }
         const bool passThrough = Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;
         for (std::uint32_t face = 0; face < Faces; face++)
         {

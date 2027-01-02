@@ -1,6 +1,7 @@
 #include "Check.hpp"
 
 #include <foundry/display/MaterialImages.hpp>
+#include <foundry/host/d3d/SurfaceShape.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
 #include <cstring>
@@ -62,6 +63,55 @@ namespace foundry::host::tests
             }
         });
 
+        /// Packed dimensions from the two opening film surfaces at USA 0x121A90.
+        const TestCase Linear("Linear BGRA images retain padded pitch and bypass pixel conversion", []
+        {
+            constexpr auto Film = d3d::SurfaceShape::Linear(0x271DF27F);
+            static_assert(Film.Width == 640 && Film.Height == 480 && Film.Pitch == 2560 && Film.Pack() == 0x271DF27F);
+            constexpr std::uint32_t Format = 0x11229;
+            RUNNER_CHECK(!texture::Shape::FromFormat(Format, { 17, 2 }, 64));
+            const auto shape = texture::Shape::FromFormat(Format, { 13, 2 }, 64);
+            RUNNER_CHECK(shape && shape->TotalBytes == 128);
+            if (!shape)
+                return;
+            std::array<std::uint32_t, 32> pixels = { 0x7F123456 };
+            for (bool threaded : { false, true })
+            {
+                auto device = std::make_unique<ImageRecorder>();
+                auto& record = *device;
+                render::Renderer recorder(std::move(device), threaded);
+                const auto image = recorder.CreateTexture(shape->Describe(recorder.GetCapabilities(), 0));
+                std::vector<std::uint32_t> scratch;
+                const auto bytes = std::as_bytes(std::span(pixels));
+                RUNNER_CHECK(!shape->Upload(recorder, image, bytes.first(127), {}, scratch));
+                RUNNER_CHECK(shape->Upload(recorder, image, bytes, {}, scratch) && scratch.empty());
+                pixels[0] = 0;
+                recorder.DestroyTexture(image);
+                recorder.Finish();
+                RUNNER_CHECK(record.Uploads == 1 && record.Pixel == 0x7F123456 && record.Pitch == 64);
+                pixels[0] = 0x7F123456;
+            }
+        });
+
+        /// Row lengths in a direct upload must be representable in whole texels.
+        const TestCase OddPitch("Linear BGRA rows with partial texel padding are repacked", []
+        {
+            const auto shape = texture::Shape::FromFormat(0x11229, { 1, 2 }, 5);
+            RUNNER_CHECK(shape);
+            if (!shape)
+                return;
+            auto device = std::make_unique<ImageRecorder>();
+            auto& record = *device;
+            render::Renderer recorder(std::move(device), false);
+            const auto image = recorder.CreateTexture(shape->Describe(recorder.GetCapabilities(), 0));
+            std::vector<std::uint32_t> scratch;
+            std::array<std::byte, 10> bytes = {};
+            bytes[5] = std::byte{ 0xA0 };
+            RUNNER_CHECK(shape->Upload(recorder, image, bytes, {}, scratch));
+            RUNNER_CHECK(record.Uploads == 1 && record.Pitch == 4 && scratch.size() == 2 && scratch[1] == 0xA0);
+            recorder.DestroyTexture(image);
+        });
+
         /// The palette can change independently of the indexed pixels.
         const TestCase Materials("Material images follow palette writes, reuse and retirement", []
         {
@@ -79,23 +129,35 @@ namespace foundry::host::tests
             const auto target = recorder.CreateTarget({ .Size = { 8, 8 } });
             support::MemoryWatch watch;
             display::MaterialImages images(recorder, watch);
-            const GPointer<black::DrawTexture> image(Base);
+            struct Fixture
+            {
+                black::DrawTexture Image;
+                black::DrawPalette Palette;
+                black::DrawPalette Alternate;
+                std::array<std::uint32_t, 64> Pixels;
+                std::array<std::uint32_t, 256> Colors;
+                std::array<std::uint32_t, 256> OtherColors;
+                std::array<std::uint32_t, 4> Mask;
+            };
+            static_assert(sizeof(Fixture) <= 4096 - sizeof(d3d::layout::Texture));
+            auto& fixture = *GPointer<Fixture>(Base);
+            const auto image = GPointer<black::DrawTexture>::Of(&fixture.Image);
             image->Header.Common = d3d::layout::Texture::TypeTexture;
             image->Header.Format = 0x02210B20;
-            image->Header.Data = 256;
+            image->Header.Data = offsetof(Fixture, Pixels);
             image->Count = 1;
-            const GPointer<black::DrawPalette> palette(Base + 128);
+            const auto palette = GPointer<black::DrawPalette>::Of(&fixture.Palette);
             image->Palettes[0] = palette;
             palette->Common = 0x30001;
-            palette->Data = 512;
-            bjit::guest::Store(Base + 512, 0xff112233u);
+            palette->Data = offsetof(Fixture, Colors);
+            fixture.Colors[0] = 0xff112233u;
             const auto first = images.Bind(image);
             RUNNER_CHECK(first.Texture && record.Pixel == 0xff112233u);
             RUNNER_CHECK(!images.BindCanvas(image.As<const d3d::layout::Texture>()));
             recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
             RUNNER_CHECK(images.Bind(image).Texture == first.Texture && record.Uploads == 1);
             recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
-            bjit::guest::Store(Base + 512, 0xff332211u);
+            fixture.Colors[0] = 0xff332211u;
             RUNNER_CHECK(images.Bind(image).Texture == first.Texture && record.Uploads == 2 && record.Pixel == 0xff332211u);
             recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
             images.EndFrame();
@@ -106,10 +168,10 @@ namespace foundry::host::tests
             image->Active = 0;
             const auto active = images.Bind(image);
             RUNNER_CHECK(active.Texture && record.Uploads == 3);
-            const GPointer<black::DrawPalette> alternate(Base + 160);
+            const auto alternate = GPointer<black::DrawPalette>::Of(&fixture.Alternate);
             alternate->Common = 0x30001;
-            alternate->Data = 2048;
-            bjit::guest::Store(Base + 2048, 0xffaabbccu);
+            alternate->Data = offsetof(Fixture, OtherColors);
+            fixture.OtherColors[0] = 0xffaabbccu;
             image->Palettes[1] = alternate;
             image->Count = 2;
             const auto second = images.Bind(image, 3);
@@ -132,8 +194,8 @@ namespace foundry::host::tests
             const GPointer<d3d::layout::Texture> prompt(Base + 4096 - sizeof(d3d::layout::Texture));
             prompt->Common = d3d::layout::Texture::TypeTexture;
             prompt->Format = 0x02211921;
-            prompt->Data = 3072;
-            bjit::guest::Store(Base + 3072, 0x80808080u);
+            prompt->Data = offsetof(Fixture, Mask);
+            fixture.Mask[0] = 0x80808080u;
             const auto alpha = images.BindCanvas(prompt);
             RUNNER_CHECK(alpha && record.Uploads == 5 && record.Pixel == 0x80ffffffu);
             RUNNER_CHECK(images.BindCanvas(prompt) == alpha && record.Uploads == 5);
@@ -147,6 +209,20 @@ namespace foundry::host::tests
                 RUNNER_CHECK(images.BindCanvas(prompt) == alpha);
             }
             RUNNER_CHECK(images.BindCanvas(image.As<const d3d::layout::Texture>()) && record.Uploads == 7);
+            image->Header.Format = 0x11229;
+            image->Header.Size = d3d::SurfaceShape{ 13, 2, 64 }.Pack();
+            const auto linear = images.BindCanvas(header);
+            RUNNER_CHECK(linear && record.Uploads == 8 && record.Pitch == 64);
+            recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
+            images.EndFrame();
+            recorder.Present(target, { 8, 8 }, render::Format::BGRA8);
+            fixture.Pixels[0] = 0xffccbbaau;
+            RUNNER_CHECK(images.BindCanvas(header) == linear && record.Uploads == 9 && record.Pixel == 0xffccbbaau);
+            image->Header.Size = d3d::SurfaceShape{ 13, 2, 128 }.Pack();
+            const auto resized = images.BindCanvas(header);
+            RUNNER_CHECK(resized && resized != linear && record.Uploads == 10 && record.Pitch == 128);
+            image->Header.Size = d3d::SurfaceShape{ 40, 2, 128 }.Pack();
+            RUNNER_CHECK(!images.BindCanvas(header));
             recorder.DestroyTarget(target);
         });
     }
