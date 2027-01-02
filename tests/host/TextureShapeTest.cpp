@@ -116,6 +116,16 @@ namespace foundry::host::tests
             RUNNER_CHECK(second.Texture && second.Texture != active.Texture && record.Pixel == 0xffaabbccu);
             RUNNER_CHECK(images.Bind(image, 1).Texture == second.Texture && record.Uploads == 4);
             RUNNER_CHECK(!images.Bind(image, -1).Texture);
+            const auto header = image.As<const d3d::layout::Texture>();
+            images.SelectPalette(0, palette);
+            images.SelectPalette(1, alternate);
+            RUNNER_CHECK(images.BindCanvas(header) == active.Texture);
+            RUNNER_CHECK(images.BindCanvas(header, 1) == second.Texture);
+            RUNNER_CHECK(!images.BindCanvas(header, 4));
+            images.SelectPalette(0, alternate);
+            RUNNER_CHECK(images.BindCanvas(header) == second.Texture && record.Uploads == 4);
+            images.SelectPalette(0, nullptr);
+            RUNNER_CHECK(!images.BindCanvas(header));
             RUNNER_CHECK(images.Bind(image).Texture == active.Texture && image->Active == 0 && record.Uploads == 4);
             // A runtime prompt contains only an XDK header. Never inspect the fields
             // beyond it, even if the adjacent memory would suggest a palette.

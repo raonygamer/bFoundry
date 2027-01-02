@@ -236,14 +236,14 @@ namespace foundry
         i18n::Internationalization texts;
         /// Shared page definitions that outlive the active options menu.
         ui::options::OptionCatalog options;
-        Features features; ///< User-configurable services supporting the scene stack.
+        std::unique_ptr<hooks::OwnedHookGroup> frameSetup;     ///< Native view setup replacing the guest display path.
+        std::unique_ptr<graphics::Composition> composition;    ///< Native scene shared by title and mod producers.
+        std::unique_ptr<display::SceneRenderer> sceneRenderer; ///< World and first-person display list producer.
+        Features features;                                     ///< User-configurable services supporting the scene stack.
         /// Stack using the feature canvas and controls, kept alive while mods may have scenes on it.
         ui::scene::SceneManager scenes;
         /// Replacement pages removed before the scene stack is destroyed, available for mods to extend.
         ui::FrontEndPageRegistry pages;
-        std::unique_ptr<hooks::OwnedHookGroup> frameSetup;     ///< Native view setup replacing the guest display path.
-        std::unique_ptr<graphics::Composition> composition;    ///< Native scene shared by title and mod producers.
-        std::unique_ptr<display::SceneRenderer> sceneRenderer; ///< World and first-person display list producer.
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
         std::unique_ptr<debug::Performance> performance; ///< Counter sampler shared by the panels and automation.

@@ -108,6 +108,11 @@ namespace foundry::host::render
         void UpdateImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t pitch);
         /// @param image Image ID to retire after prior draws.
         void DestroyImage(std::uint32_t image);
+        /// @param clip Visible rectangle in logical 640 by 480 pixels.
+        /// @param target Actual attachment size.
+        /// @return Scissor clamped to the attachment, empty for a collapsed rectangle.
+        static Rect CanvasScissor(NativeClip clip, Extent target) noexcept;
+
         /// Draw interface or debug triangles over the active frame.
         /// @param image Texture ID, ignored after destruction.
         /// @param triangles Vertices in the logical 640 by 480 canvas.

@@ -1,4 +1,5 @@
 #include <foundry/Features.hpp>
+#include <foundry/Runner.hpp>
 
 #include <foundry/audio/VolumeMixer.hpp>
 #include <foundry/black/Game.hpp>
@@ -126,6 +127,11 @@ namespace foundry
                 display->UpdateFrameLimit();
             });
             sampling.emplace(*presenter);
+        }
+        // These two filters install legacy texture material writers. Native batches sample
+        // bitmap glyphs and alpha artwork directly through the packaged interface shaders.
+        if (presenter && GetHost().GPU)
+        {
             fonts.emplace(machine, *presenter, settingsPath.parent_path() / "fonts");
             fonts->SetEnabled(settings.Flag(TextSection, "scalable_fonts", true));
             fonts->SetAAStrength(static_cast<std::int32_t>(settings.Integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));

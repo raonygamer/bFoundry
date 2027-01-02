@@ -105,17 +105,27 @@ BLACK’s filter replaces USA 0x16FF20. It derives hue and saturation from the e
 
 ### Native canvas (mod ABI 79)
 
-Rebuild mods with `api_version` 79 because the exported [GameCanvas](../include/foundry/interface/GameCanvas.hpp) layout changed. In a title-thread UI handler, use `GetRuntime().GetFeatures().GetInterface().GetCanvas()` and pair each successful `Begin()` with `End()`. Coordinates span 480 lines and `GetWidth()` units across. Adjacent triangles using one image share a draw. Switching images, entering or leaving a clip, or drawing a runtime font preserves submission order. Nested rectangles intersect in the scissor without touching scene depth.
+The exported [GameCanvas](../include/foundry/interface/GameCanvas.hpp) layout changed in ABI 79. In a title-thread UI handler, use `GetRuntime().GetFeatures().GetInterface().GetCanvas()` and pair each successful `Begin()` with `End()`. Coordinates span 480 lines and `GetWidth()` units across. Adjacent triangles using one image share a draw. Switching images, entering or leaving a clip, or drawing a runtime font preserves submission order. Nested rectangles intersect in the scissor without touching scene depth.
 
 Bitmap text reads BLACK’s glyph metrics and normalizes horizontal placement for the display aspect. The first glyph’s left bearing cancels, matching USA 0xD9695. The prompt atlas and bitmap fonts share [material image](../src/display/MaterialImages.cpp) residency with the scene. Plain canvas headers carry no palette metadata. The static overlay shaders sample direct-colour and alpha images with clamped linear filtering.
 
 For a device texture already owned by a mod, use `FrameSurface::DrawTexture` under the recording lock. Supply a live two-dimensional texture handle, a triangle span of `render::NativeVertex` and a clip in logical 640 × 480 pixels. The recorder consumes the vertices immediately. Schedule texture destruction after its final draw. In a producer’s `Record` callback the lock is already held. Outside recording use `Host.Direct3D->RecordFrame` and avoid calling the higher-level canvas inside that callback.
+
+### Title interface (mod ABI 80)
+
+Rebuild mods with `api_version` 80. The runtime now constructs the scene renderer before HUD placement and artwork so those hooks wrap the native [interface batch](../src/display/InterfaceBatch.cpp). The scene texture cache outlives the canvas and its consumers.
+
+BLACK queues its original 24-byte vertices. The [vertex shader](../assets/shaders/Interface.vert) transforms the logical position and converts packed tint to RGBA. The [fragment shader](../assets/shaders/Interface.frag) modulates the image or emits the solid tint. Quad runs share 384 indices for up to 64 rectangles. Strips, triangle lists and lines use the recorded vertex stream directly. Scissors and runtime overlays use the same logical pixels. Depth masks have a separate attachment allocated on demand so they cannot overwrite scene depth.
+
+A raw palette selection at USA 0x26B530 copies the descriptor for the selected stage. Indexed images share a cached upload when the texture, physical palette offset and palette length agree. The worker receives no guest pointers. The stock scalable-font and icon-filter writers use NV2A texture materials and remain confined to stock sessions. Native mode samples the original bitmap glyphs and alpha atlas. Runtime fonts continue to use their own atlas.
 
 ### Measured guest writes
 
 The cursor stayed fixed from 0x1EE836 to 0x1EEB49 in two sampled Veblensk frames, including the main effects block that previously wrote 2,976 bytes. The next scene began 2,888 bytes later in one sample. The interface setup accounted for 148 bytes, a further 24 preceded 0x1EEF3B and the remaining 2,716 preceded the next scene. The native renderer does not consume those commands. The independent camera blur and textured quad routines at 0x173C30 and 0x16B1E0 still run in title code and were inactive in these samples. The separate secondary camera path at 0x179041 still sets up its own title targets.
 
 The native canvas removed the 1,608 bytes written by bFoundry’s own frame-end handlers between USA 0x20F8BF and 0x20F8C4. A Veblensk sample with a mod drawing clipped rectangles, bitmap text, a triangle and three prompts measured 1,280 bytes from 0x1EE836 to the next visit. Of these, 1,028 occurred in BLACK’s interface layer at 0x20BBFF and 80 in the front end at 0x20BC0A. The other 172 preceded 0x1EEF3B. These are cursor deltas for one camera and HUD configuration.
+
+After moving BLACK’s 2D batches to the recorder, the two remaining eight-byte writes came from the HUD selecting its palette at USA 0xD9502. With native palette binding the cursor stayed fixed from 0x1EE836 to its next visit in a direct playback capture and across four consecutive frame intervals with threaded playback and an ABI 80 mod. The primary objective, reticle and lower mission hint appeared in native captures. This test covers one Veblensk camera. A stationary cursor there says nothing about startup, menus or unobserved effects.
 
 ### Threaded playback (mod ABI 76)
 

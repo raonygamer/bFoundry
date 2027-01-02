@@ -36,23 +36,46 @@ namespace foundry::display
 
     host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image)
     {
-        return Resolve(image.As<const host::d3d::layout::Texture>(), image.Get(), image ? image->Active : 0);
+        if (!image || (image->Count && image->Active >= image->Count))
+            return {};
+        return Bind(image, image->Active);
     }
 
     host::render::TextureBinding MaterialImages::Bind(GPointer<const black::DrawTexture> image, std::int8_t palette)
     {
-        // USA 0x1716C3 wraps positive indices before binding.
-        return Resolve(image.As<const host::d3d::layout::Texture>(), image.Get(), image && image->Count && palette >= image->Count ? palette % image->Count : palette);
+        if (!image)
+            return {};
+        black::DrawPalette colors = {};
+        if (image->Count)
+        {
+            // USA 0x1716C3 wraps positive indices before binding.
+            if (palette < 0)
+                return {};
+            const auto slot = static_cast<std::size_t>(palette % image->Count);
+            if (slot >= image->Palettes.size())
+                return {};
+            if (const auto selected = image->Palettes[slot])
+                colors = *selected;
+        }
+        return Resolve(image.As<const host::d3d::layout::Texture>(), colors, image->Bias);
     }
 
-    host::render::TextureHandle MaterialImages::BindCanvas(GPointer<const host::d3d::layout::Texture> texture)
+    void MaterialImages::SelectPalette(std::uint32_t stage, GPointer<const black::DrawPalette> palette) noexcept
+    {
+        if (stage < palettes.size())
+            palettes[stage] = palette ? *palette : black::DrawPalette{};
+    }
+
+    host::render::TextureHandle MaterialImages::BindCanvas(GPointer<const host::d3d::layout::Texture> texture, std::uint32_t stage)
     {
         // Menus can run for many frames without a scene list.
         EndFrame();
-        return Resolve(texture, nullptr, 0).Texture;
+        if (stage >= palettes.size())
+            return {};
+        return Resolve(texture, palettes[stage], 0.f).Texture;
     }
 
-    host::render::TextureBinding MaterialImages::Resolve(GPointer<const host::d3d::layout::Texture> texture, const black::DrawTexture* image, int slot)
+    host::render::TextureBinding MaterialImages::Resolve(GPointer<const host::d3d::layout::Texture> texture, black::DrawPalette colors, float bias)
     {
         using host::support::HashContents;
         if (!texture)
@@ -60,11 +83,15 @@ namespace foundry::display
         const auto& header = *texture;
         if ((header.Common & 0x70000) != host::d3d::layout::Texture::TypeTexture || header.Size || (header.Format & 0xF4) != 0x20)
             return {};
-        if (!image || !image->Count)
-            slot = 0;
-        else if (slot < 0 || slot >= image->Count || static_cast<std::size_t>(slot) >= image->Palettes.size())
-            return {};
-        const auto key = texture.GetAddress() | (static_cast<std::uint64_t>(slot) << 32);
+        // The indexed format at 0x0B samples the selected allocation. Refcounts do
+        // not change the pixels. Different lengths at one offset are distinct palettes.
+        std::uint64_t key = texture.GetAddress();
+        if (((header.Format >> 8) & 0xFF) == 0x0B)
+        {
+            if ((colors.Common & 0x70000) != 0x30000 || (colors.Data & 3) || colors.Data >= MemoryWatch::PhysicalSize)
+                return {};
+            key |= std::uint64_t{ colors.Data | (colors.Common & 0xC0000000) } << 32;
+        }
         auto& entry = images[key];
         if (entry.Format != header.Format || entry.Data != header.Data)
         {
@@ -78,8 +105,6 @@ namespace foundry::display
             entry.Shape = *shape;
         }
 
-        if (!image && entry.Shape.Info.Encoding == host::texture::TexelEncoding::I8)
-            return {};
         const auto frame = renderer.GetFrameIndex();
         if (!entry.Image || entry.Frame != frame)
         {
@@ -90,17 +115,12 @@ namespace foundry::display
             bool changed = !entry.Image;
             if (entry.Shape.Info.Encoding == host::texture::TexelEncoding::I8)
             {
-                if (!image || !image->Count)
-                    return {};
-                const auto colors = image->Palettes[static_cast<std::size_t>(slot)];
-                if (!colors || (colors->Common & 0x70000) != 0x30000 || (colors->Data & 3))
-                    return {};
-                const auto count = 256u >> (colors->Common >> 30);
-                const auto source = Allocation(colors->Data, count * 4);
+                const auto count = 256u >> (colors.Common >> 30);
+                const auto source = Allocation(colors.Data, count * 4);
                 if (source.empty())
                     return {};
                 palette = { reinterpret_cast<const std::uint32_t*>(source.data()), count };
-                if (watch.IsChanged(MemoryWatch::PhysicalWindow + colors->Data, source.size(), entry.Palette))
+                if (watch.IsChanged(MemoryWatch::PhysicalWindow + colors.Data, source.size(), entry.Palette))
                 {
                     const auto hash = HashContents(source.data(), source.size());
                     changed |= hash != entry.PaletteHash;
@@ -127,7 +147,7 @@ namespace foundry::display
         if (entry.Shape.Levels > 1)
         {
             result.Sampler.Mipmap = host::render::MipmapMode::Linear;
-            result.Sampler.LevelBias = image && std::isfinite(image->Bias) ? image->Bias : 0.f;
+            result.Sampler.LevelBias = std::isfinite(bias) ? bias : 0.f;
         }
         return result;
     }

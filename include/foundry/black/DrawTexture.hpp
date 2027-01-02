@@ -13,6 +13,11 @@ namespace black
     ///       use 256 BGRA entries at the physical offset following its resource flags.
     struct DrawPalette
     {
+        /// Select a palette for a raw textured draw.
+        /// @note D3DDevice_SetPalette, USA 0x26B530. The HUD passes stage zero and
+        /// the palette at texture + 0x14 + index * 4 at 0xD9502.
+        FOUNDRY_API static GFunction<void(std::uint32_t, GPointer<const DrawPalette>)>::Resolved Select;
+
         std::uint32_t Common; ///< Resource type, length and references.
         std::uint32_t Data;   ///< Physical offset of the first entry.
     };

@@ -13,6 +13,7 @@
 #include <foundry/display/DecalBatch.hpp>
 #include <foundry/display/GlassBatch.hpp>
 #include <foundry/display/GroundCover.hpp>
+#include <foundry/display/InterfaceBatch.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/ParticleBatch.hpp>
 #include <foundry/display/SceneGlow.hpp>
@@ -236,6 +237,7 @@ namespace foundry::display
         graphics::Composition& Composition;                                             ///< Shared producer registrations.
         MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
         MaterialImages Images;                                                          ///< Resident title textures.
+        InterfaceBatch Interface;                                                       ///< Title HUD, captions and menu layers.
         graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
         SkyDome Dome;                                                                   ///< Indexed sectors shared across views.
         render::DrawCall Sky;                                                           ///< Procedural sky pipeline.
@@ -307,6 +309,7 @@ namespace foundry::display
             Recorder(*session.Renderer),
             Composition(composition),
             Images(Recorder, Watch),
+            Interface(Recorder, Images),
             Dome(Recorder),
             Impacts(Recorder),
             Windows(Recorder, Watch),
@@ -818,6 +821,17 @@ namespace foundry::display
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
+        if (!data.Hooks.HookFunction(black::DrawPalette::Select, [this, device = session.Direct3D](auto&, std::uint32_t stage, GPointer<const black::DrawPalette> palette)
+        {
+            device->RecordFrame([&](auto&)
+            {
+                state->Images.SelectPalette(stage, palette);
+            });
+        }))
+            Logger::Warn("graphics: palette selection unavailable");
+        data.Interface.SetShaders(vertex("Interface.vert.spv"), fragment("Interface.frag.spv"));
+        if (!data.Interface.Install(data.Hooks, *session.Direct3D))
+            Logger::Warn("graphics: interface batches unavailable");
         data.Glow.SetShaders(fragment("GlowDepth.frag.spv"), fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));

@@ -23,6 +23,7 @@
 #include <foundry/black/DecalList.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Draw2D.hpp>
+#include <foundry/black/DrawTexture.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Glass.hpp>
@@ -371,6 +372,9 @@ namespace black
     ///       (0x1244A2).
     constinit GPointer<const char>::Resolved FrontEnd::EmptyMovie = { "FrontEnd::emptyMovie", 0x002932E0 };
 
+    /// @note USA 0x26B53C selects the stage in EBX. The palette follows the stage on the stack, ret 8.
+    constinit decltype(DrawPalette::Select) DrawPalette::Select = { "D3DDevice::SetPalette", Stdcall, { 0x0026B530, "53 8B 5C 24 08 56 8B 35 ? ? ? ? 8B 84 9E 98 0F 00 00" } };
+    constinit decltype(Draw2D::State) Draw2D::State = { "Draw2D::state", 0x002F3650 };
     /// @note ApplyMaterial: mov eax, [esi*4+material]; cmp [esi*4+AppliedTextures], eax (0x29FB0).
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::Material = { "Draw2D::material", 0x0056EF30 };
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::AppliedTextures = { "Draw2D::appliedTextures", 0x002B29B8 };
@@ -486,6 +490,13 @@ namespace black
     constinit GPointer<void>::Resolved FrontEndState::Leave = { "FrontEndState::leave", { 0x0020CFC0, "55 8B EC 83 E4 F8 53 55 56 57 8B" }, SymbolKind::Function };
 
     /// @note Sets the 2D flags at 0x2F3694 and 0x2F3714; the front end's (0x121E7D) and the HUD's.
+    /// @note USA 0xD9ADF calls this after computing the projection. 0x121A96 resumes the same state.
+    constinit decltype(Draw2D::Restore) Draw2D::Restore = { "Draw2D::restore", Cdecl, { 0x000D72A0, "A1 ? ? ? ? 53 56 57 33 DB 50 89 1D" } };
+    /// @note Each selector compares ESI with its cached index, then tests the batch count before changing it.
+    constinit decltype(Draw2D::SetAddressing) Draw2D::SetAddressing = { "Draw2D::setAddressing", Cdecl, { 0x000D5050, "3B 35 ? ? ? ? 0F 84 87 00 00 00 A1" } };
+    constinit decltype(Draw2D::SetFiltering) Draw2D::SetFiltering = { "Draw2D::setFiltering", Cdecl, { 0x000D50F0, "3B 35 ? ? ? ? 0F 84 84 00 00 00 A1" } };
+    constinit decltype(Draw2D::SetBlend) Draw2D::SetBlend = { "Draw2D::setBlend", Cdecl, { 0x000D5190, "3B 35 ? ? ? ? 0F 84 D7 00 00 00 A1" } };
+    constinit decltype(Draw2D::SetPrimitive) Draw2D::SetPrimitive = { "Draw2D::setPrimitive", Cdecl, { 0x000D52D0, "3B 35 ? ? ? ? 0F 84 C2 00 00 00 A1" } };
     constinit GFunction<void()>::Resolved Draw2D::Begin = { "Draw2D::begin", Cdecl, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } };
     constinit GFunction<void(GPointer<const Font>, GPointer<const char16_t>, float, float, float, GPointer<const std::array<float, 4>>)>::Resolved Draw2D::Text = { "Draw2D::text", Stdcall, { 0x000D9600, "55 8B EC 81 EC 9C 00 00 00 8B 45 0C 0F B7 00" } };
     /// @note The front end's from 0x121EDB.
@@ -871,6 +882,11 @@ namespace black
             &FrontEndState::Update,
             &FrontEndState::Leave,
             &Draw2D::Begin,
+            &Draw2D::Restore,
+            &Draw2D::SetAddressing,
+            &Draw2D::SetFiltering,
+            &Draw2D::SetBlend,
+            &Draw2D::SetPrimitive,
             &Draw2D::Text,
             &Draw2D::End,
             &Draw2D::ApplyMaterial,
@@ -887,6 +903,7 @@ namespace black
             &MoviePlayer::PreparePath,
             &MovieStream::Open,
             &D3DDevice::SetTexture,
+            &DrawPalette::Select,
             &World::WaitForLoader,
             &MissionEnding::Update,
             &World::Load,
@@ -1179,6 +1196,7 @@ namespace black
             &FrontEnd::Films,
             &SoundSystem::Current,
             &FrontEnd::EmptyMovie,
+            &Draw2D::State,
             &Draw2D::Material,
             &Draw2D::AppliedTextures,
             &Draw2D::AppliedMaterial,

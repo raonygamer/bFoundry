@@ -181,13 +181,8 @@ namespace foundry::host::render
         DrawTexture(entry.Texture, triangles, clip, depthMode);
     }
 
-    void FrameSurface::DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
+    Rect FrameSurface::CanvasScissor(NativeClip clip, Extent target) noexcept
     {
-        if (!texture || !imageVertex || !imageFragment || triangles.size() < 3)
-            return;
-        const auto target = Begin();
-        if (!target.Width)
-            return;
         const auto edge = [](float position, std::uint32_t logical, std::uint32_t pixels)
         {
             return std::isfinite(position) ? static_cast<std::int32_t>(std::round(std::clamp(position / logical, 0.f, 1.f) * pixels)) : 0;
@@ -197,8 +192,20 @@ namespace foundry::host::render
         const auto top = edge(clip.Top, Canvas.Height, target.Height);
         const auto bottom = edge(clip.Bottom, Canvas.Height, target.Height);
         if (right <= left || bottom <= top)
+            return {};
+        return { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
+    }
+
+    void FrameSurface::DrawTexture(TextureHandle texture, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
+    {
+        if (!texture || !imageVertex || !imageFragment || triangles.size() < 3)
             return;
-        const Rect scissor = { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
+        const auto target = Begin();
+        if (!target.Width)
+            return;
+        const auto scissor = CanvasScissor(clip, target);
+        if (!scissor.Width || !scissor.Height)
+            return;
         DrawCall call;
         std::array<float, 4> mapping;
         PrepareNativeDraw(call, mapping, imageVertex, imageFragment, Format::BGRA8, Format::Depth24Stencil8, target, Canvas, scissor, triangles, texture);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
 
 #include <array>
@@ -10,9 +11,45 @@
 
 namespace black
 {
+    /// Layer settings maintained by BLACK's 2D primitive writers.
+    /// @note USA 0xD99A0 initializes the mapping and selection indices. The depth mask routines
+    /// at 0xD4CB0, 0xD4D50 and 0xD4DE0 independently control colour, depth writes and comparison.
+    struct InterfaceState
+    {
+        std::array<float, 4> Projection;         ///< Scale from logical pixels to clip coordinates.
+        std::array<float, 2> Origin;             ///< Logical viewport origin.
+        float Depth;                             ///< Current layer in 24-bit depth units.
+        foundry::Padding<4> Unknown1C;           ///< End of the second constant.
+        std::uint8_t DepthWrite;                 ///< Replace depth with the layer value.
+        foundry::Padding<0x44 - 0x21> Unknown21; ///< Blend tables.
+        std::uint32_t Addressing;                ///< Pair of UV address modes selected at 0xD5050.
+        foundry::Padding<0x80 - 0x48> Unknown48; ///< Sampler and blend tables.
+        std::uint32_t Blend;                     ///< Colour composition selected at 0xD5190.
+        std::uint32_t Clip;                      ///< Scissor mode set by 0xD4F10 and cleared by 0x21241.
+        std::uint32_t Filtering;                 ///< Sampler selected at 0xD50F0.
+        foundry::Padding<0xBC - 0x8C> Unknown8C; ///< Sampler table, resource and viewport.
+        std::uint8_t DepthTest;                  ///< Compare against the current mask.
+        foundry::Padding<7> UnknownBD;           ///< Alignment and queued vertex count.
+        std::uint8_t ColourWrite;                ///< Whether this is a visible layer.
+        foundry::Padding<3> UnknownC5;           ///< End alignment.
+    };
+
+    static_assert(sizeof(InterfaceState) == 0xC8 && offsetof(InterfaceState, Origin) == 0x10 && offsetof(InterfaceState, Depth) == 0x18 && offsetof(InterfaceState, DepthWrite) == 0x20 && offsetof(InterfaceState, Addressing) == 0x44);
+    static_assert(offsetof(InterfaceState, Blend) == 0x80 && offsetof(InterfaceState, Clip) == 0x84 && offsetof(InterfaceState, Filtering) == 0x88 && offsetof(InterfaceState, DepthTest) == 0xBC && offsetof(InterfaceState, ColourWrite) == 0xC4);
+
     /// The game's 2D drawing.
     struct Draw2D
     {
+        /// Current layer constants and selectors.
+        FOUNDRY_API static GPointer<InterfaceState>::Resolved State;
+        /// Rebind the 2D material after an intervening movie or mesh draw.
+        FOUNDRY_API static GFunction<void()>::Resolved Restore;
+        /// A selection in ESI flushes the preceding batch on a change.
+        using Select = GFunction<void(InRegister<bjit::guest::Register::ESI, std::uint32_t>)>;
+        FOUNDRY_API static Select::Resolved SetAddressing; ///< Choose horizontal and vertical tiling.
+        FOUNDRY_API static Select::Resolved SetFiltering;  ///< Choose linear or point sampling.
+        FOUNDRY_API static Select::Resolved SetBlend;      ///< Choose the layer's blend operation.
+        FOUNDRY_API static Select::Resolved SetPrimitive;  ///< Choose vertex grouping and shading.
         /// The texture of each stage the 2D drawing asks for, 0 for none, bound when it next draws; the first is
         /// the batch's.
         FOUNDRY_API static GPointer<bjit::guest::Address>::Resolved Material;
