@@ -33,6 +33,9 @@ namespace foundry::graphics
     /// Additive spark trails in the scene camera.
     inline constexpr Identifier Sparks = Identifier("foundry:sparks");
 
+    /// Additive projectile streaks and laser sights.
+    inline constexpr Identifier Tracers = Identifier("foundry:tracers");
+
     /// Stable identity of the first-person view shared with rendering extensions.
     inline constexpr Identifier Viewmodel = Identifier("foundry:viewmodel");
 

@@ -18,6 +18,7 @@
 #include <foundry/display/SkyDome.hpp>
 #include <foundry/display/SparkTrails.hpp>
 #include <foundry/display/Surface.hpp>
+#include <foundry/display/TracerBatch.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 #include <foundry/host/Context.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
@@ -237,6 +238,11 @@ namespace foundry::display
         render::DrawCall Decals;                                                        ///< Atlas and packaged impact shaders.
         bool DecalsReported = false;                                                    ///< First nonempty batch logged.
         bool DecalsFailed = false;                                                      ///< First unavailable pass logged.
+        TracerBatch Beams;                                                              ///< Projectile endpoints retained across simulation steps.
+        render::DrawCall Tracers;                                                       ///< Sprites and beam shaders.
+        const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
+        bool TracersReported = false;                                                   ///< Logged the first group of beams.
+        bool TracersFailed = false;                                                     ///< Logged the first unavailable view.
         SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
         render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
         graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
@@ -272,11 +278,63 @@ namespace foundry::display
             Images(Recorder, Watch),
             Dome(Recorder),
             Impacts(Recorder),
+            Beams(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
         {
             if (session.Options.WriteTracking)
                 Watch.Attach(*session.Runner.Machine);
+        }
+
+        /// @param device Frame recorder synchronized with presentation.
+        /// @return Whether the scene can retain projectile endpoints from creation to expiry.
+        bool BindTracers(host::d3d::Direct3D& device)
+        {
+            using List = black::Tracers;
+            if (!List::Initialize || !List::Build || !List::Advance || !List::Draw || !List::Primary || !List::Secondary || !List::Laser ||
+                !black::SceneEffects::Current || !black::Resources::FindTexture)
+                return false;
+            return Hooks.HookFunction(List::Initialize, [this](auto&, GPointer<List> list)
+            {
+                Beams.Reset(*list);
+                const auto resources = black::Resources::Get();
+                const std::array names = { List::Primary.GetPointer(), List::Secondary.GetPointer(), List::Laser.GetPointer() };
+                for (std::size_t i = 0; i < names.size(); ++i)
+                    list->Textures[i] = resources ? black::Resources::FindTexture(resources, names[i]).As<const black::DrawTexture>() : nullptr;
+                return true;
+            }) && Hooks.HookFunction(List::Build, [this](auto&, GPointer<void> destination, GPointer<const black::Vector4> end, GPointer<const black::Vector4> start, std::uint32_t kind, std::uint32_t crossed)
+            {
+                const auto scene = *black::SceneEffects::Current;
+                if (!scene || !start || !end)
+                    return;
+                const auto base = GPointer<List>::Of(&scene->Streaks);
+                const auto slot = List::Segment(destination.GetAddress() - base.GetAddress());
+                Beams.Set(slot, *start, *end, kind, (crossed & 0xFF) != 0);
+            }) && Hooks.HookFunction(List::Advance, [](auto&, GPointer<List> list)
+            {
+                TracerBatch::Advance(*list);
+            }) && Hooks.HookFunction(List::Draw, [this, &device](auto&, GPointer<List> list)
+            {
+                const auto* display = black::Display::Get();
+                if (display)
+                {
+                    device.RecordFrame([&](auto& surface)
+                    {
+                        const auto size = surface.Begin();
+                        if (!size.Width || !size.Height)
+                            return;
+                        Shots = list.Get();
+                        const auto result = Composition.Render(SceneView(*display, graphics::Tracers.Value, size), false);
+                        Shots = nullptr;
+                        if (!result && !TracersFailed)
+                        {
+                            Logger::Warn("graphics: tracers unavailable ({})", static_cast<unsigned>(result.error()));
+                            TracersFailed = true;
+                        }
+                    });
+                }
+                TracerBatch::Consume(*list);
+            });
         }
 
         /// @param device Frame recorder synchronized with presentation.
@@ -371,7 +429,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Tracers, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -589,6 +647,7 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Tracers, vertex("Tracer.vert.spv"), fragment("Tracer.frag.spv"));
         setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
@@ -788,7 +847,9 @@ namespace foundry::display
             Logger::Warn("graphics: contact shadow routines unavailable");
         if (!data.BindDecals(*session.Direct3D))
             Logger::Warn("graphics: impact decal routines unavailable");
-        constexpr std::array Views = { graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        if (!data.BindTracers(*session.Direct3D))
+            Logger::Warn("graphics: tracer routines unavailable");
+        constexpr std::array Views = { graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -805,7 +866,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::Tracers.Value || view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -902,6 +963,16 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Tracers.Value)
+        {
+            const auto count = data.Shots ? data.Beams.Record(data.Images, *data.Shots, view, data.Tracers) : 0;
+            if (count && !data.TracersReported)
+            {
+                Logger::Info("graphics: {} projectile beams submitted", count);
+                data.TracersReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Decals.Value)
         {
             const auto count = data.Impacts.Record(view, data.Decals);

@@ -58,6 +58,16 @@ Subscribe to `graphics::Sparks` to draw alongside spark effects in the scene cam
 
 A Veblensk capture contained 29 quads. With a uniform test texture, replaying the recorded positions and running the procedural shader produced identical 2048 × 1024 images in both playback modes, covering 914 pixels. A separate debugger run with a mod drawing in six views measured zero guest bytes from 0x178C93 to 0x178C9E in two consecutive frames. The adjacent effects still issued commands.
 
+### Projectile tracers and sights
+
+Subscribe to `graphics::Tracers` for the additive beam pass. [TracerBatch](../src/display/TracerBatch.cpp) keeps two endpoints per segment. The USA initialization hook at 0x165890 resolves the three textures, the builder at 0x165450 captures the endpoints and 0x159AA0 advances the timers. The title still chooses the projectile slot and sound. The first sprite draws at zero remaining ticks and the second expires one tick earlier. Sight requests last one picture, including a dropped picture.
+
+The [vertex shader](../assets/shaders/Tracer.vert) constructs crossed planes and scrolls the UVs from the remaining lifetime. The single-plane sight uses the second half of the same index buffer. [Fragment shading](../assets/shaders/Tracer.frag) modulates the sprite with the beam tint. At most three batches are recorded, each with one texture and up to eighteen segments.
+
+Two Veblensk samples with live shots and a test mod in ten views showed zero cursor movement across 0x178C9E to 0x178CA9. The original 4,608-byte projectile vertex area remained zero. Replaying two captured projectile types under a diagnostic projection with a test texture matched all 67,111 covered pixels of the expanded reference in both Vulkan modes. Host tests cover the laser ranges and consumption. A live laser comparison is pending.
+
+The measured full frame still advanced 13,016 bytes. The first 1,844 came from 0x16FD60 before sparks. The largest interval was 4,428 bytes between 0x178CC9 and 0x178CDB, which includes 0x175B80 and 0x172D50. These counts measure guest writes in one frame and vary with active effects.
+
 ### Threaded playback (mod ABI 76)
 
 The native path records on the title thread. The playback worker owns Vulkan submissions. Before starting a picture the surface calls `Renderer::TryBeginFrame` once. Two presentation slots include the picture currently executing. Four queued partial batches also close admission to a new frame. Saturation permits up to one 30 Hz simulation tick of backpressure. A zero budget polls immediately. Once admitted, presentation transfers the batch and returns. Stock callers still use implicit frames.

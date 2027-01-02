@@ -27,17 +27,83 @@ namespace black
 
     static_assert(offsetof(FogSettings, Distance) == 0x10 && offsetof(FogSettings, Color) == 0x20 && offsetof(FogSettings, Density) == 0x30);
 
+    struct DrawTexture;
+
+    /// Original destinations used to select a beam. Native drawing leaves this storage untouched.
+    /// @note USA 0x165634 writes XYZ, 0x159B11 updates UV, 0x16561B addresses the packed tint.
+    struct TracerVertex
+    {
+        std::array<float, 3> Position; ///< World coordinates.
+        foundry::Padding<4> UnknownC;  ///< Alignment.
+        std::array<float, 2> UV;       ///< Scrolling sprite coordinates.
+        std::uint32_t Tint;            ///< Packed diffuse colour.
+        foundry::Padding<4> Unknown1C; ///< End of the 32-byte stride.
+    };
+
+    static_assert(sizeof(TracerVertex) == 32 && offsetof(TracerVertex, UV) == 16 && offsetof(TracerVertex, Tint) == 24);
+
     /// Projectile streaks with eighteen active slots, scanned in groups of six at 0x168F20.
     struct Tracers
     {
-        foundry::Padding<0x1200> Unknown0;     ///< Geometry storage.
-        std::array<std::uint8_t, 18> Lifetime; ///< Set to three on submission at 0x168F94.
+        static constexpr std::size_t Count = 18;                            ///< Projectile slots at USA 0x16B0C9.
+        static constexpr std::size_t ExtraCount = 16;                       ///< Eight vertices per extra sight segment in the 0x1000-byte pool.
+        static constexpr std::size_t SegmentCount = Count + 2 + ExtraCount; ///< Projectile and sight endpoints.
+        static constexpr std::uint8_t Free = 0xFF;                          ///< Unoccupied slot at USA 0x165930.
+
+        std::array<std::array<TracerVertex, 8>, Count> Projectiles; ///< Original quad destinations, one 256-byte block per shot.
+        std::array<std::uint8_t, Count> Lifetime;                   ///< Set to three on submission at 0x168F94.
+        foundry::Padding<2> Unknown1212;                            ///< Alignment.
+        std::array<std::int32_t, Count> Kind;                       ///< Texture selector, zero or one at USA 0x16B09C and 0x16B0EE.
+        foundry::Padding<4> Unknown125C;                            ///< Alignment.
+        std::array<TracerVertex, 4> Sight;                          ///< Single sight quad at USA 0x168D7E.
+        std::array<TracerVertex, 8> Extension;                      ///< Optional crossed pair at USA 0x168DC6.
+        std::uint8_t Active;                                        ///< Sight visible this frame.
+        std::uint8_t Extended;                                      ///< Also draw the second segment.
+        foundry::Padding<14> Unknown13E2;                           ///< Alignment.
+        std::array<std::array<TracerVertex, 8>, ExtraCount> Extra;  ///< Additional beams selected by USA 0x168DE8.
+        std::int8_t Vertices;                                       ///< Incremented by eight at USA 0x1ABFA9, cleared on draw.
+        foundry::Padding<3> Unknown23F1;                            ///< Alignment.
+        std::array<GPointer<const DrawTexture>, 3> Textures;        ///< Two projectile sprites and the sight.
+
+        /// @param offset Destination relative to the start of this list.
+        /// @return Stable endpoint index, or SegmentCount for a destination outside the list.
+        /// @note USA 0x168F9C and 0x168DF3 shift the first of eight vertices by five.
+        static constexpr std::size_t Segment(std::size_t offset) noexcept
+        {
+            constexpr auto Stride = 8 * sizeof(TracerVertex);
+            if (offset < offsetof(Tracers, Lifetime) && offset % Stride == 0)
+                return offset / Stride;
+            if (offset == offsetof(Tracers, Sight))
+                return Count;
+            if (offset == offsetof(Tracers, Extension))
+                return Count + 1;
+            if (offset >= offsetof(Tracers, Extra) && offset < offsetof(Tracers, Vertices) && (offset - offsetof(Tracers, Extra)) % Stride == 0)
+                return Count + 2 + (offset - offsetof(Tracers, Extra)) / Stride;
+            return SegmentCount;
+        }
+
+        /// USA 0x165890 takes the list in ESI, returns AL with a plain ret at 0x165AC1.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<Tracers>>)>::Resolved Initialize;
+        /// Texture names supplied by USA 0x1658DE, 0x1658EF and 0x165906.
+        FOUNDRY_API static GPointer<const char>::Resolved Primary;
+        FOUNDRY_API static GPointer<const char>::Resolved Secondary; ///< Second projectile sprite.
+        FOUNDRY_API static GPointer<const char>::Resolved Laser;     ///< Sight beam sprite.
+        /// USA 0x165450 takes destination in EAX, end in EDI and start, kind, crossed flag on the stack. Ret 0xC.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<void>>, InRegister<bjit::guest::Register::EDI, GPointer<const Vector4>>, GPointer<const Vector4>, std::uint32_t, std::uint32_t)>::Resolved Build;
+        /// USA 0x159AA0 advances each live projectile in the list in EAX. Plain ret at 0x159CC6.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Tracers>>)>::Resolved Advance;
+        /// USA 0x178CA4 passes the list in ESI to 0x16AF90, tail call with no arguments at 0x16B1D7.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Tracers>>)>::Resolved Draw;
 
         /// Adds a segment to the scene's tracer list.
         ///
         /// @note EDX is the list and BL bypasses culling. Aligned start and end on the stack, ret 8 (0x168FD3).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDX, GPointer<Tracers>>, InRegister<bjit::guest::Register::EBX, std::uint32_t>, GPointer<const Vector4>, GPointer<const Vector4>)>::Resolved Add;
     };
+
+    static_assert(offsetof(Tracers, Lifetime) == 0x1200 && offsetof(Tracers, Kind) == 0x1214 && offsetof(Tracers, Sight) == 0x1260);
+    static_assert(offsetof(Tracers, Extension) == 0x12E0 && offsetof(Tracers, Active) == 0x13E0 && offsetof(Tracers, Extra) == 0x13F0);
+    static_assert(offsetof(Tracers, Vertices) == 0x23F0 && offsetof(Tracers, Textures) == 0x23F4 && sizeof(Tracers) == 0x2400);
 
     /// Transform consumed by the world attachment path at 0x169A4C.
     struct EffectSource
@@ -107,7 +173,7 @@ namespace black
     {
         foundry::Padding<0x4E2C0> Unknown0;                                     ///< Particle pools.
         Tracers Streaks;                                                        ///< Tracer list at 0x1DC4EB.
-        foundry::Padding<0x65690 - 0x4E2C0 - sizeof(Tracers)> Unknown4F4D2;     ///< Other effects.
+        foundry::Padding<0x65690 - 0x4E2C0 - sizeof(Tracers)> Unknown506C0;     ///< Other effects.
         FireEffects Fire;                                                       ///< Muzzle effects at 0x1DB8FD.
         foundry::Padding<0x82B10 - 0x65690 - sizeof(FireEffects)> Unknown68AEA; ///< Transient particle storage.
         std::array<UnitEffects, 2> Units;                                       ///< Placements registered at 0x1EB66A and updated at 0x17810D.

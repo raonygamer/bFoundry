@@ -204,6 +204,13 @@ namespace black
 
     constinit decltype(AIManager::ReportShot) AIManager::ReportShot = { "AIManager::reportShot", Stdcall, { { 0x001A22B0 }, "55 8B EC 83 E4 F0 83 EC 08 83 F8 0B 53 56 74 6C" } };
 
+    constinit decltype(Tracers::Initialize) Tracers::Initialize = { "Tracers::initialize", Cdecl, { 0x00165890, "F6 05 ? ? ? ? 01 75 40 F3 0F 10 05 ? ? ? ? A1 ? ? ? ? F3 0F 11 05" } };
+    constinit decltype(Tracers::Primary) Tracers::Primary = { "Tracers::primary", 0x00290008 };
+    constinit decltype(Tracers::Secondary) Tracers::Secondary = { "Tracers::secondary", 0x0028FFFC };
+    constinit decltype(Tracers::Laser) Tracers::Laser = { "Tracers::laser", 0x0028FFF0 };
+    constinit decltype(Tracers::Build) Tracers::Build = { "Tracers::build", Stdcall, { 0x00165450, "55 8B EC 83 E4 F0 83 EC 68 53 8B 5D 08 56 8B F0 A1 ? ? ? ? A8 01 75 38" } };
+    constinit decltype(Tracers::Advance) Tracers::Advance = { "Tracers::advance", Cdecl, { 0x00159AA0, "8A 15 ? ? ? ? 0F 57 C0 B9 01 00 00 00 84 D1 56 75 26 8B 15" } };
+    constinit decltype(Tracers::Draw) Tracers::Draw = { "Tracers::draw", Cdecl, { 0x0016AF90, "A1 ? ? ? ? 8B 88 90 D5 00 00 57 51 E8 ? ? ? ? A1 ? ? ? ? 33 FF 83 C4 04 3B C7" } };
     constinit decltype(Tracers::Add) Tracers::Add = { "Tracers::add", Stdcall, { { 0x00168E20 }, "55 8B EC 83 E4 F0 83 EC 08 84 DB 56 57 0F 85 96" } };
 
     constinit decltype(FireEffects::Emit) FireEffects::Emit = { "FireEffects::emit", Stdcall, { { 0x00169960 }, "55 8B EC 83 E4 F0 83 EC 78 8B 4D 0C 8B 55 08 8B" } };
@@ -943,6 +950,13 @@ namespace black
             &WeaponRig::UpdateAttachments,
             &WeaponRig::Request,
             &AIManager::ReportShot,
+            &Tracers::Initialize,
+            &Tracers::Primary,
+            &Tracers::Secondary,
+            &Tracers::Laser,
+            &Tracers::Build,
+            &Tracers::Advance,
+            &Tracers::Draw,
             &Tracers::Add,
             &FireEffects::Emit,
             &WeaponSound::Bind,
