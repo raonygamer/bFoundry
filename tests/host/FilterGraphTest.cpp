@@ -67,6 +67,15 @@ namespace foundry::host::tests
                     const auto size = surface.Begin();
                     const auto scene = *renderer.GetCurrentPass();
                     std::array inputs = { scene.Color };
+                    graphics::FilterRun prepared = { .Output = Other, .Vertex = { 10 }, .Size = { size.Width + 1, size.Height }, .Replace = true };
+                    RUNNER_CHECK(graph.Prepare(prepared));
+                    RUNNER_CHECK(!graph.Submit(surface, inputs));
+                    RUNNER_CHECK(!graph.Submit(surface, inputs));
+                    prepared.Size = size;
+                    RUNNER_CHECK(graph.Prepare(prepared));
+                    prepared.Inputs = inputs;
+                    RUNNER_CHECK(!graph.Prepare(prepared));
+                    RUNNER_CHECK(!graph.Submit(surface, inputs));
                     graphics::FilterRun run = { .Output = Other, .Vertex = { 10 }, .Inputs = inputs };
                     RUNNER_CHECK(!graph.Record(surface, run));
                     run.Output = Finish;
@@ -78,7 +87,10 @@ namespace foundry::host::tests
                     run.Output = Other;
                     run.Size = size;
                     run.Destination = renderer.CreateTarget({ size, scene.ColorFormat });
-                    RUNNER_CHECK(graph.Record(surface, run));
+                    run.Inputs = {};
+                    RUNNER_CHECK(graph.Prepare(run));
+                    RUNNER_CHECK(graph.Submit(surface, inputs));
+                    RUNNER_CHECK(!graph.Submit(surface, inputs));
                     surface.Begin();
                     renderer.DestroyTarget(run.Destination);
                     surface.Present();

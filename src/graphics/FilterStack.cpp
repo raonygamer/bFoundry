@@ -76,6 +76,7 @@ namespace foundry::graphics
                         const auto order = Graph.GetOrder(Output);
                         for (std::size_t i = 0; i < order.size(); ++i)
                             Parameters[order[i]] = { { Blocks[i].Vertex }, { Blocks[i].Fragment } };
+                        Enabled = Graph.Prepare({ .Output = Output, .Vertex = Vertex, .Parameters = Parameters, .Size = picture.Size, .Replace = true });
                     }
                 }
                 catch (...)
@@ -284,7 +285,8 @@ namespace foundry::graphics
             if (!pass || (layer->Motion && !pass->Velocity))
                 continue;
             const std::array inputs = { pass->Color, pass->Depth, pass->Velocity };
-            if (!layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Parameters = layer->Parameters, .Replace = true }) && !layer->Warned)
+            const bool submitted = layer->Blocks.empty() ? layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Replace = true }) : layer->Graph.Submit(surface, inputs);
+            if (!submitted && !layer->Warned)
             {
                 Logger::Warn("graphics: filter {} unavailable", layer->Output.Value);
                 layer->Warned = true;

@@ -17,6 +17,8 @@ namespace foundry::graphics
         /// A single scheduled draw.
         struct Step
         {
+            DrawCall Draw;         ///< Recorded state and constants with late-bound image slots.
+            Extent Size;           ///< Raster dimensions computed during packet preparation.
             std::size_t Pass;      ///< Original declaration index.
             Sources Reads;         ///< Physical source slots.
             std::size_t Write = 0; ///< Pool slot, zero for the selected destination.
@@ -51,6 +53,10 @@ namespace foundry::graphics
     /// Storage shared by mutually exclusive schedules on one recording stream.
     struct FilterGraph::Plan
     {
+        Schedule* Prepared = nullptr;    ///< Pending submission, invalidated by the next edit or recording.
+        TargetHandle Destination;        ///< Borrowed final image, empty to resume the scene.
+        Extent Size;                     ///< Reference dimensions at preparation.
+        bool Replace = false;            ///< Resolve into a separate scene colour attachment.
         std::size_t FirstTransient;      ///< Slot zero and imported slots precede the pool.
         std::vector<FilterPass> Passes;  ///< Static program and extent descriptions.
         std::vector<Schedule> Schedules; ///< One per selectable result.
@@ -102,6 +108,10 @@ namespace foundry::graphics
                 auto& step = schedule.Steps.emplace_back();
                 step.Pass = index - FirstTransient;
                 schedule.Order.push_back(step.Pass);
+                step.Draw.Count = 3;
+                step.Draw.Pipeline.FragmentShader = Passes[step.Pass].Fragment;
+                for (auto& texture : step.Draw.Textures)
+                    texture.Sampler.U = texture.Sampler.V = AddressMode::ClampToEdge;
                 for (std::size_t j = 0; j < step.Reads.size(); ++j)
                     step.Reads[j] = physical[sources[index][j]];
                 if (index == root)
@@ -201,38 +211,87 @@ namespace foundry::graphics
 
     bool FilterGraph::Record(FrameSurface& surface, const FilterRun& run)
     {
-        if (!plan || &surface.GetRenderer() != &recorder || !run.Vertex || run.Inputs.size() + 1 != plan->FirstTransient ||
+        return Execute(surface, run.Inputs, &run);
+    }
+
+    bool FilterGraph::Prepare(const FilterRun& run)
+    {
+        if (!plan)
+            return false;
+        plan->Prepared = nullptr;
+        if (!run.Vertex || !run.Size.Width || !run.Size.Height || !run.Inputs.empty() ||
+            (run.Replace && (run.Destination || run.Blend.Enable)) ||
             (!run.Parameters.empty() && run.Parameters.size() != plan->Passes.size()))
             return false;
         const auto schedule = std::ranges::find(plan->Schedules, run.Output, &Schedule::Output);
-        if (schedule == plan->Schedules.end())
+        if (schedule == plan->Schedules.end() || (!run.Destination && plan->Passes[schedule->Steps.back().Pass].Divisor != 1))
             return false;
 
+        for (auto& step : schedule->Steps)
+        {
+            const auto size = Reduce(run.Size, plan->Passes[step.Pass].Divisor);
+            step.Size = size;
+            auto& call = step.Draw;
+            call.Pipeline.VertexShader = run.Vertex;
+            call.Pipeline.DepthFormat = step.Write || run.Destination || run.Replace ? Format::Unknown : Format::Depth24Stencil8;
+            if (!step.Write)
+                call.Pipeline.Blend = run.Blend;
+            call.State.Viewport = call.State.Scissor = { 0, 0, size.Width, size.Height };
+            const auto block = run.Parameters.empty() ? FilterParameters{} : run.Parameters[step.Pass];
+            call.VertexUniforms = block.Vertex;
+            call.FragmentUniforms = block.Fragment;
+        }
+        plan->Prepared = &*schedule;
+        plan->Destination = run.Destination;
+        plan->Replace = run.Replace;
+        plan->Size = run.Size;
+        return true;
+    }
+
+    bool FilterGraph::Submit(FrameSurface& surface, std::span<const TargetHandle> inputs)
+    {
+        return Execute(surface, inputs, nullptr);
+    }
+
+    bool FilterGraph::Execute(FrameSurface& surface, std::span<const TargetHandle> inputs, const FilterRun* immediate)
+    {
+        if (!plan)
+            return false;
+        auto* schedule = std::exchange(plan->Prepared, nullptr);
+        if (&surface.GetRenderer() != &recorder || inputs.size() + 1 != plan->FirstTransient)
+            return false;
+        if (immediate)
+        {
+            auto request = *immediate;
+            request.Inputs = {};
+            if (!request.Destination)
+                request.Size = surface.Begin();
+            if (!Prepare(request))
+                return false;
+            schedule = std::exchange(plan->Prepared, nullptr);
+        }
+        else if (!schedule || (!plan->Destination && surface.Begin() != plan->Size))
+            return false;
         auto& slots = plan->Slots;
         for (auto slot : schedule->Imports)
         {
-            auto image = run.Inputs[slot - 1];
-            if (!image || (slots[slot].Divisor && std::ranges::count(run.Inputs, image) > 1))
+            auto image = inputs[slot - 1];
+            if (!image || (slots[slot].Divisor && std::ranges::count(inputs, image) > 1))
                 return false;
             slots[slot].Image = image;
         }
         const auto& terminal = schedule->Steps.back();
-        if (!run.Destination && plan->Passes[terminal.Pass].Divisor != 1)
-            return false;
-        const auto size = run.Destination ? run.Size : surface.Begin();
-        if (!size.Width || !size.Height)
-            return false;
-        const auto* scene = run.Destination ? nullptr : recorder.GetCurrentPass();
+        const auto* scene = plan->Destination ? nullptr : recorder.GetCurrentPass();
         const auto isAttachment = [&](std::size_t slot)
         {
             if (!slot || slot >= plan->FirstTransient)
                 return false;
             const auto image = slots[slot].Image;
             if (!scene)
-                return image == run.Destination;
+                return image == plan->Destination;
             return image == scene->Color || image == scene->Depth || image == scene->Material || image == scene->Velocity;
         };
-        if (run.Replace ? (run.Destination || run.Blend.Enable) : std::ranges::any_of(terminal.Reads, isAttachment))
+        if (!plan->Replace && std::ranges::any_of(terminal.Reads, isAttachment))
             return false;
 
         const auto format = surface.GetColorFormat();
@@ -245,25 +304,23 @@ namespace foundry::graphics
             auto& slot = slots[step.Write];
             if (step.Write >= plan->FirstTransient)
             {
-                slot.Image = surface.GetTransient(Reduce(size, slot.Divisor), slot.Divisor, slot.Index);
+                slot.Image = surface.GetTransient(step.Size, slot.Divisor, slot.Index);
                 if (!slot.Image)
                     return false;
             }
         }
 
-        for (const auto& step : schedule->Steps)
+        for (auto& step : schedule->Steps)
         {
-            const auto& pass = plan->Passes[step.Pass];
-            const auto extent = Reduce(size, pass.Divisor);
-            const auto target = step.Write ? slots[step.Write].Image : run.Destination;
+            const auto target = step.Write ? slots[step.Write].Image : plan->Destination;
             std::array<TargetHandle, binding::TextureSlots> reads;
             std::ranges::transform(step.Reads, reads.begin(), [&](auto index)
             {
                 return slots[index].Image;
             });
             if (target)
-                recorder.BeginPass(target, {}, extent, false, {}, {}, {}, reads);
-            else if (run.Replace)
+                recorder.BeginPass(target, {}, step.Size, false, {}, {}, {}, reads);
+            else if (plan->Replace)
             {
                 if (!surface.BeginReplacement(reads))
                     return false;
@@ -271,29 +328,14 @@ namespace foundry::graphics
             else
                 surface.Begin();
 
-            DrawCall call;
-            call.Count = 3;
-            call.Pipeline.VertexShader = run.Vertex;
-            call.Pipeline.FragmentShader = pass.Fragment;
-            call.Pipeline.ColorFormat = format;
-            call.Pipeline.DepthFormat = target || run.Replace ? Format::Unknown : Format::Depth24Stencil8;
-            if (!step.Write)
-                call.Pipeline.Blend = run.Blend;
-            call.State.Viewport = call.State.Scissor = { 0, 0, extent.Width, extent.Height };
-            if (!run.Parameters.empty())
-            {
-                call.VertexUniforms = run.Parameters[step.Pass].Vertex;
-                call.FragmentUniforms = run.Parameters[step.Pass].Fragment;
-            }
-            for (std::size_t i = 0; i < step.Reads.size(); ++i)
-            {
-                auto& texture = call.Textures[i];
-                texture.Target = reads[i];
-                texture.Sampler.U = texture.Sampler.V = AddressMode::ClampToEdge;
-            }
-            recorder.Draw(call);
+            step.Draw.Pipeline.ColorFormat = format;
+            for (std::size_t i = 0; i < reads.size(); ++i)
+                step.Draw.Textures[i].Target = reads[i];
+            recorder.Draw(step.Draw);
+            step.Draw.VertexUniforms = {};
+            step.Draw.FragmentUniforms = {};
         }
-        if (run.Replace)
+        if (plan->Replace)
             surface.Begin();
         return true;
     }

@@ -389,7 +389,10 @@ namespace foundry::host::render
         resolve(recorded);
         for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
         {
-            recorded.Vertices[i] = call.VertexBuffers[i].Buffer ? std::span<const std::byte>{} : Copy(call.Vertices[i]);
+            if (call.VertexBuffers[i].Buffer || call.Vertices[i].empty())
+                recorded.Vertices[i] = {};
+            else
+                recorded.Vertices[i] = Copy(call.Vertices[i]);
         }
         recorded.Indices = Copy(call.Indices);
         recorded.VertexUniforms = Copy(call.VertexUniforms, vertexVersion, vertexBytes);
