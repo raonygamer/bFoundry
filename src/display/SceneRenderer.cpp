@@ -9,6 +9,7 @@
 #include <foundry/black/SceneEffects.hpp>
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
+#include <foundry/display/CameraFilter.hpp>
 #include <foundry/display/ContactShadows.hpp>
 #include <foundry/display/DecalBatch.hpp>
 #include <foundry/display/GlassBatch.hpp>
@@ -266,6 +267,7 @@ namespace foundry::display
         render::FrameSurface* Picture = nullptr;                                        ///< Active picture during the filter callbacks.
         const black::ScreenTint* Tint = nullptr;                                        ///< Scene colours borrowed during recording.
         bool TintFailed = false;                                                        ///< Logged first unavailable pass.
+        CameraFilter Blur;                                                              ///< Camera-dependent two-pass filter.
         SceneGlow Glow;                                                                 ///< Persistent reduced targets and colour history.
         bool Deferred = false;                                                          ///< Previous frame drew the weapon after blur.
         bool GlowFailed = false;                                                        ///< Logged an unavailable effect.
@@ -314,6 +316,7 @@ namespace foundry::display
             Impacts(Recorder),
             Windows(Recorder, Watch),
             Beams(Recorder),
+            Blur(Recorder),
             Glow(Recorder),
             Sprites(Recorder),
             Trails(Recorder),
@@ -412,7 +415,7 @@ namespace foundry::display
         bool BindEffects(host::d3d::Direct3D& device, const graphics::Producer& producer)
         {
             using List = black::ParticleQueues;
-            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Draw || !black::EffectQuad::Draw)
+            if (!List::Draw || !List::Current || !List::Time || !black::SceneEffects::Draw || !black::CameraBlur::Update || !black::EffectQuad::Draw)
                 return false;
             // The secondary camera enters the particle routine independently of the main scene.
             return Hooks.HookFunction(List::Draw, [this, &device](auto&, std::uint32_t mode)
@@ -463,7 +466,17 @@ namespace foundry::display
                 TracerBatch::Consume(effects->Streaks);
                 ParticleBatch::Consume(*List::Current, false);
                 // These independent effects run after the glow. Their camera update must also run on skipped frames.
-                black::CameraBlur::Draw(GPointer<black::CameraBlur>::Of(&effects->Blur));
+                auto& blur = effects->Blur;
+                black::CameraBlur::Update(GPointer<black::CameraBlur>::Of(&blur));
+                if (blur.Intensity > CameraFilter::Threshold && display->ViewportHeight)
+                {
+                    const auto& viewport = display->View.Viewport;
+                    const float height = static_cast<float>(display->ViewportHeight);
+                    device.RecordFrame([&](auto& surface)
+                    {
+                        Blur.Record(surface, blur.Projection, blur.Intensity, { viewport[1] / height, viewport[3] / height });
+                    });
+                }
                 black::EffectQuad::Draw(GPointer<black::EffectQuad>::Of(&effects->Quad));
             });
         }
@@ -832,6 +845,7 @@ namespace foundry::display
         data.Interface.SetShaders(vertex("Interface.vert.spv"), fragment("Interface.frag.spv"));
         if (!data.Interface.Install(data.Hooks, *session.Direct3D))
             Logger::Warn("graphics: interface batches unavailable");
+        data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
         data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         data.TintShader = fragment("Tint.frag.spv");
         setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));

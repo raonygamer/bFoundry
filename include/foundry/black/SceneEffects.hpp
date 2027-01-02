@@ -210,9 +210,15 @@ namespace black
         std::array<float, 4> Projection; ///< Screen coordinates at 0x173D66.
         float Intensity;                 ///< Effect enabled above 1/128 at 0x173C4E.
 
+        /// Advance the camera sample even if presentation is saturated.
+        /// @note USA 0x173C41 calls 0x168A30 with the history in ESI. Plain ret at 0x168D15.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<CameraBlur>>)>::Resolved Update;
+
         /// USA 0x177D34 passes the state in ECX. Plain ret at 0x175B7F.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<CameraBlur>>)>::Resolved Draw;
     };
+
+    static_assert(offsetof(CameraBlur, Projection) == 0x10 && offsetof(CameraBlur, Intensity) == 0x20);
 
     /// Textured effect after camera blur at USA 0x178CE6.
     struct EffectQuad

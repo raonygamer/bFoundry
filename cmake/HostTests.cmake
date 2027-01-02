@@ -1,6 +1,7 @@
 # One set of native tests in the shared CLI, regardless of the top-level project.
 brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
     SOURCES
+        tests/host/CameraFilterTest.cpp
         tests/host/CameraTest.cpp
         tests/host/ContentHashTest.cpp
         tests/host/CompositionTest.cpp

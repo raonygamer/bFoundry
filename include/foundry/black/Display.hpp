@@ -70,7 +70,8 @@ namespace black
     struct Display
     {
         std::uint32_t ViewportWidth;   ///< Horizontal extent of the active viewport in pixels.
-        Padding<0x0C - 0x04> Unknown4; ///< Unmapped bytes before Wide.
+        std::uint32_t ViewportHeight;  ///< Height paired with ViewportWidth at USA 0x173CD7.
+        Padding<0x0C - 0x08> Unknown8; ///< Unmapped bytes before Wide.
         /// Nonzero for a widescreen TV: the view setup then draws at 16:9.
         std::uint8_t Wide;
         Padding<0xCA6C - 0x0D> UnknownD; ///< Unmapped bytes before SceneLists.
@@ -143,7 +144,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
+    static_assert(offsetof(Display, ViewportHeight) == 4 && offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
     static_assert(offsetof(Display, View) == 0xCF00 && offsetof(Display, ParticleCamera) == 0xD590);
     static_assert(offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
     static_assert(offsetof(Display, GammaGains) == 0xD5A0 && offsetof(Display, Fade) == 0xD5B0 && offsetof(Display, Brightness) == 0xD5B4);
