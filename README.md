@@ -2,7 +2,7 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-This branch uses runtime ABI 3 and mod loader ABI 94. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+This branch uses runtime ABI 3 and mod loader ABI 94.0.0. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
@@ -58,15 +58,17 @@ The main world list draws lightmapped geometry. The character and first-person l
 
 ## Mods
 
-The renderer [schedules scene views](docs/renderer-api.md#scene-scheduling) with the shared frame graph. The native scene API includes [built-in mesh materials](docs/renderer-api.md#built-in-mesh-materials), [optional indexed visibility](docs/renderer-api.md#indexed-visibility), [scene filter registration](docs/renderer-api.md#registering-scene-filters), [compiled colour filters](docs/renderer-api.md#compiled-colour-filters), [on-demand motion vectors](docs/renderer-api.md#motion-vectors), persistent indexed batches, vertex shader storage, native frame targets and ordered scene producers. The [scene API](docs/renderer-api.md) passes the active camera and fog to BLACK and mods. Producers can subscribe to the world, character, first-person, translucent and ground-cover passes. Use the frame recorder and native frame surface in place of the removed GPU and GPUThread services. This branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention, mission script editing and mod networking. Mods using those features require source changes. Rebuild all mods once for loader ABI 94. The [mod SDK guide](docs/mod-sdk.md) covers service requirements, ownership and migration from ABI 93. The build reads the unique snake_case manifest namespace into `FOUNDRY_MOD_NAMESPACE` and the loader verifies it before construction.
+The renderer [schedules scene views](docs/renderer-api.md#scene-scheduling) with the shared frame graph. The native scene API includes [built-in mesh materials](docs/renderer-api.md#built-in-mesh-materials), [optional indexed visibility](docs/renderer-api.md#indexed-visibility), [scene filter registration](docs/renderer-api.md#registering-scene-filters), [compiled colour filters](docs/renderer-api.md#compiled-colour-filters), [on-demand motion vectors](docs/renderer-api.md#motion-vectors), persistent indexed batches, vertex shader storage, native frame targets and ordered scene producers. The [scene API](docs/renderer-api.md) passes the active camera and fog to BLACK and mods. Producers can subscribe to the world, character, first-person, translucent and ground-cover passes. Use the frame recorder and native frame surface in place of the removed GPU and GPUThread services. This branch drops custom model loading, weapon and ammunition registration, expanded actor and physics pools, scene draw callbacks, unit retention, mission script editing and mod networking. Mods using those features require source changes. Rebuild all mods once for loader ABI 94.0.0. The [mod SDK guide](docs/mod-sdk.md) covers service requirements, ownership and migration from ABI 93.0.0. The build reads the unique snake_case manifest namespace into `FOUNDRY_MOD_NAMESPACE` and the loader verifies it before construction.
 
-For native mods, call `auto& context = services.Get<foundry::Native>().Open();` in `OnLoad`. Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through OnUnload. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
+Link the standalone SDK for [service contracts](docs/mod-sdk.md). Add [BLACK::Symbols](symbols/README.md) to compile known locations into your own mod. Mods can resolve their own new locations and provide features to dependents without a runtime update.
+
+For native mods, link `bFoundry::Engine` and call `auto& context = services.Get<foundry::Native>().Open();` in `OnLoad`. Use `context.Self` for registrations. Its identity belongs to that load of the mod and remains valid through OnUnload. Use `context.Self.Identify("player_state")` at runtime or `constexpr foundry::Identifier State(FOUNDRY_MOD_NAMESPACE, "player_state");` at compile time. Look up other owners' names with `foundry::Identifier("example:player_state")`. Both parts allow up to 64 ASCII lowercase letters, digits and single internal underscores, starting with a letter. Invalid names produce an empty identifier. The SDK hashes the exact bytes of `namespace:name` using 64-bit FNV-1a without a trailing zero.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
 ```cmake
 add_library(ExampleMod SHARED src/Mod.cpp)
-target_link_libraries(ExampleMod PRIVATE bFoundry::ModSDK)
+target_link_libraries(ExampleMod PRIVATE bFoundry::SDK)
 foundry_add_mod(ExampleMod
     ID example-mod
     UUID 00000000-0000-4000-8000-000000000001
@@ -83,7 +85,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 ```json
 {
   "schema_version": 1,
-  "api_version": @MOD_API_VERSION@,
+  "api_version": "@MOD_API_VERSION@",
   "namespace": "example",
   "id": "@MOD_ID@",
   "uuid": "@MOD_UUID@",
@@ -92,7 +94,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
   "author": "@MOD_AUTHOR@",
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
-  "dependencies": [{ "id": "bfoundry", "version": "^1.4.0" }],
+  "dependencies": [{ "id": "bfoundry", "version": "^2.0.0" }],
   "declared_dependencies": ["miniz", "SDL3"],
   "default_enabled": true
 }
@@ -102,7 +104,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 
 `executables` names the package's library for each system, as `{ "linux": "lib/linux/amd64/libExampleMod.so", "windows": "lib/windows/amd64/ExampleMod.dll", "android": "lib/android/aarch64/libExampleMod.so" }`. The mod's code gets the same as definitions: `FOUNDRY_MOD_ID`, `FOUNDRY_MOD_UUID`, `FOUNDRY_MOD_NAME`, `FOUNDRY_MOD_AUTHOR`, `FOUNDRY_MOD_DESCRIPTION`, `FOUNDRY_MOD_VERSION` and `FOUNDRY_MOD_LIBRARY` as strings, and `FOUNDRY_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `FOUNDRY_MOD_API_VERSION` as numbers. A build leaves other platforms intact. Legacy manifests with single filenames still work. Android also accepts a flat Linux entry from an old ARM package.
 
-`api_version` identifies the loader contract in [Mod.hpp](include/foundry/Mod.hpp). Export a class with `FOUNDRY_MOD`. The loader checks the module's required service revisions before creating its instance. A mod using only service tables can include [FoundryMod.cmake](cmake/FoundryMod.cmake) directly and link the header-only `bFoundry::ModSDK` target. Use [Native.hpp](include/foundry/Native.hpp) with `bFoundry::SDK` for linked C++ access to the following game facilities.
+`api_version` identifies the loader contract in [Mod.hpp](sdk/include/foundry/Mod.hpp). Export a class with `FOUNDRY_MOD`. The loader checks the module's required service revisions before creating its instance. A mod using only service tables can include [FoundryMod.cmake](cmake/FoundryMod.cmake) directly and link the header-only `bFoundry::SDK` target. Use [Native.hpp](include/foundry/Native.hpp) with `bFoundry::Engine` for linked C++ access to the following game facilities.
 
 The game's functions the runtime has inventoried are in namespace `black` ([include/foundry/black/Black.hpp](include/foundry/black/Black.hpp)), by the game's own names where they are known: `black::FrontEnd::Draw`, `black::AptAdvance`, `black::Allocator::Malloc`. Each is found once as the runtime starts, at its place in the release being run where the game's code there is what it expects, and is null otherwise, so that what needs it is left out. A function is a `GFunction<Signature>::Resolved`, called as a `GFunction` is and hooked through `HookGroup` by its own calling convention, with no lookup by name; one whose signature is not known yet, and a variable, is a `GPointer<T>::Resolved`. Their places, code and evidence are in [src/black/Black.cpp](src/black/Black.cpp).
 
@@ -169,7 +171,7 @@ cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBRUNNER_SOURCE_DIR
 cmake --build out/build -j $(( $(nproc) * 4 / 5 ))
 ```
 
-Native mods link the `bFoundry::SDK` target, which brings the runtime, bRunner, bJIT and bKRNL headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
+Native mods link the `bFoundry::Engine` target, which brings the runtime, bRunner, bJIT and bKRNL headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
 
 ## Status
 

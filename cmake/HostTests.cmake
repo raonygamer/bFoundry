@@ -33,7 +33,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/GlassBatchTest.cpp
         tests/host/ParticleBatchTest.cpp
     INCLUDES tests/host
-    LIBRARIES bFoundry::SDK SDL3::SDL3-shared
+    LIBRARIES bFoundry::Engine SDL3::SDL3-shared
 )
 
 set_source_files_properties(tests/host/MeshRendererTest.cpp PROPERTIES

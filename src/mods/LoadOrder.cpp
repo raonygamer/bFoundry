@@ -105,9 +105,9 @@ namespace foundry::mods
             /// @return Why the mod cannot load, or none where it can.
             std::optional<std::string> Check(const InstalledMod& mod)
             {
-                if (mod.Info.APIVersion != ModABIVersion)
+                if (!ModABIVersion.Supports(mod.Info.APIVersion))
                 {
-                    return std::format("it is built for mod API {}, and this runtime loads mod API {}", mod.Info.APIVersion, ModABIVersion);
+                    return std::format("it is built for mod API {}, and this runtime loads mod API {}", mod.Info.APIVersion.ToString(), ModABIVersion.ToString());
                 }
                 for (const Dependency& dependency : mod.Info.Dependencies)
                 {

@@ -15,12 +15,12 @@
 namespace foundry
 {
     /// Loader contract in the manifest's api_version. Services have independent revisions.
-    inline constexpr std::uint32_t ModABIVersion = 94;
+    inline constexpr Version ModABIVersion = { 94, 0, 0 };
 
     /// Frozen entry points. All allocation, virtual dispatch and exception handling stay in the module.
     struct ModModule
     {
-        std::uint32_t Version;                                      ///< Loader ABI.
+        foundry::Version Version;                                   ///< Loader ABI.
         std::uint32_t Size;                                         ///< Byte count including this prefix.
         const char* Namespace;                                      ///< Compiled namespace checked against the installed manifest.
         const ServiceID* Required;                                  ///< Required contracts, borrowed through module unload.
@@ -32,7 +32,7 @@ namespace foundry
         /// @return True for a complete supported entry table.
         bool IsCompatible() const noexcept
         {
-            return Version == ModABIVersion && Size >= sizeof(ModModule) && Namespace && (!Count || Required) && Create && Start && Stop;
+            return ModABIVersion.Supports(Version) && Size >= sizeof(ModModule) && Namespace && (!Count || Required) && Create && Start && Stop;
         }
     };
 
@@ -52,12 +52,12 @@ namespace foundry
         /// @param space Compiled package namespace.
         /// @return Library-local entry points or null for a different loader ABI.
         template <class T>
-        static const ModModule* Query(std::uint32_t version, const char* space) noexcept
+        static const ModModule* Query(Version version, const char* space) noexcept
         {
             static const ModModule Module = {
                 ModABIVersion, sizeof(ModModule), space, T::Required.data(), T::Required.size(), Create<T>, Start, Stop
             };
-            return version == ModABIVersion ? &Module : nullptr;
+            return version.Supports(ModABIVersion) ? &Module : nullptr;
         }
 
     protected:
@@ -126,8 +126,8 @@ namespace foundry
 }
 
 /// Export one concrete mod per shared library. The package build supplies the namespace.
-#define FOUNDRY_MOD(Type)                                                                      \
-    FOUNDRY_EXPORT const ::foundry::ModModule* FoundryQueryMod(std::uint32_t version) noexcept \
-    {                                                                                          \
-        return ::foundry::Mod::Query<Type>(version, FOUNDRY_MOD_NAMESPACE);                    \
+#define FOUNDRY_MOD(Type)                                                                               \
+    FOUNDRY_EXPORT const ::foundry::ModModule* FoundryQueryMod(std::uint32_t version) noexcept          \
+    {                                                                                                   \
+        return ::foundry::Mod::Query<Type>(::foundry::Version::Unpack(version), FOUNDRY_MOD_NAMESPACE); \
     }

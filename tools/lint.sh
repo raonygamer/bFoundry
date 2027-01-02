@@ -41,9 +41,9 @@ jobs=$(( $(nproc) * 4 / 5 ))
 jobs=$(( jobs > 0 ? jobs : 1 ))
 # The rules in the source's text, on the runtime's own sources and headers.
 status=0
-git ls-files -z -- 'src/*.cpp' 'include/*.hpp' | xargs -0 python3 "$root/tools/lint/text.py" || status=1
+git ls-files -z -- 'src/*.cpp' 'include/*.hpp' 'sdk/include/*.hpp' 'symbols/include/*.hpp' | xargs -0 python3 "$root/tools/lint/text.py" || status=1
 
 printf '%s\0' "${sources[@]}" |
-    xargs -0 -r -n 1 -P "$jobs" "${tidy[@]}" -p "$build" --header-filter="^$root/include/" \
+    xargs -0 -r -n 1 -P "$jobs" "${tidy[@]}" -p "$build" --header-filter="^$root/((cmake/\.\./)?sdk/|symbols/)?include/" \
         2> >(grep -v -E '^[0-9]+ warnings? (and [0-9]+ errors? )?generated\.$|^Suppressed [0-9]+ warnings|^Use -header-filter|^Error while processing' >&2) || status=1
 exit "$status"

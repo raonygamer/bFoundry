@@ -1,6 +1,6 @@
 # Native renderer API
 
-BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use [loader ABI 94](mod-sdk.md) and the matching native scene contract. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
+BLACK and mods share a recorder, a scene for each view and a compiled schedule. Use [loader ABI 94.0.0](mod-sdk.md) and the matching native scene contract. Register a [producer](../include/foundry/graphics/Composition.hpp) to draw geometry, a [filter provider](../include/foundry/graphics/FilterStack.hpp) to process scene colour or a [pass observer](../include/foundry/host/render/PassObserver.hpp) to consume attachments during playback. The [design sketches](renderer-proposal.md) describe the deferred asset interface separately.
 
 ## Recording and playback
 

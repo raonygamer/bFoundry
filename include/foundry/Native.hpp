@@ -43,9 +43,9 @@ namespace foundry
     /// Changes to native layouts require a new revision here, independent of the loader.
     struct Native
     {
-        static constexpr const char* Name = "foundry:native"; ///< Native title and runtime access.
-        static constexpr std::uint32_t Version = 1;           ///< Revision of the linked C++ contract.
-        void* Handle;                                         ///< Borrowed native context.
+        static constexpr const char* Name = "foundry:native";    ///< Native title and runtime access.
+        static constexpr foundry::Version Version = { 1, 0, 0 }; ///< Revision of the linked C++ contract.
+        void* Handle;                                            ///< Borrowed native context.
 
         /// Bind this library's title functions and logger once during OnLoad.
         /// @return Native services valid until the module stops.

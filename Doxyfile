@@ -2,7 +2,7 @@
 # Only settings that differ from Doxygen's defaults are here.
 PROJECT_NAME           = bFoundry
 OUTPUT_DIRECTORY       = out/docs
-INPUT                  = include src README.md docs
+INPUT                  = include sdk/include symbols/include src README.md docs
 RECURSIVE              = YES
 FILE_PATTERNS          = *.hpp *.cpp *.md
 USE_MDFILE_AS_MAINPAGE = README.md

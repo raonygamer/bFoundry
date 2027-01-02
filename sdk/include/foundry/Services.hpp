@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Version.hpp>
+
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -11,9 +13,9 @@ namespace foundry
     /// Binary contract for a named service. Additions may extend a frozen prefix.
     struct ServiceID
     {
-        const char* Name;      ///< Null-terminated namespace:name, valid for the module lifetime.
-        std::uint32_t Version; ///< Exact contract revision, independent of the loader ABI.
-        std::uint32_t Size;    ///< Provided or required prefix in bytes.
+        const char* Name;         ///< Null-terminated namespace:name, valid for the module lifetime.
+        foundry::Version Version; ///< Contract revision, independent of the loader ABI.
+        std::uint32_t Size;       ///< Provided or required prefix in bytes.
     };
 
     /// @tparam T Service table with a constant Name and Version.
@@ -57,7 +59,7 @@ namespace foundry
         {
             if (const auto* table = Find<T>())
                 return *table;
-            throw std::runtime_error(std::string("missing service ") + T::Name + " v" + std::to_string(T::Version));
+            throw std::runtime_error(std::string("missing service ") + T::Name + " v" + T::Version.ToString());
         }
 
         /// @tparam T Contract implemented by the caller.
@@ -74,10 +76,10 @@ namespace foundry
     /// UTF-8 logging scoped to the calling mod.
     struct Log
     {
-        static constexpr const char* Name = "foundry:log"; ///< Qualified service name.
-        static constexpr std::uint32_t Version = 1;        ///< First logging contract.
-        void* Owner;                                       ///< Opaque log destination.
-        void (*Write)(void*, const char*) noexcept;        ///< Copies the null-terminated line before returning.
+        static constexpr const char* Name = "foundry:log";       ///< Qualified service name.
+        static constexpr foundry::Version Version = { 1, 0, 0 }; ///< First logging contract.
+        void* Owner;                                             ///< Opaque log destination.
+        void (*Write)(void*, const char*) noexcept;              ///< Copies the null-terminated line before returning.
 
         /// @param message Null-terminated message without a source prefix.
         void Info(const char* message) const noexcept

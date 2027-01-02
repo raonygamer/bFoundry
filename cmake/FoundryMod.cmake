@@ -17,8 +17,8 @@
 #
 # The mod's code gets the same as definitions: FOUNDRY_MOD_ID, FOUNDRY_MOD_UUID,
 # FOUNDRY_MOD_NAME, FOUNDRY_MOD_AUTHOR, FOUNDRY_MOD_DESCRIPTION, FOUNDRY_MOD_VERSION and
-# FOUNDRY_MOD_LIBRARY as strings, and FOUNDRY_MOD_VERSION_MAJOR, _MINOR and _PATCH and
-# FOUNDRY_MOD_API_VERSION as numbers.
+# FOUNDRY_MOD_LIBRARY as strings, and FOUNDRY_MOD_VERSION_MAJOR, _MINOR and _PATCH as
+# numbers and FOUNDRY_MOD_API_VERSION as a three-component string.
 #
 # Multiple targets can share a package without overwriting libraries from other platforms.
 
@@ -26,14 +26,18 @@
 if(NOT TARGET bFoundry::ModSDK)
     add_library(bFoundryModSDK INTERFACE)
     add_library(bFoundry::ModSDK ALIAS bFoundryModSDK)
+    add_library(bFoundry::SDK ALIAS bFoundryModSDK)
     target_compile_features(bFoundryModSDK INTERFACE cxx_std_23)
-    target_include_directories(bFoundryModSDK INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../include")
+    target_include_directories(bFoundryModSDK INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../sdk/include")
 endif()
 
-set(FOUNDRY_MOD_HEADER "${CMAKE_CURRENT_LIST_DIR}/../include/foundry/Mod.hpp")
-file(STRINGS "${FOUNDRY_MOD_HEADER}" FOUNDRY_MOD_ABI_LINE REGEX "ModABIVersion = [0-9]+;")
-string(REGEX MATCH "ModABIVersion = ([0-9]+)" FOUNDRY_MOD_ABI_MATCH "${FOUNDRY_MOD_ABI_LINE}")
-set(FOUNDRY_MOD_API_VERSION "${CMAKE_MATCH_1}")
+set(FOUNDRY_MOD_HEADER "${CMAKE_CURRENT_LIST_DIR}/../sdk/include/foundry/Mod.hpp")
+file(STRINGS "${FOUNDRY_MOD_HEADER}" FOUNDRY_MOD_ABI_LINE REGEX "ModABIVersion = ")
+if(FOUNDRY_MOD_ABI_LINE MATCHES "ModABIVersion = [{] ([0-9]+), ([0-9]+), ([0-9]+) [}]")
+    set(FOUNDRY_MOD_API_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+else()
+    unset(FOUNDRY_MOD_API_VERSION)
+endif()
 if(NOT FOUNDRY_MOD_API_VERSION)
     message(FATAL_ERROR "No ModABIVersion in ${FOUNDRY_MOD_HEADER}")
 endif()
@@ -158,7 +162,7 @@ function(foundry_add_mod target)
         FOUNDRY_MOD_VERSION_MAJOR=${major}
         FOUNDRY_MOD_VERSION_MINOR=${minor}
         FOUNDRY_MOD_VERSION_PATCH=${patch}
-        FOUNDRY_MOD_API_VERSION=${MOD_API_VERSION}
+        "FOUNDRY_MOD_API_VERSION=\"${MOD_API_VERSION}\""
         "FOUNDRY_MOD_LIBRARY=\"${library}\""
     )
 endfunction()

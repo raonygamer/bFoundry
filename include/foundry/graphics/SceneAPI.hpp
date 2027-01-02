@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 #include <foundry/Identifier.hpp>
+#include <foundry/Version.hpp>
 
 #include <cstdint>
 #include <span>
@@ -22,7 +23,7 @@ namespace foundry::graphics
     struct FOUNDRY_API SceneAPI
     {
         static constexpr const char* Name = "foundry:scene";                                                     ///< Scene registration service.
-        static constexpr std::uint32_t Version = 1;                                                              ///< Native callback revision.
+        static constexpr foundry::Version Version = { 1, 0, 0 };                                                 ///< Native callback revision.
         void* Owner;                                                                                             ///< Per-activation registration state.
         std::uint32_t (*AddProducer)(void*, Producer*, std::int32_t, const Identifier*, std::uint32_t) noexcept; ///< Register a view producer.
         std::uint32_t (*AddFilters)(void*, FilterProvider*, std::int32_t) noexcept;                              ///< Register a colour graph.

@@ -22,7 +22,7 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&)> configure) :
+    ModManager::ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&, ModContext&)> configure) :
         hostContext(session),
         mods(std::move(modsFolder)),
         runtime(std::move(ownManifest)),
@@ -613,10 +613,10 @@ namespace foundry::mods
             return false;
         }
         const auto query = library->FindFunction<QueryMod>(QueryModSymbol);
-        const ModModule* module = query ? query(ModABIVersion) : nullptr;
-        if (!module || !module->IsCompatible())
+        const ModModule* module = query && ModABIVersion.Supports(mod.Info.APIVersion) ? query(mod.Info.APIVersion.Pack()) : nullptr;
+        if (!module || !module->IsCompatible() || module->Version != mod.Info.APIVersion)
         {
-            Logger::Error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            Logger::Error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, mod.Info.APIVersion.ToString());
             return false;
         }
         if (module->Namespace != mod.Info.Namespace)
@@ -647,7 +647,7 @@ namespace foundry::mods
         auto& session = *starting->Session;
         session.Provide(std::make_shared<Native>(starting->Context.get()));
         if (configureServices)
-            configureServices(session);
+            configureServices(session, *starting->Context);
         for (const auto& provider : started)
         {
             const bool dependency = std::ranges::any_of(mod.Info.Dependencies, [&](const Dependency& requirement)

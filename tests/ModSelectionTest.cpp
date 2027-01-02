@@ -141,7 +141,7 @@ static int Run()
     dependent["uuid"] = "d5b0624e-9a65-4dbe-862a-1bd451b97883";
     dependent["name"] = "Dependent";
     dependent["is_runtime"] = false;
-    dependent["api_version"] = foundry::ModABIVersion;
+    dependent["api_version"] = foundry::ModABIVersion.ToString();
     dependent["namespace"] = "dependent";
     dependent["dependencies"] = nlohmann::json::array({ { { "id", "bfoundry" }, { "version", "^1.0.4" } } });
     const auto child = source / "child.bmod";

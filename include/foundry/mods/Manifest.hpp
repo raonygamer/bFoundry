@@ -3,6 +3,7 @@
 #include <runner/package/Path.hpp>
 
 #include <foundry/Export.hpp>
+#include <foundry/Version.hpp>
 
 #include <foundry/mods/ModVersion.hpp>
 #include <foundry/mods/VersionRange.hpp>
@@ -50,7 +51,7 @@ namespace foundry::mods
         std::string VersionText; ///< Exact version spelling used for display and installation paths.
         ModVersion Version;      ///< Parsed version for ordering and dependency checks.
         /// The mod ABI it is built for: ModABIVersion for the mods the runtime loads.
-        std::uint32_t APIVersion = 0;
+        foundry::Version APIVersion;
         /// The library's file in the package, by system.
         std::map<std::string, std::string> Executables;
         std::vector<Dependency> Dependencies; ///< Version constraints on the runtime and other mods.

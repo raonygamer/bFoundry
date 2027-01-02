@@ -157,7 +157,7 @@ An asset has a public name where needed, a typed live handle and immutable conte
 
 ### Package, disc and procedural inputs
 
-Use [Identifier](../include/foundry/Identifier.hpp) and the manifest namespace for public names. Resolve names outside frame submission. Keep canonical strings for collision checks at registration. Use [package paths](https://github.com/raonygamer/bRunner/blob/dev/include/runner/package/Path.hpp) rooted at `ModContext::Directory` for both loose files and archives. A package can include an optional `assets/catalog.json` like this one for `range:carbine`.
+Use [Identifier](../sdk/include/foundry/Identifier.hpp) and the manifest namespace for public names. Resolve names outside frame submission. Keep canonical strings for collision checks at registration. Use [package paths](https://github.com/raonygamer/bRunner/blob/dev/include/runner/package/Path.hpp) rooted at `ModContext::Directory` for both loose files and archives. A package can include an optional `assets/catalog.json` like this one for `range:carbine`.
 
 ```json
 {

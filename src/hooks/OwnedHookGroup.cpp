@@ -10,6 +10,14 @@ namespace foundry::hooks
 {
     namespace
     {
+        /// Reserve before registering so allocation failure cannot strand a live callback.
+        /// @param registrations Group under its registration lock.
+        void ReserveHook(std::vector<bjit::hook::ID>& registrations)
+        {
+            if (registrations.size() == registrations.capacity())
+                registrations.reserve(std::max<std::size_t>(8, registrations.size() * 2));
+        }
+
         /// Invokes a hook, leaving execution where the title resumed if a nested title call never returned.
         ///
         /// @tparam Context Instruction context or title call frame.
@@ -61,6 +69,7 @@ namespace foundry::hooks
         std::scoped_lock lock(mutex);
         if (closed)
             return;
+        ReserveHook(hooks);
         const bjit::hook::ID id = machine.GetHookManager().HookInstruction(address, [hook = std::move(hook)](bjit::hook::InstructionContext& context)
         {
             RunHook(context, hook);
@@ -73,6 +82,7 @@ namespace foundry::hooks
         std::scoped_lock lock(mutex);
         if (closed)
             return;
+        ReserveHook(hooks);
         const bjit::hook::ID id = machine.GetHookManager().HookFunction(address, [function = std::move(function)](bjit::guest::CallFrame& frame)
         {
             RunHook(frame, function);
@@ -85,6 +95,7 @@ namespace foundry::hooks
         std::scoped_lock lock(mutex);
         if (closed)
             return;
+        ReserveHook(hooks);
         const bjit::hook::ID id = machine.GetHookManager().HookReturn(address, [after = std::move(after)](bjit::guest::CallFrame& frame)
         {
             RunHook(frame, after);

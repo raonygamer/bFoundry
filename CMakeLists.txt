@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.46 LANGUAGES C CXX)
+project(bFoundry VERSION 2.0.0 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -201,6 +201,7 @@ add_library(bFoundry SHARED
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/game/NameHash.cpp
+    src/game/Services.cpp
     src/graphics/Composition.cpp
     src/graphics/FilterGraph.cpp
     src/graphics/FilterStack.cpp
@@ -424,9 +425,12 @@ if(ANDROID)
 else()
     target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/HardwareSample.cpp src/platform/${FOUNDRY_PLATFORM}/HTTPS.cpp)
 endif()
+if(NOT TARGET BLACK::Symbols)
+    add_subdirectory(symbols)
+endif()
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
+target_link_libraries(bFoundry PUBLIC bFoundryModSDK bRunner::SDK nlohmann_json::nlohmann_json PRIVATE BLACK::Symbols libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
 if(WIN32)
     target_link_libraries(bFoundry PRIVATE winhttp ws2_32)
 elseif(NOT ANDROID)
@@ -455,9 +459,7 @@ include(cmake/Shaders.cmake)
 include(cmake/RunnerUpdate.cmake)
 
 # Native mods also link the runtime, bRunner and bJIT.
-add_library(bFoundrySDK INTERFACE)
-add_library(bFoundry::SDK ALIAS bFoundrySDK)
-target_link_libraries(bFoundrySDK INTERFACE bFoundry bFoundryModSDK)
+add_library(bFoundry::Engine ALIAS bFoundry)
 target_compile_features(bFoundry PRIVATE cxx_std_23)
 # Constraint passes and body integration both rely on the title's single-precision rounding.
 set(physics_sources
@@ -507,41 +509,41 @@ endif()
 if(BRUNNER_BUILD_TESTS)
     enable_testing()
     include(cmake/HostTests.cmake)
-    brunner_add_test(foundry-audio-streams tests/AudioStreamsTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-host-options tests/HostOptionsTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-identifier tests/IdentifierTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-separation tests/SeparationTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-hud-panel tests/HUDPanelTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-aim tests/AimTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-keyboard tests/ProfileKeyboardTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-input-chord tests/InputChordTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-mod-action tests/ModActionTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-cache-presets tests/CachePresetsTest.cpp LIBRARIES bFoundry::SDK)
-    brunner_add_test(foundry-options tests/OptionCatalogTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-audio-streams tests/AudioStreamsTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-host-options tests/HostOptionsTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-identifier tests/IdentifierTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-allocation tests/GAllocationTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-physics tests/ConstraintSolverTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-separation tests/SeparationTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-path tests/PathTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-equipment tests/EquipmentTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-hud tests/HUDPlacementTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-hud-panel tests/HUDPanelTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-aim tests/AimTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-keyboard tests/ProfileKeyboardTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-input-chord tests/InputChordTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-mod-action tests/ModActionTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-cache-presets tests/CachePresetsTest.cpp LIBRARIES bFoundry::Engine)
+    brunner_add_test(foundry-options tests/OptionCatalogTest.cpp LIBRARIES bFoundry::Engine)
     add_library(foundry-service-client MODULE tests/modules/ServiceClient.cpp)
-    target_link_libraries(foundry-service-client PRIVATE bFoundry::ModSDK)
+    target_link_libraries(foundry-service-client PRIVATE bFoundry::SDK BLACK::Symbols)
     target_compile_definitions(foundry-service-client PRIVATE FOUNDRY_MOD_NAMESPACE="client")
-    brunner_add_test(foundry-mod-session tests/ModSessionTest.cpp LIBRARIES bFoundry::SDK
+    brunner_add_test(foundry-mod-session tests/ModSessionTest.cpp LIBRARIES bFoundry::Engine
         DEFINITIONS FOUNDRY_TEST_MODULE="$<TARGET_FILE:foundry-service-client>")
     add_dependencies(brunner-tests foundry-service-client)
-    brunner_add_test(foundry-mod-selection tests/ModSelectionTest.cpp LIBRARIES bFoundry::SDK miniz)
-    brunner_add_test(foundry-mod-directory tests/ModDirectoryTest.cpp LIBRARIES bFoundry::SDK miniz)
+    brunner_add_test(foundry-mod-selection tests/ModSelectionTest.cpp LIBRARIES bFoundry::Engine miniz)
+    brunner_add_test(foundry-mod-directory tests/ModDirectoryTest.cpp LIBRARIES bFoundry::Engine miniz)
     if(NOT ANDROID)
-        brunner_add_test(foundry-runner-update tests/RunnerUpdateTest.cpp LIBRARIES bFoundry::SDK miniz)
+        brunner_add_test(foundry-runner-update tests/RunnerUpdateTest.cpp LIBRARIES bFoundry::Engine miniz)
         if(WIN32)
-            brunner_add_test(foundry-runner-handoff tests/windows/RunnerHandoffTest.cpp LIBRARIES bFoundry::SDK miniz)
+            brunner_add_test(foundry-runner-handoff tests/windows/RunnerHandoffTest.cpp LIBRARIES bFoundry::Engine miniz)
         endif()
     endif()
-    brunner_add_test(foundry-mod-command tests/ModCommandTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-mod-command tests/ModCommandTest.cpp LIBRARIES bFoundry::Engine)
 endif()
 
 # Standalone file inspection and conversion share the runtime's serializer.
@@ -552,7 +554,7 @@ target_compile_definitions(bUnit PRIVATE FOUNDRY_BUILDING)
 
 # Offline experiments use exactly the same constraint and integration implementations as the runtime.
 add_executable(bPhysics EXCLUDE_FROM_ALL tools/PhysicsTool.cpp)
-target_link_libraries(bPhysics PRIVATE bFoundry::SDK)
+target_link_libraries(bPhysics PRIVATE bFoundry::Engine)
 
 # The platform launcher and its resources belong to this runtime.
 if(ANDROID AND BRUNNER_BUILD_RUNTIME)

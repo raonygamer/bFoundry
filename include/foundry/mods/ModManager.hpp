@@ -69,7 +69,7 @@ namespace foundry::mods
         /// @param ownManifest Runtime identity and version used by dependencies.
         /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
         /// @param configure Supplies per-activation services before entry point validation.
-        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&)> configure = {});
+        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, std::function<void(ModSession&, ModContext&)> configure = {});
         /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
         /// Keeps running modules and unload workers with one manager.
@@ -252,11 +252,11 @@ namespace foundry::mods
         /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        host::Context& hostContext;                         ///< Host services shared with running mods.
-        std::filesystem::path mods;                         ///< Installation and preferences root.
-        Manifest runtime;                                   ///< Metadata of the runtime itself.
-        GSymbolTable& symbols;                              ///< Game symbol registry shared by mod contexts.
-        std::function<void(ModSession&)> configureServices; ///< Services supplied by the running subsystems.
+        host::Context& hostContext;                                      ///< Host services shared with running mods.
+        std::filesystem::path mods;                                      ///< Installation and preferences root.
+        Manifest runtime;                                                ///< Metadata of the runtime itself.
+        GSymbolTable& symbols;                                           ///< Game symbol registry shared by mod contexts.
+        std::function<void(ModSession&, ModContext&)> configureServices; ///< Services supplied by the running subsystems.
         /// In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> started;
         ModPreferences preferences;                    ///< Most recently loaded or successfully saved choices.

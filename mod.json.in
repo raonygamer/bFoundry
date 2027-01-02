@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "api_version": @MOD_API_VERSION@,
+  "api_version": "@MOD_API_VERSION@",
   "id": "@MOD_ID@",
   "namespace": "foundry",
   "uuid": "@MOD_UUID@",

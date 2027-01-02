@@ -49,10 +49,10 @@ namespace foundry::mods
         /// Copy metadata, borrow the table until its owner stops.
         struct Binding
         {
-            std::string Name;      ///< Qualified service name.
-            std::uint32_t Version; ///< Contract revision.
-            std::uint32_t Size;    ///< Bytes available.
-            const void* Table;     ///< Provider-owned storage.
+            std::string Name;         ///< Qualified service name.
+            foundry::Version Version; ///< Contract revision.
+            std::uint32_t Size;       ///< Bytes available.
+            const void* Table;        ///< Provider-owned storage.
         };
 
         /// One runtime-owned service with an optional teardown action.

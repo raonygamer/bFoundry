@@ -1,3 +1,4 @@
+#include <foundry/Game.hpp>
 #include <foundry/mods/ModSession.hpp>
 #include <runner/platform/SharedLibrary.hpp>
 #include <runner/tests/Suite.hpp>
@@ -14,7 +15,7 @@ namespace
     struct Extended
     {
         static constexpr const char* Name = "example:counter";
-        static constexpr std::uint32_t Version = 1;
+        static constexpr foundry::Version Version = { 1, 4, 1 };
         void* Owner;
         void (*Record)(void*, std::uint32_t) noexcept;
         void (*Reset)(void*) noexcept;
@@ -23,9 +24,24 @@ namespace
     struct Optional
     {
         static constexpr const char* Name = "example:optional";
-        static constexpr std::uint32_t Version = 2;
+        static constexpr foundry::Version Version = { 2, 0, 0 };
         std::uint32_t Value;
     };
+
+    const runner::tests::Suite Versions(BRUNNER_TEST_NAME, "Contract versions round trip without truncation", []
+    {
+        constexpr Version Current = { 94, 2, 3 };
+        static_assert(Version::Unpack(Current.Pack()) == Current);
+        static_assert(Current.Supports({ 94, 1, 255 }));
+        static_assert(!Current.Supports({ 94, 2, 4 }));
+        static_assert(!Current.Supports({ 93, 2, 3 }));
+        RUNNER_CHECK(Version::Parse("94.2.3") == Current);
+        RUNNER_CHECK(Current.ToString() == "94.2.3");
+        constexpr Version Maximum = { 65535, 255, 255 };
+        RUNNER_CHECK(Version::Parse(Maximum.ToString()) == Maximum);
+        for (const auto* invalid : { "", "1", "1.0", "1.2.3.4", "1.2.3x", "01.2.3", "1.02.3", "1.2.-1", "65536.0.0", "1.256.0", "1.0.256" })
+            RUNNER_CHECK(!Version::Parse(invalid));
+    });
 
     const runner::tests::Suite Binary(BRUNNER_TEST_NAME, "One client library against two different service sets", []
     {
@@ -36,7 +52,7 @@ namespace
         if (!query)
             throw std::runtime_error("client entry point missing");
         RUNNER_CHECK(!query(93));
-        const auto* entry = query(ModABIVersion);
+        const auto* entry = query(ModABIVersion.Pack());
         if (!entry || !entry->IsCompatible())
             throw std::runtime_error("invalid client entry table");
         for (bool extra : { false, true })
@@ -54,6 +70,10 @@ namespace
             {
                 sequence = 10 * sequence + 3;
             });
+            session.Provide(std::make_shared<Symbols>(nullptr, nullptr, [](void*, std::uint32_t address, const char* code) noexcept
+            {
+                return !*code || std::string_view(code) == "AA BB" ? address + 32 : 0;
+            }));
             if (extra)
                 session.Provide(std::make_shared<Optional>());
             RUNNER_CHECK(session.Start(*entry));
@@ -77,19 +97,29 @@ namespace
     struct Value
     {
         static constexpr const char* Name = "provider:value";
-        static constexpr std::uint32_t Version = 1;
+        static constexpr foundry::Version Version = { 1, 2, 3 };
         std::uint32_t Number = 42;
+    };
+
+    struct LaterPatch : Value
+    {
+        static constexpr foundry::Version Version = { 1, 2, 4 };
+    };
+
+    struct LaterMinor : Value
+    {
+        static constexpr foundry::Version Version = { 1, 3, 0 };
     };
 
     struct WrongVersion : Value
     {
-        static constexpr std::uint32_t Version = 2;
+        static constexpr foundry::Version Version = { 2, 0, 0 };
     };
 
     struct TooLarge
     {
         static constexpr const char* Name = Value::Name;
-        static constexpr std::uint32_t Version = Value::Version;
+        static constexpr auto Version = Value::Version;
         std::uint64_t Number;
     };
 
@@ -131,7 +161,7 @@ namespace
         const auto* entry = Mod::Query<Consumer>(ModABIVersion, "consumer");
         ModSession unrelated("consumer", "consumer");
         RUNNER_CHECK(!unrelated.Start(*entry));
-        for (auto incompatible : { ServiceOf<WrongVersion>(), ServiceOf<TooLarge>() })
+        for (auto incompatible : { ServiceOf<WrongVersion>(), ServiceOf<LaterPatch>(), ServiceOf<LaterMinor>(), ServiceOf<TooLarge>() })
         {
             ModSession rejected("consumer", "consumer");
             rejected.Import(provider);

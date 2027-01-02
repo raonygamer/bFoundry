@@ -2,7 +2,7 @@
 
 Use `ModContext::Host` or `foundry::GetHost()` for the [host context](../include/foundry/host/Context.hpp). Its services live through the last mod stop callback.
 
-Link `bFoundry::SDK` and include headers under `foundry/host/`. The target supplies the shared bFoundry library, bRunner SDK, SDL3 and Vulkan headers. The public API includes the [frame recorder](../include/foundry/host/render/Renderer.hpp), [native frame surface](../include/foundry/host/render/FrameSurface.hpp), [null renderer](../include/foundry/host/render/null/NullRenderer.hpp) and [Vulkan backend](../include/foundry/host/render/vulkan/VulkanRenderer.hpp). Include backend headers only when working with that backend. The runtime owns the active session and shuts its services down after mods stop.
+Link `bFoundry::Engine` and include headers under `foundry/host/`. The target supplies the shared bFoundry library, bRunner SDK, SDL3 and Vulkan headers. The public API includes the [frame recorder](../include/foundry/host/render/Renderer.hpp), [native frame surface](../include/foundry/host/render/FrameSurface.hpp), [null renderer](../include/foundry/host/render/null/NullRenderer.hpp) and [Vulkan backend](../include/foundry/host/render/vulkan/VulkanRenderer.hpp). Include backend headers only when working with that backend. The runtime owns the active session and shuts its services down after mods stop.
 
 - the **window**, which shows the system's dialog for choosing a file, as the MODS page imports packages;
 - its **`Presentation`** ([../include/foundry/host/Presentation.hpp](../include/foundry/host/Presentation.hpp)), below;

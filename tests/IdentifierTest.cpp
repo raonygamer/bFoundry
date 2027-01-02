@@ -27,7 +27,7 @@ namespace
         const auto path = fs::temp_directory_path() / ("foundry-identifier-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         const auto read = [&](std::string_view field)
         {
-            std::ofstream(path) << R"({"schema_version":1, "api_version":)" << ModABIVersion << field
+            std::ofstream(path) << R"({"schema_version":1, "api_version":")" << ModABIVersion.ToString() << '"' << field
                                 << R"(, "id":"test-mod","uuid":"6a1afe38-933e-4aa2-9efd-1cf263771839","name":"Test","description":"Test","author":"Tests","version":"1.0.0"})";
             auto result = Manifest::Read(path);
             fs::remove(path);

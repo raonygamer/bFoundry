@@ -165,7 +165,13 @@ namespace foundry::mods
                 throw ManifestError("needs \"schema_version\" 1");
             }
             Manifest manifest;
-            manifest.APIVersion = document.value("api_version", 0u);
+            if (document.contains("api_version"))
+            {
+                const auto contract = foundry::Version::Parse(Text(document, "api_version"));
+                if (!contract || !contract->Major)
+                    throw ManifestError("api_version requires major.minor.patch");
+                manifest.APIVersion = *contract;
+            }
             manifest.IsRuntime = document.value("is_runtime", false);
             manifest.AlwaysActive = document.value("always_active", false);
             manifest.DefaultEnabled = document.value("default_enabled", false);

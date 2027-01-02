@@ -36,10 +36,10 @@ namespace foundry::mods
 
     bool ModSession::Add(std::vector<Binding>& list, const ServiceID& contract, const void* table)
     {
-        if (!table || !contract.Name || !contract.Size || !contract.Version || !Identifier(contract.Name))
+        if (!table || !contract.Name || !contract.Size || !contract.Version.Major || !Identifier(contract.Name))
             return false;
         for (const auto& entry : list)
-            if (entry.Name == contract.Name && entry.Version == contract.Version)
+            if (entry.Name == contract.Name && entry.Version.Major == contract.Version.Major)
                 return false;
         list.push_back({ contract.Name, contract.Version, contract.Size, table });
         return true;
@@ -56,7 +56,7 @@ namespace foundry::mods
     {
         if (request && request->Name && request->Size)
             for (const auto& entry : static_cast<ModSession*>(owner)->available)
-                if (entry.Version == request->Version && entry.Size >= request->Size && entry.Name == request->Name)
+                if (entry.Version.Supports(request->Version) && entry.Size >= request->Size && entry.Name == request->Name)
                     return entry.Table;
         return nullptr;
     }
@@ -89,7 +89,7 @@ namespace foundry::mods
             const auto& request = entry.Required[i];
             if (!Lookup(this, &request))
             {
-                Logger::Error("mods: {} requires {} v{} ({} bytes)", id, request.Name ? request.Name : "<unnamed>", request.Version, request.Size);
+                Logger::Error("mods: {} requires {} v{} ({} bytes)", id, request.Name ? request.Name : "<unnamed>", request.Version.ToString(), request.Size);
                 return false;
             }
         }
