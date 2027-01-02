@@ -11,7 +11,6 @@
 #include <foundry/black/Streaming.hpp>
 #include <foundry/black/Water.hpp>
 #include <foundry/display/CameraFilter.hpp>
-#include <foundry/display/CasingBatch.hpp>
 #include <foundry/display/ContactShadows.hpp>
 #include <foundry/display/DecalBatch.hpp>
 #include <foundry/display/GlassBatch.hpp>
@@ -19,14 +18,14 @@
 #include <foundry/display/InterfaceBatch.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/MeshCache.hpp>
+#include <foundry/display/MeshRenderer.hpp>
 #include <foundry/display/MuzzleSprite.hpp>
 #include <foundry/display/ParticleBatch.hpp>
 #include <foundry/display/SceneGlow.hpp>
+#include <foundry/display/ScenePrograms.hpp>
 #include <foundry/display/SceneView.hpp>
-#include <foundry/display/Skinning.hpp>
 #include <foundry/display/SkyDome.hpp>
 #include <foundry/display/SparkTrails.hpp>
-#include <foundry/display/Surface.hpp>
 #include <foundry/display/TintFilter.hpp>
 #include <foundry/display/TracerBatch.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -35,257 +34,85 @@
 #include <foundry/host/Context.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
-#include <foundry/host/support/ContentHash.hpp>
 #include <foundry/host/support/MemoryWatch.hpp>
 
 #include <foundry/graphics/Shader.hpp>
 
 #include <algorithm>
 #include <limits>
-#include <unordered_map>
 
 namespace foundry::display
 {
-    /// Title resources borrowed synchronously during display list submission.
-    namespace
-    {
-        using host::support::MemoryWatch;
-        namespace render = host::render;
-
-        /// @param address Guest address of the resource.
-        /// @param bytes Number of bytes to consume.
-        /// @return Whether the entire nonempty range is in contiguous memory.
-        bool Physical(bjit::guest::Address address, std::size_t bytes) noexcept
-        {
-            return bytes && address >= MemoryWatch::PhysicalWindow && std::uint64_t(address) + bytes <= MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize;
-        }
-
-        /// Several meshes can use one skeleton and the same inverse binds.
-        struct PoseKey
-        {
-            bjit::guest::Address Remap;     ///< Ordered joint indices.
-            bjit::guest::Address Bind;      ///< Inverse bind matrices.
-            bjit::guest::Address Transform; ///< Parent transform.
-            std::size_t Count;              ///< Palette size.
-            /// @return Whether both meshes share the same pose inputs.
-            bool operator==(const PoseKey&) const = default;
-        };
-
-        /// Retain the instance across consecutive frames of the same animation.
-        struct Actor
-        {
-            PoseKey Key = {};                  ///< Stable across alternating animation buffers.
-            bjit::guest::Address Skeleton = 0; ///< Current frame's animation buffer.
-            graphics::Instance Object;         ///< Scene handle for all meshes sharing this pose.
-        };
-
-        /// One rigid transform reused by every strip sharing the title's matrix.
-        struct Rigid
-        {
-            graphics::Instance Object; ///< Scene handle for this transform.
-            std::uint64_t Frame = 0;   ///< Most recent use by the main camera.
-        };
-
-        /// Persistent data specific to one display list and its provider.
-        struct Layer
-        {
-            std::unordered_map<bjit::guest::Address, Rigid> Transforms;          ///< Transform handles local to this provider.
-            Identifier ID;                                                       ///< Camera subscription.
-            std::uint64_t LastFrame = std::numeric_limits<std::uint64_t>::max(); ///< Last accepted submission.
-            std::vector<black::DrawOrder> Order;                                 ///< Cached order for sorted lists.
-            std::vector<Actor> Actors;                                           ///< One entry per distinct animated pose.
-            bool Reported = false;                                               ///< First successful submission logged.
-            bool Failed = false;                                                 ///< Scene failure already logged.
-
-            /// @param id Stable identity shared with mods.
-            explicit Layer(Identifier id) :
-                ID(id)
-            {
-            }
-
-            /// Reuse the sorted indices while all keys still refer to the same entries.
-            /// @param list Sorted title list using USA 0x156D80 or 0x156DA0.
-            void Sort(const black::DrawList& list)
-            {
-                if (!list.Order || !list.Count)
-                {
-                    Order.clear();
-                    return;
-                }
-                const std::span keys(list.Order.Get(), list.Count);
-                if (Order.size() == keys.size() && std::ranges::all_of(Order, [&](const auto& sorted)
-                {
-                    if (sorted.Index < 0 || static_cast<std::size_t>(sorted.Index) >= keys.size())
-                        return false;
-                    const auto& key = keys[static_cast<std::size_t>(sorted.Index)];
-                    return key.Index == sorted.Index && key.Key == sorted.Key && key.Kind == sorted.Kind && (ID != graphics::Translucent || key.Depth == sorted.Depth);
-                }))
-                    return;
-                Order.assign(keys.begin(), keys.end());
-                std::ranges::sort(Order, [depth = ID == graphics::Translucent](const auto& a, const auto& b)
-                {
-                    if (a.Kind != b.Kind)
-                        return a.Kind < b.Kind;
-                    if (a.Key != b.Key)
-                        return a.Key < b.Key;
-                    return depth && a.Depth > b.Depth;
-                });
-            }
-        };
-
-        /// Shared material block for World.vert and World.frag.
-        struct WorldParameters
-        {
-            graphics::LinearFog Fog; ///< Camera atmosphere.
-            float Scroll;            ///< Signed offset of the detail image.
-        };
-
-        static_assert(offsetof(WorldParameters, Scroll) == 32 && sizeof(WorldParameters) == 36);
-
-        /// Fragment blocks shared with Color.frag and Surface.frag.
-        struct ColorParameters
-        {
-            graphics::LinearFog Fog; ///< Current view atmosphere.
-            float Cutoff;            ///< Alpha rejection threshold.
-        };
-
-        /// Per-view and per-material parameters in the lit fragment shader.
-        struct LitParameters
-        {
-            graphics::LinearFog Fog;  ///< Current view atmosphere.
-            SurfaceLighting Lighting; ///< Irradiance and tint of this object.
-        };
-
-        /// Fog in the fragment stage followed by the vertex block in Reflection.glsl.
-        struct ReflectionParameters
-        {
-            graphics::LinearFog Fog;                   ///< Camera atmosphere.
-            SurfaceLighting Lighting;                  ///< Diffuse material and irradiance in the shader normal basis.
-            std::array<float, 4> Eye;                  ///< World-space eye padded to one vector.
-            std::array<std::array<float, 4>, 3> Basis; ///< Padded columns of the reflection frame.
-        };
-
-        static_assert(offsetof(ReflectionParameters, Lighting) == 32 && offsetof(ReflectionParameters, Eye) == 96);
-        static_assert(offsetof(ReflectionParameters, Basis) == 112 && sizeof(ReflectionParameters) == 160);
-
-        /// Shared material binding in both stages of the light volume program.
-        struct VolumeParameters
-        {
-            VolumeLighting Lighting; ///< Per-strip colours, local eye and distance scale.
-            float Cutoff;            ///< Alpha rejection threshold in the fragment stage.
-        };
-
-        static_assert(offsetof(VolumeParameters, Cutoff) == 48);
-        static_assert(offsetof(ColorParameters, Cutoff) == 32 && offsetof(LitParameters, Lighting) == 32);
-
-        /// A prepared draw with no borrowed references to the scene provider.
-        struct Submission
-        {
-            render::DrawCall& Draw;            ///< Stable draw template for this layout.
-            const black::DrawEntry& Entry;     ///< Borrowed through synchronous recording.
-            render::TextureBinding Base;       ///< Base image for this mesh.
-            graphics::Instance Object;         ///< Rigid or animated object to draw.
-            render::TextureBinding Light = {}; ///< Optional light map.
-        };
-    }
+    using host::support::MemoryWatch;
+    namespace render = host::render;
 
     /// State owned by the title producer. Its lifetime is bounded by the renderer and guest machine.
     struct SceneRenderer::State
     {
-        render::Renderer& Recorder;                                                     ///< Device resource owner.
-        graphics::Composition& Composition;                                             ///< Shared producer registrations.
-        MemoryWatch Watch;                                                              ///< Guest write generations shared across strips.
-        MeshCache Meshes;                                                               ///< Shared resident vertex and index ranges.
-        MaterialImages Images;                                                          ///< Resident title textures.
-        InterfaceBatch Interface;                                                       ///< Title HUD, captions and menu layers.
-        graphics::LinearFog Fog;                                                        ///< Last atmosphere selected for this scene.
-        render::DrawCall Water;                                                         ///< Projected reflection and optional caustics.
-        render::TargetHandle Reflected;                                                 ///< Reduced colour borrowed until water submission.
-        const black::Water* PlaneMeshes = nullptr;                                      ///< Borrowed during the water view.
-        bool WaterReported = false;                                                     ///< Logged first submission.
-        bool WaterFailed = false;                                                       ///< Logged first unavailable view.
-        SkyDome Dome;                                                                   ///< Indexed sectors shared across views.
-        render::DrawCall Sky;                                                           ///< Procedural sky pipeline.
-        bool SkyReported = false;                                                       ///< Logged the first sky submission.
-        bool SkyFailed = false;                                                         ///< Logged an unavailable sky view.
-        GAllocation Sphere;                                                             ///< Aligned title storage reused across synchronous receiver queries.
-        ContactShadows Receivers;                                                       ///< Contact geometry collected before entering the recorder.
-        render::DrawCall Shadows;                                                       ///< Shared contact projection pipeline.
-        bool ShadowsReported = false;                                                   ///< First nonempty batch logged.
-        bool ShadowsFailed = false;                                                     ///< First unavailable shadow pass logged.
-        DecalBatch Impacts;                                                             ///< Resident impact records and current prop transforms.
-        render::DrawCall Decals;                                                        ///< Atlas and packaged impact shaders.
-        bool DecalsReported = false;                                                    ///< First nonempty batch logged.
-        bool DecalsFailed = false;                                                      ///< First unavailable pass logged.
-        GlassBatch Windows;                                                             ///< Streamed panes and moving shards.
-        render::DrawCall Glass;                                                         ///< Shared glass shaders.
-        const black::Glass* Panes = nullptr;                                            ///< Borrowed only while composing glass.
-        bool GlassReported = false;                                                     ///< Logged the first nonempty view.
-        bool GlassFailed = false;                                                       ///< Logged the first unavailable view.
-        render::DrawCall Muzzle;                                                        ///< Flash projection with the shared sprite fragment program.
-        const black::MuzzleFlash* Flash = nullptr;                                      ///< Borrowed during the muzzle view.
-        bool FlashFailed = false;                                                       ///< Logged an unavailable view.
-        TracerBatch Beams;                                                              ///< Projectile endpoints retained across simulation steps.
-        render::DrawCall Tracers;                                                       ///< Sprites and beam shaders.
-        const black::Tracers* Shots = nullptr;                                          ///< Borrowed during synchronous tracer recording.
-        bool TracersReported = false;                                                   ///< Logged the first group of beams.
-        bool TracersFailed = false;                                                     ///< Logged the first unavailable view.
-        render::ShaderHandle TintShader;                                                ///< Full-screen colour filter.
-        render::FrameSurface* Picture = nullptr;                                        ///< Active picture during the filter callbacks.
-        const black::ScreenTint* Tint = nullptr;                                        ///< Scene colours borrowed during recording.
-        bool TintFailed = false;                                                        ///< Logged first unavailable pass.
-        CameraFilter Blur;                                                              ///< Camera-dependent two-pass filter.
-        SceneGlow Glow;                                                                 ///< Persistent reduced targets and colour history.
-        bool Deferred = false;                                                          ///< Previous frame drew the weapon after blur.
-        bool GlowFailed = false;                                                        ///< Logged an unavailable effect.
-        ParticleBatch Sprites;                                                          ///< Instanced scene and secondary view particles.
-        render::DrawCall Particles;                                                     ///< Shared billboard shaders.
-        bool ParticlesReported = false;                                                 ///< Logged first nonempty batch.
-        bool ParticlesFailed = false;                                                   ///< Logged first unavailable pass.
-        SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
-        render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
-        graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
-        std::span<const black::SparkEmitter> Emitters;                                  ///< Borrowed during the spark pass.
-        bool SparksReported = false;                                                    ///< Logged first nonempty batch.
-        bool SparksFailed = false;                                                      ///< Logged first unavailable pass.
-        render::DrawCall Ground;                                                        ///< Ground-cover pipeline.
-        const black::GrassField* Field = nullptr;                                       ///< Borrowed only during a ground-cover pass.
-        bool GroundReported = false;                                                    ///< First successful batch logged.
-        bool GroundFailed = false;                                                      ///< First unavailable pass logged.
-        GPointer<const black::DrawTexture> ReflectionMap;                               ///< Arena-owned map selected at weapon effect initialization.
-        std::array<std::array<float, 4>, 3> ReflectionBasis;                            ///< Unmirrored camera axes for rigid reflections.
-        render::DrawCall Reflective;                                                    ///< Rigid surface with the weapon reflection map.
-        render::DrawCall WeaponDraw;                                                    ///< First-person skin.
-        render::DrawCall Character;                                                     ///< Animated lit mesh.
-        render::DrawCall Color;                                                         ///< Rigid vertex-coloured mesh.
-        render::DrawCall Volume;                                                        ///< Untextured light volume.
-        std::array<float, 3> Eye = {};                                                  ///< World-space camera captured with the active draw list.
-        render::DrawCall Surface;                                                       ///< Rigid lit mesh.
-        std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
-        render::DrawCall Gloss;                                                         ///< Lightmapped geometry with a projected highlight.
-        render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
-        /// BLACK's seven lists in initialization order. The main glow pass consumes list three
-        /// separately at quarter resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
-        std::array<Layer, 7> Lists = { Layer(graphics::World), Layer(graphics::Characters), Layer(graphics::Translucent),
-                                       Layer(graphics::SecondaryLightVolumes), Layer(graphics::SecondaryEmissions), Layer(graphics::Viewmodel), Layer(graphics::LateWorld) };
-        Layer* Active = nullptr;                                           ///< Current list during synchronous producer callbacks, null for procedural views.
-        Layer Volumes = Layer(graphics::LightVolumes);                     ///< Additive meshes sharing scene depth.
-        Layer Cartridges = Layer(graphics::Casings);                       ///< Live and settled cases.
-        std::vector<CasingDraw> Cases;                                     ///< Pool references and world poses in material order.
-        std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max(); ///< Last resource collection.
-        std::vector<Submission> Pending;                                   ///< Visible meshes and instance handles.
-        std::span<const black::DrawEntry> Entries;                         ///< Borrowed only during synchronous recording.
-        bool Local = false;                                                ///< Whether the common transform is folded into the camera.
-        hooks::OwnedHookGroup Hooks;                                       ///< List interception for this session.
+        render::Renderer& Recorder;                    ///< Device resource owner.
+        graphics::Composition& Composition;            ///< Shared producer registrations.
+        MemoryWatch Watch;                             ///< Guest write generations shared across strips.
+        MeshCache Meshes;                              ///< Shared resident vertex and index ranges.
+        MaterialImages Images;                         ///< Resident title textures.
+        InterfaceBatch Interface;                      ///< Title HUD, captions and menu layers.
+        graphics::LinearFog Fog;                       ///< Last atmosphere selected for this scene.
+        ScenePrograms Programs;                        ///< Scene shaders and layouts.
+        MeshRenderer Geometry;                         ///< Independent mesh views.
+        render::TargetHandle Reflected;                ///< Reduced colour borrowed until water submission.
+        const black::Water* PlaneMeshes = nullptr;     ///< Borrowed during the water view.
+        bool WaterReported = false;                    ///< Logged first submission.
+        bool WaterFailed = false;                      ///< Logged first unavailable view.
+        SkyDome Dome;                                  ///< Indexed sectors shared across views.
+        bool SkyReported = false;                      ///< Logged the first sky submission.
+        bool SkyFailed = false;                        ///< Logged an unavailable sky view.
+        GAllocation Sphere;                            ///< Aligned title storage reused across synchronous receiver queries.
+        ContactShadows Receivers;                      ///< Contact geometry collected before entering the recorder.
+        bool ShadowsReported = false;                  ///< First nonempty batch logged.
+        bool ShadowsFailed = false;                    ///< First unavailable shadow pass logged.
+        DecalBatch Impacts;                            ///< Resident impact records and current prop transforms.
+        bool DecalsReported = false;                   ///< First nonempty batch logged.
+        bool DecalsFailed = false;                     ///< First unavailable pass logged.
+        GlassBatch Windows;                            ///< Streamed panes and moving shards.
+        const black::Glass* Panes = nullptr;           ///< Borrowed only while composing glass.
+        bool GlassReported = false;                    ///< Logged the first nonempty view.
+        bool GlassFailed = false;                      ///< Logged the first unavailable view.
+        const black::MuzzleFlash* Flash = nullptr;     ///< Borrowed during the muzzle view.
+        bool FlashFailed = false;                      ///< Logged an unavailable view.
+        TracerBatch Beams;                             ///< Projectile endpoints retained across simulation steps.
+        const black::Tracers* Shots = nullptr;         ///< Borrowed during synchronous tracer recording.
+        bool TracersReported = false;                  ///< Logged the first group of beams.
+        bool TracersFailed = false;                    ///< Logged the first unavailable view.
+        render::FrameSurface* Picture = nullptr;       ///< Active picture during the filter callbacks.
+        const black::ScreenTint* Tint = nullptr;       ///< Scene colours borrowed during recording.
+        bool TintFailed = false;                       ///< Logged first unavailable pass.
+        CameraFilter Blur;                             ///< Camera-dependent two-pass filter.
+        SceneGlow Glow;                                ///< Persistent reduced targets and colour history.
+        bool Deferred = false;                         ///< Previous frame drew the weapon after blur.
+        bool GlowFailed = false;                       ///< Logged an unavailable effect.
+        ParticleBatch Sprites;                         ///< Instanced scene and secondary view particles.
+        bool ParticlesReported = false;                ///< Logged first nonempty batch.
+        bool ParticlesFailed = false;                  ///< Logged first unavailable pass.
+        SparkTrails Trails;                            ///< Simulation history and persistent ribbon indices.
+        graphics::Projection SparkProjection;          ///< Eye-space projection captured before callbacks.
+        std::span<const black::SparkEmitter> Emitters; ///< Borrowed during the spark pass.
+        bool SparksReported = false;                   ///< Logged first nonempty batch.
+        bool SparksFailed = false;                     ///< Logged first unavailable pass.
+        const black::GrassField* Field = nullptr;      ///< Borrowed only during a ground-cover pass.
+        bool GroundReported = false;                   ///< First successful batch logged.
+        bool GroundFailed = false;                     ///< First unavailable pass logged.
+        hooks::OwnedHookGroup Hooks;                   ///< List interception for this session.
 
         /// @param session Session supplying the recorder and title memory.
         /// @param composition Shared scene.
-        State(host::Context& session, graphics::Composition& composition) :
+        /// @param shaders Offline program directory.
+        State(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders) :
             Recorder(*session.Renderer),
             Composition(composition),
             Meshes(Recorder, Watch),
             Images(Recorder, Watch),
             Interface(Recorder, Images),
+            Programs(Recorder, shaders),
+            Geometry(Recorder, composition, Images, Meshes, Programs, Fog),
             Dome(Recorder),
             Impacts(Recorder),
             Windows(Recorder, Watch),
@@ -369,8 +196,7 @@ namespace foundry::display
                 EffectView(display, graphics::ReflectedSky, size, SkyFailed);
             }
             const auto frame = surface.GetPictureIndex();
-            Render(frame, size, display, display.SceneLists[3], Lists[3]);
-            Render(frame, size, display, display.SceneLists[4], Lists[4]);
+            Geometry.RenderSecondary(frame, size, display);
             EffectView(display, graphics::SecondaryParticles, size, ParticlesFailed);
             Reflected = Glow.ResolveReflection(surface);
         }
@@ -380,8 +206,8 @@ namespace foundry::display
         {
             const bool planar = *black::Sky::Planar != 0;
             Dome.Select(tint, planar);
-            Sky.Textures[0] = Images.Bind(*black::Sky::Gradient, 0);
-            Sky.Textures[1] = Images.Bind(planar ? *black::Sky::Overcast : *black::Sky::Clouds);
+            Programs.Sky.Textures[0] = Images.Bind(*black::Sky::Gradient, 0);
+            Programs.Sky.Textures[1] = Images.Bind(planar ? *black::Sky::Overcast : *black::Sky::Clouds);
         }
 
         /// Install both drawing regions as a unit. BLACK retains the mirror transform, camera restore,
@@ -432,8 +258,8 @@ namespace foundry::display
                         if (!size.Width)
                             return;
                         PlaneMeshes = water;
-                        Water.Textures[0].Target = Reflected;
-                        Water.Textures[1] = Images.Bind(image);
+                        Programs.Water.Textures[0].Target = Reflected;
+                        Programs.Water.Textures[1] = Images.Bind(image);
                         EffectView(*display, graphics::Water, size, WaterFailed);
                         PlaneMeshes = nullptr;
                         Reflected = {};
@@ -447,7 +273,7 @@ namespace foundry::display
         void RecordWater(const graphics::View& view)
         {
             if (!PlaneMeshes || PlaneMeshes->Count <= 0 || static_cast<std::size_t>(PlaneMeshes->Count) > PlaneMeshes->Meshes.size() ||
-                !Water.Pipeline.VertexShader || !Water.Pipeline.FragmentShader || !Water.Textures[0].Target)
+                !Programs.Water.Pipeline.VertexShader || !Programs.Water.Pipeline.FragmentShader || !Programs.Water.Textures[0].Target)
                 return;
 
             struct Parameters
@@ -457,8 +283,8 @@ namespace foundry::display
                 std::uint32_t Animated;     ///< A caustic image was selected.
             };
 
-            const Parameters parameters = { view.Fog, { 1.f / view.Size.Width, 1.f / view.Size.Height }, bool(Water.Textures[1].Texture) };
-            auto call = Water;
+            const Parameters parameters = { view.Fog, { 1.f / view.Size.Width, 1.f / view.Size.Height }, bool(Programs.Water.Textures[1].Texture) };
+            auto call = Programs.Water;
             call.State.Viewport = call.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
             call.VertexUniforms = { std::as_bytes(std::span(&view.Clip, 1)) };
             call.FragmentUniforms = { std::as_bytes(std::span(&parameters, 1)) };
@@ -491,9 +317,9 @@ namespace foundry::display
             }
             const auto extent = reduced ? quarter : surface.Begin();
             const auto frame = surface.GetPictureIndex();
-            const bool cut = Deferred != effects.IsViewmodelDeferred() || frame != Volumes.LastFrame + 1;
+            const bool gap = Geometry.RenderVolumes(frame, extent, display);
+            const bool cut = Deferred != effects.IsViewmodelDeferred() || gap;
             Deferred = effects.IsViewmodelDeferred();
-            Render(frame, extent, display, display.SceneLists[3], Volumes);
             EffectView(display, graphics::ParticleGlow, extent, ParticlesFailed);
             if (queues.Counts[2] > 0 || Composition.HasOtherProducer(graphics::ParticleHalo, producer))
             {
@@ -608,7 +434,7 @@ namespace foundry::display
                 const auto map = resources ? black::Resources::FindTexture(resources, EffectQuad::ReflectionName.GetPointer()).As<const black::DrawTexture>() : nullptr;
                 device.RecordFrame([&](auto&)
                 {
-                    ReflectionMap = map;
+                    Geometry.SetReflectionMap(map);
                 });
                 if (!map)
                     Logger::Warn("graphics: weapon reflection texture unavailable");
@@ -683,7 +509,7 @@ namespace foundry::display
                     const auto size = surface.Begin();
                     if (!size.Width || !size.Height)
                         return;
-                    Decals.Textures[0] = Images.Bind(*DecalList::Atlas);
+                    Programs.Decals.Textures[0] = Images.Bind(*DecalList::Atlas);
                     auto view = SceneView(*display, graphics::Decals.Value, size);
                     view.Fog = Fog;
                     const auto result = Composition.Render(view);
@@ -730,199 +556,25 @@ namespace foundry::display
             return image.As<const black::DrawTexture>();
         }
 
-        /// Retire the remaining resident buffers and programs in command order.
-        ~State()
-        {
-            // Shared fragment programs belong to Surface, Tracers and WeaponDraw.
-            Recorder.DestroyShader(Reflective.Velocity.Vertex);
-            Recorder.DestroyShader(Character.Velocity.Vertex);
-            Recorder.DestroyShader(Reflective.Pipeline.VertexShader);
-            Recorder.DestroyShader(Muzzle.Pipeline.VertexShader);
-            Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            Recorder.DestroyShader(TintShader);
-            for (const auto* draw : { &WeaponDraw, &Water, &Gloss, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
-            {
-                Recorder.DestroyShader(draw->Velocity.Vertex);
-                Recorder.DestroyShader(draw->Velocity.Fragment);
-                Recorder.DestroyShader(draw->Pipeline.VertexShader);
-                Recorder.DestroyShader(draw->Pipeline.FragmentShader);
-            }
-        }
-
-        /// @param kind Rigid material type.
-        /// @return Matching draw template or null for an unsupported program.
-        render::DrawCall* RigidProgram(std::uint8_t kind) noexcept
-        {
-            switch (kind)
-            {
-            case 0:
-            case 15: // USA 0x171290 selects the same shaders and texture layout as 0x1712F0.
-                return &Color;
-            case 1:
-                return &World;
-            case 2:
-                return &Surface;
-            case 4:
-                return &Reflective;
-            case 8:
-                return &Gloss;
-            case 10:
-                return &Volume;
-            default:
-                return nullptr;
-            }
-        }
-
-        /// @param owner Provider of this view's instances.
-        /// @param layer Opaque or depth-ordered world geometry.
-        void PrepareWorld(graphics::Provider& owner, Layer& layer)
-        {
-            const auto frame = Recorder.GetFrameIndex();
-            const auto prepare = [&](const black::DrawEntry& entry, bjit::guest::Address identity, auto&& transform)
-            {
-                if (!entry.Mesh || !entry.Material)
-                    return;
-                const auto& mesh = *entry.Mesh;
-                const auto kind = entry.Material->Kind;
-                auto* draw = RigidProgram(kind);
-                if (!draw || !draw->Pipeline.VertexShader || !draw->Pipeline.FragmentShader || mesh.Stride != draw->Pipeline.Bindings[0].Stride ||
-                    mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
-                    return;
-                render::TextureBinding base;
-                render::TextureBinding light;
-                if (kind == 10)
-                {
-                    if (!entry.Parameters)
-                        return;
-                }
-                else if (kind == 1 || kind == 8)
-                {
-                    const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
-                    base = Images.Bind(material.Base);
-                    light = Images.Bind(material.Light);
-                    if (!light.Texture)
-                        return;
-                }
-                else
-                {
-                    const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
-                    base = kind == 0 || kind == 15 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
-                }
-                if (kind != 10 && !base.Texture)
-                    return;
-                auto& rigid = layer.Transforms[identity];
-                if (!rigid.Object.Generation || rigid.Frame != frame)
-                {
-                    const graphics::Pose pose = { transform(), {} };
-                    if (!rigid.Object.Generation)
-                    {
-                        const auto object = owner.Spawn(pose);
-                        if (!object)
-                            return;
-                        rigid.Object = *object;
-                    }
-                    else if (!owner.Update(rigid.Object, pose))
-                        return;
-                    rigid.Frame = frame;
-                }
-                Pending.push_back({ *draw, entry, base, rigid.Object, light });
-            };
-            if (layer.ID == graphics::Casings)
-            {
-                for (const auto& item : Cases)
-                    prepare(item.Entry, item.Slot, [&]
-                    {
-                        return item.Pose;
-                    });
-            }
-            else
-            {
-                for (std::size_t i = 0; i < Entries.size(); ++i)
-                {
-                    const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
-                    if (index >= Entries.size() || !Entries[index].Transform)
-                        continue;
-                    const auto& entry = Entries[index];
-                    prepare(entry, entry.Transform.GetAddress(), [&]
-                    {
-                        return SceneTransform(*entry.Transform);
-                    });
-                }
-            }
-            std::erase_if(layer.Transforms, [&](const auto& item)
-            {
-                if (item.second.Object.Generation && item.second.Frame == frame)
-                    return false;
-                if (item.second.Object.Generation)
-                    static_cast<void>(owner.Destroy(item.second.Object));
-                return true;
-            });
-        }
-
         /// @param view Camera for the active ground-cover pass.
         void RecordGround(const graphics::View& view)
         {
-            if (!Field || !Field->Definition || !Field->Material || !Ground.Pipeline.VertexShader || !Ground.Pipeline.FragmentShader)
+            if (!Field || !Field->Definition || !Field->Material || !Programs.Ground.Pipeline.VertexShader || !Programs.Ground.Pipeline.FragmentShader)
                 return;
-            Ground.Textures[0] = Images.Bind(Field->Material->Base);
-            if (!Ground.Textures[0].Texture)
+            Programs.Ground.Textures[0] = Images.Bind(Field->Material->Base);
+            if (!Programs.Ground.Textures[0].Texture)
                 return;
-            const auto submitted = Meshes.RecordGround(*Field, view, *black::GrassField::Brightness, Ground);
+            const auto submitted = Meshes.RecordGround(*Field, view, *black::GrassField::Brightness, Programs.Ground);
             if (submitted && !GroundReported)
             {
                 Logger::Info("graphics: ground cover submitted {} patches in one batch", submitted);
                 GroundReported = true;
             }
         }
-
-        /// @param frame Admitted picture index.
-        /// @param size Active raster extent.
-        /// @param display Active camera and visible lists.
-        /// @param list Title entries for this pass.
-        /// @param layer Persistent view state.
-        void Render(std::uint64_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer)
-        {
-            if (frame == layer.LastFrame || !size.Width || !size.Height)
-                return;
-            auto view = SceneView(display, layer.ID.Value, size, frame != layer.LastFrame + 1);
-            view.Fog = Fog;
-            Eye = display.View.Position;
-            // Rigid reflections use the unmirrored camera frame. The view transform has a negated lateral axis.
-            const auto& camera = display.View.WorldToView;
-            ReflectionBasis = { { { -camera[0], -camera[4], -camera[8], 0.f }, { camera[1], camera[5], camera[9], 0.f }, { camera[2], camera[6], camera[10], 0.f } } };
-            layer.LastFrame = frame;
-            if (list.Entries && list.Count <= list.Capacity)
-            {
-                Entries = { list.Entries.Get(), list.Count };
-                layer.Sort(list);
-            }
-            Local = layer.ID == graphics::Viewmodel && !Entries.empty() && Entries.front().Transform && std::ranges::all_of(Entries, [&](const auto& entry)
-            {
-                return entry.Transform.GetAddress() == Entries.front().Transform.GetAddress();
-            });
-            if (Local)
-                view = view.RelativeTo(SceneTransform(*Entries.front().Transform));
-            Active = &layer;
-            const auto result = Composition.Render(view);
-            Active = nullptr;
-            Entries = {};
-            Pending.clear();
-            if (Cleaned != frame)
-            {
-                Cleaned = frame;
-                Images.EndFrame();
-                Meshes.EndFrame();
-            }
-            if (!result && !layer.Failed)
-            {
-                Logger::Warn("graphics: scene unavailable ({})", static_cast<unsigned>(result.error()));
-                layer.Failed = true;
-            }
-        }
     };
 
     SceneRenderer::SceneRenderer(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders) :
-        state(std::make_unique<State>(session, composition))
+        state(std::make_unique<State>(session, composition, shaders))
     {
         auto& data = *state;
         const auto vertex = [&](const char* file)
@@ -939,42 +591,6 @@ namespace foundry::display
                 Logger::Warn("graphics: unavailable shader {}", file);
             return module;
         };
-        const auto setup = [](render::DrawCall& draw, render::ShaderHandle vs, render::ShaderHandle fs)
-        {
-            auto& pipeline = draw.Pipeline;
-            pipeline.VertexShader = vs;
-            pipeline.FragmentShader = fs;
-            pipeline.DepthFormat = render::Format::Depth24Stencil8;
-            pipeline.PrimitiveTopology = render::Topology::TriangleStrip;
-            draw.State.DepthTest = true;
-            draw.State.DepthWrite = true;
-        };
-        setup(data.WeaponDraw, vertex("Skin.vert.spv"), fragment("Reflect.frag.spv"));
-        setup(data.Reflective, vertex("Reflect.vert.spv"), data.WeaponDraw.Pipeline.FragmentShader);
-        setup(data.Water, vertex("Water.vert.spv"), fragment("Water.frag.spv"));
-        setup(data.Gloss, vertex("Gloss.vert.spv"), fragment("Gloss.frag.spv"));
-        setup(data.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
-        setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
-        setup(data.Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
-        setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
-        setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
-        if (data.Recorder.GetCapabilities().Velocity)
-        {
-            data.World.Velocity = { vertex("WorldVelocity.vert.spv"), fragment("WorldVelocity.frag.spv") };
-            data.Gloss.Velocity = { vertex("GlossVelocity.vert.spv"), fragment("GlossVelocity.frag.spv") };
-            data.Color.Velocity = { vertex("ColorVelocity.vert.spv"), fragment("ColorVelocity.frag.spv") };
-            data.Surface.Velocity = { vertex("SurfaceVelocity.vert.spv"), fragment("SurfaceVelocity.frag.spv") };
-            data.WeaponDraw.Velocity = { vertex("SkinVelocity.vert.spv"), fragment("ReflectVelocity.frag.spv") };
-            data.Reflective.Velocity = { vertex("ReflectVelocity.vert.spv"), data.WeaponDraw.Velocity.Fragment };
-            data.Character.Velocity = { vertex("CharacterVelocity.vert.spv"), data.Surface.Velocity.Fragment };
-        }
-        setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
-        setup(data.Glass, vertex("Glass.vert.spv"), fragment("Glass.frag.spv"));
-        setup(data.Tracers, vertex("Tracer.vert.spv"), fragment("Tracer.frag.spv"));
-        setup(data.Muzzle, vertex("Muzzle.vert.spv"), data.Tracers.Pipeline.FragmentShader);
-        setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
-        setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
-        setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
         if (!data.Hooks.HookFunction(black::DrawPalette::Select, [this, device = session.Direct3D](auto&, std::uint32_t stage, GPointer<const black::DrawPalette> palette)
         {
             device->RecordFrame([&](auto&)
@@ -988,88 +604,15 @@ namespace foundry::display
             Logger::Warn("graphics: interface batches unavailable");
         data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
         data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
-        data.TintShader = fragment("Tint.frag.spv");
-        setup(data.Particles, vertex("Particle.vert.spv"), fragment("Particle.frag.spv"));
-        setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
-        if (data.Recorder.GetCapabilities().Velocity)
-        {
-            data.Ground.Velocity.Fragment = fragment("GroundCoverVelocity.frag.spv");
-            data.Water.Velocity.Fragment = fragment("WaterVelocity.frag.spv");
-            data.Glass.Velocity.Fragment = fragment("GlassVelocity.frag.spv");
-            data.Tracers.Velocity.Fragment = fragment("TracerVelocity.frag.spv");
-            data.Muzzle.Velocity.Fragment = data.Tracers.Velocity.Fragment;
-            data.Particles.Velocity.Fragment = fragment("ParticleVelocity.frag.spv");
-            data.Sparks.Velocity.Fragment = fragment("SparksVelocity.frag.spv");
-        }
-        data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
-        // USA 0x16DD00 uses source alpha additive blending and keeps the scene depth.
-        SetSurfaceState(data.Sparks, 0x15);
-        GroundCover::SetLayout(data.Ground.Pipeline);
-        // USA 0x17705D enables depth writes, disables culling and selects source alpha blending.
-        SetSurfaceState(data.Ground, 0x12);
-        SetSkinLayout(data.WeaponDraw.Pipeline);
-        SetSkinLayout(data.Character.Pipeline);
-        auto& layout = data.World.Pipeline;
-        auto& volume = data.Volume.Pipeline;
-        using black::LightVolumeVertex;
-        volume.BindingCount = 1;
-        volume.Bindings[0].Stride = sizeof(LightVolumeVertex);
-        volume.AttributeCount = 3;
-        volume.Attributes[0] = { 0, 0, { render::VertexComponent::Float32, 3 }, offsetof(LightVolumeVertex, Position) };
-        volume.Attributes[1] = { 1, 0, { render::VertexComponent::UInt32, 1 }, offsetof(LightVolumeVertex, Normal) };
-        volume.Attributes[2] = { 2, 0, { render::VertexComponent::UNorm8BGRA, 4 }, offsetof(LightVolumeVertex, Tint) };
-        using black::WorldVertex;
-        using render::VertexComponent;
-        layout.BindingCount = 1;
-        layout.Bindings[0].Stride = sizeof(WorldVertex);
-        layout.AttributeCount = 3;
-        layout.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(WorldVertex, Position) };
-        layout.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, UV) };
-        layout.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, LightUV) };
-        using black::GlossVertex;
-        auto& gloss = data.Gloss.Pipeline;
-        gloss.BindingCount = 1;
-        gloss.Bindings[0].Stride = sizeof(GlossVertex);
-        gloss.AttributeCount = 3;
-        gloss.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(GlossVertex, Position) };
-        gloss.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, UV) };
-        gloss.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, LightUV) };
-        using black::SurfaceVertex;
-        for (auto* pipeline : { &data.Color.Pipeline, &data.Surface.Pipeline, &data.Reflective.Pipeline })
-        {
-            const bool tint = pipeline == &data.Color.Pipeline;
-            pipeline->BindingCount = 1;
-            pipeline->Bindings[0].Stride = sizeof(SurfaceVertex);
-            pipeline->AttributeCount = 3;
-            pipeline->Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(SurfaceVertex, Position) };
-            pipeline->Attributes[1] = { 1, 0, tint ? render::VertexFormat{ VertexComponent::UNorm8BGRA, 4 } : render::VertexFormat{ VertexComponent::UInt32, 1 }, offsetof(SurfaceVertex, Attribute) };
-            pipeline->Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(SurfaceVertex, UV) };
-        }
-        auto& water = data.Water;
-        water.Pipeline.BindingCount = 1;
-        water.Pipeline.Bindings[0].Stride = sizeof(SurfaceVertex);
-        water.Pipeline.AttributeCount = 2;
-        water.Pipeline.Attributes[0] = data.Color.Pipeline.Attributes[0];
-        water.Pipeline.Attributes[1] = data.Color.Pipeline.Attributes[2];
-        water.Textures[0].Sampler.U = water.Textures[0].Sampler.V = render::AddressMode::ClampToEdge;
-        water.State.Cull = render::CullMode::None;
         data.BindWater(session);
         if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
             if (!display || !list)
                 return;
-            if (list->Index >= state->Lists.size())
-            {
-                Logger::Warn("graphics: invalid display list {}", list->Index);
-                return;
-            }
             device->RecordFrame([&](auto& surface)
             {
-                auto& layer = state->Lists[list->Index];
-                if (!list->Count && layer.Transforms.empty() && layer.Actors.empty() && !state->Composition.HasOtherProducer(layer.ID, *this))
-                    return;
-                state->Render(surface.GetPictureIndex(), surface.Begin(), *display, *list, layer);
+                state->Geometry.RenderList(surface, *display, *list);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
@@ -1163,7 +706,7 @@ namespace foundry::display
                 const auto size = surface.Begin();
                 if (!size.Width || !size.Height)
                     return;
-                state->Shadows.Textures[0] = image ? state->Images.Bind(image) : render::TextureBinding{};
+                state->Programs.Shadows.Textures[0] = image ? state->Images.Bind(image) : render::TextureBinding{};
                 const auto result = state->Composition.Render(SceneView(*display, graphics::ContactShadows.Value, size));
                 if (!result && !state->ShadowsFailed)
                 {
@@ -1189,10 +732,7 @@ namespace foundry::display
                 return;
             device->RecordFrame([&](auto& surface)
             {
-                CollectCasings(state->Cases, *pool, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
-                if (!state->Cases.empty() || !state->Cartridges.Transforms.empty() || state->Composition.HasOtherProducer(graphics::Casings, *this))
-                    state->Render(surface.GetPictureIndex(), surface.Begin(), *display, {}, state->Cartridges);
-                state->Cases.clear();
+                state->Geometry.RenderCasings(surface, *display, *pool, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
             });
         }))
             Logger::Warn("graphics: casing pool unavailable");
@@ -1204,7 +744,7 @@ namespace foundry::display
             Logger::Warn("graphics: scene effects unavailable");
         if (!data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
-        constexpr std::array Views = { graphics::Water, graphics::ReflectedSky, graphics::LateWorld, graphics::SecondaryLightVolumes, graphics::SecondaryEmissions, graphics::Casings, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::LightVolumes, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        constexpr std::array Views = { graphics::Water, graphics::ReflectedSky, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::GroundCover };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -1223,116 +763,23 @@ namespace foundry::display
         state->Composition.Detach(*this);
     }
 
-    void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
+    void SceneRenderer::Prepare(graphics::Provider&, const graphics::View&)
     {
-        auto& data = *state;
-        if (!data.Active || data.Active->ID.Value != view.ID)
-            return;
-        auto& layer = *data.Active;
-        if (layer.ID != graphics::Characters && layer.ID != graphics::Viewmodel)
-        {
-            data.PrepareWorld(owner, layer);
-            return;
-        }
-        auto& draw = layer.ID == graphics::Characters ? data.Character : data.WeaponDraw;
-        if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
-            return;
-        const auto kind = layer.ID == graphics::Characters ? 5 : 7;
-        std::size_t used = 0;
-        for (std::size_t i = 0; i < data.Entries.size(); ++i)
-        {
-            const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
-            if (index >= data.Entries.size())
-                continue;
-            const auto& entry = data.Entries[index];
-            if (!entry.Mesh || !entry.Transform || !entry.Material || entry.Material->Kind != kind)
-                continue;
-            const auto& mesh = *entry.Mesh;
-            if (mesh.Stride != sizeof(black::SkinVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
-                continue;
-            const auto& material = *reinterpret_cast<const black::SkinMaterial*>(entry.Material.Get());
-            if (material.Joints <= 0)
-                continue;
-            const auto base = data.Images.Bind(material.Base);
-            if (!base.Texture)
-                continue;
-            const auto count = static_cast<std::size_t>(material.Joints);
-            const auto skeleton = material.Skeleton.GetAddress();
-            const PoseKey key = { material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
-            const auto active = std::span(layer.Actors).first(used);
-            const auto samePose = [&](const auto& actor)
-            {
-                return actor.Key == key && actor.Skeleton == skeleton;
-            };
-            if (const auto it = std::ranges::find_if(active, samePose); it != active.end())
-            {
-                data.Pending.push_back({ draw, entry, base, it->Object });
-                continue;
-            }
-            if (!Physical(skeleton, sizeof(black::DrawTransform)) || !Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
-                continue;
-            const std::span remap(material.Remap.Get(), count);
-            const auto [low, high] = std::ranges::minmax(remap, {}, [](auto word)
-            {
-                return static_cast<std::int32_t>(word);
-            });
-            const auto first = static_cast<std::int32_t>(low);
-            const auto last = static_cast<std::int32_t>(high);
-            constexpr std::int64_t Stride = sizeof(black::DrawTransform);
-            const auto begin = std::int64_t(skeleton) + first * Stride;
-            const auto end = std::int64_t(skeleton) + (std::int64_t(last) + 1) * Stride;
-            if (begin < MemoryWatch::PhysicalWindow || end > MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize)
-                continue;
-            const auto* matrices = bjit::guest::ToPointer<const black::DrawTransform>(static_cast<bjit::guest::Address>(begin));
-            const auto bones = static_cast<std::size_t>((end - begin) / Stride);
-            const auto palette = std::span(data.Matrices).first(count);
-            if (!BuildSkinPalette({ matrices, bones }, first, remap, { material.InverseBind.Get(), count }, palette))
-                continue;
-            const graphics::Pose pose = { data.Local ? graphics::Affine{} : SceneTransform(*entry.Transform), palette };
-            // A change of draw order must not transfer one character's history to another.
-            const auto remaining = std::span(layer.Actors).subspan(used);
-            const auto existing = std::ranges::find(remaining, key, &Actor::Key);
-            if (existing == remaining.end())
-            {
-                layer.Actors.emplace_back();
-                std::swap(layer.Actors[used], layer.Actors.back());
-            }
-            else
-                std::swap(layer.Actors[used], *existing);
-            auto& actor = layer.Actors[used];
-            if (!actor.Object.Generation)
-            {
-                const auto spawned = owner.Spawn(pose);
-                if (!spawned)
-                    continue;
-                actor = { key, skeleton, *spawned };
-            }
-            else if (!owner.Update(actor.Object, pose))
-                continue;
-            actor.Skeleton = skeleton;
-            ++used;
-            data.Pending.push_back({ draw, entry, base, actor.Object });
-        }
-        while (layer.Actors.size() > used)
-        {
-            static_cast<void>(owner.Destroy(layer.Actors.back().Object));
-            layer.Actors.pop_back();
-        }
     }
 
-    void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
+    void SceneRenderer::Record(graphics::Provider&, const graphics::View& view)
     {
         auto& data = *state;
         if (view.ID == graphics::MuzzleFlash.Value)
         {
             const auto* world = black::World::Get();
             if (data.Flash && world)
-                RecordMuzzleFlash(data.Recorder, data.Images, *data.Flash, world->Local, view, data.Muzzle);
+                RecordMuzzleFlash(data.Recorder, data.Images, *data.Flash, world->Local, view, data.Programs.Muzzle);
             return;
         }
         if (view.ID == graphics::ScreenTint.Value)
         {
-            if (data.Picture && data.Tint && !TintFilter::Record(*data.Picture, data.TintShader, *data.Tint) && !data.TintFailed)
+            if (data.Picture && data.Tint && !TintFilter::Record(*data.Picture, data.Programs.TintShader, *data.Tint) && !data.TintFailed)
             {
                 Logger::Warn("graphics: tint shader unavailable");
                 data.TintFailed = true;
@@ -1352,7 +799,7 @@ namespace foundry::display
                 index = 2;
             else if (view.ID == graphics::SecondaryParticles.Value)
                 index = 3;
-            const auto count = data.Sprites.RecordList(data.Images, *List::Current, index, *List::Time, *display->ParticleCamera, display->View.WorldToView, view, data.Particles);
+            const auto count = data.Sprites.RecordList(data.Images, *List::Current, index, *List::Time, *display->ParticleCamera, display->View.WorldToView, view, data.Programs.Particles);
             if (count && !data.ParticlesReported)
             {
                 Logger::Info("graphics: recorded {} live particles", count);
@@ -1366,7 +813,7 @@ namespace foundry::display
             if (!data.Panes || !display)
                 return;
             const auto& camera = display->View;
-            const auto count = data.Windows.Record(data.Images, *data.Panes, camera.Position, { -camera.WorldToView[0], -camera.WorldToView[8] }, view, data.Glass);
+            const auto count = data.Windows.Record(data.Images, *data.Panes, camera.Position, { -camera.WorldToView[0], -camera.WorldToView[8] }, view, data.Programs.Glass);
             if (count && !data.GlassReported)
             {
                 Logger::Info("graphics: {} glass surfaces submitted", count);
@@ -1376,7 +823,7 @@ namespace foundry::display
         }
         if (view.ID == graphics::Tracers.Value)
         {
-            const auto count = data.Shots ? data.Beams.Record(data.Images, *data.Shots, view, data.Tracers) : 0;
+            const auto count = data.Shots ? data.Beams.Record(data.Images, *data.Shots, view, data.Programs.Tracers) : 0;
             if (count && !data.TracersReported)
             {
                 Logger::Info("graphics: {} projectile beams submitted", count);
@@ -1386,7 +833,7 @@ namespace foundry::display
         }
         if (view.ID == graphics::Decals.Value)
         {
-            const auto count = data.Impacts.Record(view, data.Decals);
+            const auto count = data.Impacts.Record(view, data.Programs.Decals);
             if (count && !data.DecalsReported)
             {
                 Logger::Info("graphics: {} impact decals submitted", count);
@@ -1396,7 +843,7 @@ namespace foundry::display
         }
         if (view.ID == graphics::ContactShadows.Value)
         {
-            const auto count = data.Receivers.Record(data.Recorder, view, data.Shadows);
+            const auto count = data.Receivers.Record(data.Recorder, view, data.Programs.Shadows);
             if (count && !data.ShadowsReported)
             {
                 Logger::Info("graphics: {} contact shadow triangles in one batch", count);
@@ -1411,7 +858,7 @@ namespace foundry::display
         }
         if (view.ID == graphics::Sky.Value || view.ID == graphics::ReflectedSky.Value)
         {
-            if (data.Dome.Record(view, data.Sky) && !data.SkyReported)
+            if (data.Dome.Record(view, data.Programs.Sky) && !data.SkyReported)
             {
                 Logger::Info("graphics: sky dome submitted");
                 data.SkyReported = true;
@@ -1420,7 +867,7 @@ namespace foundry::display
         }
         if (view.ID == graphics::Sparks.Value)
         {
-            const auto count = data.Trails.Record(data.Images, view, data.SparkProjection, data.Emitters, data.Sparks);
+            const auto count = data.Trails.Record(data.Images, view, data.SparkProjection, data.Emitters, data.Programs.Sparks);
             if (count && !data.SparksReported)
             {
                 Logger::Info("graphics: {} spark trails", count);
@@ -1432,119 +879,6 @@ namespace foundry::display
         {
             data.RecordGround(view);
             return;
-        }
-        if (!data.Active || data.Active->ID.Value != view.ID)
-            return;
-        auto& layer = *data.Active;
-        constexpr std::array Unit = { 1.f, 1.f, 1.f, 1.f };
-        const auto& gain = black::Display::LightingGain ? *black::Display::LightingGain : Unit;
-        VolumeParameters volume;
-        LitParameters lit = { view.Fog, {} };
-        ColorParameters color = { view.Fog, 0.f };
-        ReflectionParameters reflection = { view.Fog, {}, { data.Eye[0], data.Eye[1], data.Eye[2], 0.f }, {} };
-        render::TextureBinding environment;
-        bool resolved = false;
-        // The common stationary case shares one version across adjacent strips.
-        const WorldParameters stationary = { view.Fog, 0.f };
-        const auto bytes = std::as_bytes(std::span(&stationary, 1));
-        const render::UniformData world = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
-        WorldParameters moving = stationary;
-
-        struct GlossParameters
-        {
-            graphics::LinearFog Fog;  ///< Same atmosphere as the diffuse world program.
-            std::array<float, 3> Eye; ///< World-space camera origin.
-        };
-
-        const GlossParameters gloss = { view.Fog, data.Eye };
-        const auto frame = black::GameTimer::Frame ? *black::GameTimer::Frame : 0u;
-        std::size_t submitted = 0;
-        std::size_t batches = 0;
-        for (const auto& item : data.Pending)
-        {
-            auto& draw = item.Draw;
-            const auto& material = *item.Entry.Material;
-            draw.State.Viewport = draw.State.Scissor = { 0, 0, view.Size.Width, view.Size.Height };
-            SetSurfaceState(draw, material.Flags);
-            if (material.Kind == 0 || material.Kind == 15)
-            {
-                color.Cutoff = SurfaceCutoff(material.Flags);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };
-            }
-            else if (material.Kind == 8)
-            {
-                const auto& mapped = *item.Entry.Material.As<const black::GlossMaterial>();
-                auto& slot = draw.Textures[2];
-                slot = data.Images.Bind(mapped.Gloss);
-                slot.Sampler.U = slot.Sampler.V = render::AddressMode::ClampToEdge;
-                draw.FragmentUniforms = { std::as_bytes(std::span(&gloss, 1)) };
-            }
-            else if (material.Kind == 10)
-            {
-                volume.Lighting = VolumeLight(*item.Entry.Parameters.As<const black::LightVolume>(), *item.Entry.Transform, data.Eye, item.Entry.Auxiliary.As<const float>().Get());
-                volume.Cutoff = SurfaceCutoff(material.Flags);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&volume, 1)) };
-            }
-            else if (material.Kind == 4 || material.Kind == 7)
-            {
-                if (!resolved)
-                {
-                    environment = data.Images.Bind(data.ReflectionMap);
-                    resolved = true;
-                }
-                const auto light = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
-                if (material.Kind == 7)
-                {
-                    // USA 0x17173A uses the weapon frame even when the projection already incorporates it.
-                    const auto& transform = *item.Entry.Transform;
-                    std::copy_n(transform.Rows.begin(), 3, reflection.Basis.begin());
-                    reflection.Lighting = WeaponLight(light, transform, black::EffectQuad::Illuminated && *black::EffectQuad::Illuminated);
-                }
-                else
-                {
-                    reflection.Basis = data.ReflectionBasis;
-                    reflection.Lighting = light;
-                }
-                draw.FragmentUniforms = { std::as_bytes(std::span(&reflection, 1)) };
-            }
-            else if (material.Kind == 2 || material.Kind == 5)
-            {
-                lit.Lighting = SurfaceLight(material, item.Entry.Auxiliary.Get(), gain);
-                draw.FragmentUniforms = { std::as_bytes(std::span(&lit, 1)) };
-            }
-            else
-            {
-                const auto mapping = item.Entry.Parameters.As<const black::WorldMapping>();
-                if (mapping && mapping->Scroll)
-                {
-                    moving.Scroll = WorldScroll(mapping->Scroll, frame);
-                    draw.FragmentUniforms = { std::as_bytes(std::span(&moving, 1)) };
-                }
-                else
-                    draw.FragmentUniforms = world;
-            }
-            draw.Textures[0] = item.Base;
-            draw.Textures[1] = material.Kind == 4 || material.Kind == 7 ? environment : item.Light;
-            const auto count = data.Meshes.Record(owner, item.Object, *item.Entry.Mesh, draw);
-            submitted += count;
-            batches += count != 0;
-            draw.FragmentUniforms = {};
-        }
-        if (submitted && !layer.Reported)
-        {
-            if (layer.ID == graphics::LightVolumes)
-                Logger::Info("graphics: {} light volume strips submitted", submitted);
-            else if (layer.ID == graphics::Casings)
-                Logger::Info("graphics: {} casing strips submitted", submitted);
-            else if (layer.ID == graphics::LateWorld)
-                Logger::Info("graphics: {} late world strips submitted", submitted);
-            else if (layer.ID == graphics::SecondaryLightVolumes || layer.ID == graphics::SecondaryEmissions)
-                Logger::Info("graphics: {} secondary additive strips submitted", submitted);
-            else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
-                Logger::Info("graphics: {} submitted {} strips in {} mesh submissions ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, batches, data.Pending.size(), layer.Transforms.size());
-            else
-                Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());
-            layer.Reported = true;
         }
     }
 }

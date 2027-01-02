@@ -172,10 +172,12 @@ add_library(bFoundry SHARED
     src/display/CanvasFilters.cpp
     src/display/MaterialImages.cpp
     src/display/MeshCache.cpp
+    src/display/MeshRenderer.cpp
     src/display/MaterialState.cpp
     src/display/Skinning.cpp
     src/display/Surface.cpp
     src/display/SceneGlow.cpp
+    src/display/ScenePrograms.cpp
     src/display/SceneRenderer.cpp
     src/events/EventBus.cpp
     src/fixes/BankReads.cpp

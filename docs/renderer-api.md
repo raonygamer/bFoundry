@@ -9,7 +9,9 @@
 ```mermaid
 flowchart TD
     Guest[BLACK display hooks] --> Title[SceneRenderer]
-    Title -->|24 named views| Compose[Composition]
+    Title -->|15 procedural views| Compose[Composition]
+    Title --> Geometry[MeshRenderer]
+    Geometry -->|9 mesh views| Compose
     Mods[Mod producers] -->|selected views| Compose
     Compose --> Prepare[Prepare instances]
     Prepare --> Seal[Seal transforms and history]
@@ -74,7 +76,7 @@ Native interface drawing and HUD placement both use the 640 × 480 logical canva
 
 ### Display lists
 
-BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. The [scene producer](../src/display/SceneRenderer.cpp) consumes them at USA 0x176F60. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
+BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. At USA 0x176F60 the [title hooks](../src/display/SceneRenderer.cpp) forward lists to [MeshRenderer](../src/display/MeshRenderer.cpp). Its nine views cover the seven lists, main light volumes and casings. It shares [programs and layouts](../src/display/ScenePrograms.cpp), textures and resident geometry with the procedural producer. Each shader module has one owner even when multiple pipelines use it. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
 
 | List | Direct submission | Ordering |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ namespace foundry::display
 {
     class MaterialImages;
 
-    /// Submit BLACK's world, characters, effects and equipped item through the shared scene.
+    /// Coordinate BLACK's display hooks and submit procedural views through the shared scene.
     class FOUNDRY_API SceneRenderer final : public graphics::Producer
     {
     public:
@@ -26,17 +26,17 @@ namespace foundry::display
         /// @return Texture working set shared by scene and interface recording for this session.
         MaterialImages& GetImages() noexcept;
 
-        /// Resolve resident materials, transforms and joint palettes.
+        /// Procedural views have no persistent mesh instances to update.
         /// @param owner Producer instance storage.
         /// @param view Active camera.
         void Prepare(graphics::Provider& owner, const graphics::View& view) override;
-        /// Submit the prepared strips in display order.
+        /// Record the active procedural effect.
         /// @param owner Producer instance storage.
         /// @param view Active camera.
         void Record(graphics::Provider& owner, const graphics::View& view) override;
 
     private:
         struct State;
-        std::unique_ptr<State> state; ///< Title list hook, active pose and resident geometry.
+        std::unique_ptr<State> state; ///< Title hooks, mesh producer and active effects.
     };
 }
