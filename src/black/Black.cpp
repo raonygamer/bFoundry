@@ -374,6 +374,9 @@ namespace black
 
     /// @note Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
     constinit decltype(FrontEnd::Current) FrontEnd::Current = { "FrontEnd::current", 0x002D199C };
+    /// @note USA 0x20EE23 selects N or P and 0x20EE38 looks up the second filename argument.
+    constinit decltype(FrontEnd::PALFilms) FrontEnd::PALFilms = { "FrontEnd::palFilms", 0x002D198C };
+    constinit decltype(FrontEnd::FilmLanguages) FrontEnd::FilmLanguages = { "FrontEnd::filmLanguages", 0x00288318 };
     constinit GPointer<FilmEntry>::Resolved FrontEnd::Films = { "FrontEnd::films", 0x0029D9C0 };
     /// @note The text the front end's update compares the page with (0x12438A) and loads between pages
     ///       (0x1244A2).
@@ -1214,6 +1217,8 @@ namespace black
             &PadSampler::Current,
             &FrontEnd::Current,
             &FrontEnd::Films,
+            &FrontEnd::PALFilms,
+            &FrontEnd::FilmLanguages,
             &SoundSystem::Current,
             &FrontEnd::EmptyMovie,
             &RenderWareState::Current,

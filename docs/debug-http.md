@@ -91,7 +91,7 @@ The following commands share F7's title-thread services. Send them while the gam
 | Read command | Result |
 | --- | --- |
 | `mission` | Campaign `level` and its matching `resource_level`, `ready`, stage, difficulty, player, camera, recording and loop state where available |
-| `missions`, `films` | Names and actual IDs. Use the level ID, which can differ from campaign position. |
+| `missions`, `films` | Names and actual IDs. Use the level ID, which can differ from campaign position. Film entries include `playing` and `available` for the current disc and locale. |
 | `pages` | Current and loaded front end pages and native replacement bypass |
 | `settings` | Root entries, or rows and available commands for a `path` array of indices |
 | `hooks` | Registration IDs, addresses, kinds, owner, state and editability |
@@ -106,7 +106,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | --- | --- |
 | `start` | `level` from the ready mission list and optional `difficulty` from 0 to 3 |
 | `scenario` | `level`, optional `unit`, `difficulty`, `position` with `heading`, `pitch`, and booleans `hud`, `viewmodel`, `enemies`, `freeze`, `ignore`, `invulnerable`, `endless` and `restart`. See Reach a test position, below. |
-| `film` | `action=play` with `id`, `skip`, `restart`, `stop` or `loop` with `enabled` |
+| `film` | `action=play` with `id`, `skip`, `restart`, `stop` or `loop` with `enabled`. An unavailable film returns `ok=false` and leaves playback unchanged. |
 | `page` | Loaded page `name` or boolean `bypassed` |
 | `hook` | Editable registration `id` and boolean `enabled` |
 | `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |

@@ -1,6 +1,10 @@
 #include <foundry/debug/FilmControl.hpp>
 
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
 #include <foundry/black/FrontEnd.hpp>
+
+#include <runner/Disc.hpp>
 
 #include <cstring>
 
@@ -8,6 +12,9 @@ namespace foundry::debug
 {
     namespace
     {
+        /// The title chooses a background from the available weapons at USA 0x20ED70.
+        constexpr std::uint32_t RandomBackground = 2;
+
         /// @return The current playback state, or null outside the front end.
         black::FrontEndState* GetPlayer()
         {
@@ -17,7 +24,6 @@ namespace foundry::debug
 
     std::string FilmControl::GetName(std::uint32_t film)
     {
-        constexpr std::uint32_t RandomBackground = 2;
         if (!film || film >= black::FrontEnd::FilmCount)
         {
             return "?";
@@ -40,6 +46,45 @@ namespace foundry::debug
         return name;
     }
 
+    bool FilmControl::IsAvailable(std::uint32_t film)
+    {
+        using black::FrontEnd;
+        using black::Language;
+        const auto* disc = GetRunner().Disc;
+        if (!film || film >= FrontEnd::FilmCount || !disc || !FrontEnd::Films || !FrontEnd::PALFilms || !Language::Current)
+            return false;
+        if (film == RandomBackground)
+            return true;
+        const auto pattern = FrontEnd::Films[film].NameFormat;
+        if (!pattern)
+            return false;
+        const std::string_view format(pattern.Get(), strnlen(pattern.Get(), 32));
+        const auto suffix = format.find("_%s");
+        if (suffix == std::string_view::npos)
+            return false;
+        auto stem = format.substr(0, suffix);
+        const auto language = *Language::Current;
+        // USA 0x20EE7E drops the French alternate prefix in other languages.
+        if (language != 4 && stem.starts_with('F'))
+            stem.remove_prefix(1);
+        std::string path = "videos/";
+        path += stem;
+        path += *FrontEnd::PALFilms ? "_P" : "_N";
+        if (format.substr(suffix) == "_%s_%s")
+        {
+            if (!FrontEnd::FilmLanguages || language >= FrontEnd::FilmLanguages->size())
+                return false;
+            const auto code = (*FrontEnd::FilmLanguages)[language];
+            if (!code)
+                return false;
+            path += '_';
+            path.append(code.Get(), strnlen(code.Get(), 2));
+        }
+        // USA 0x1F3634 builds D:/videos/<name>.xmv before asking the disc for the stream.
+        path += ".xmv";
+        return disc->Contains(path);
+    }
+
     bool FilmControl::IsPlaying(const black::FilmPlayer& player) noexcept
     {
         return player.State >= 2 && player.State <= 0x1C;
@@ -48,7 +93,7 @@ namespace foundry::debug
     bool FilmControl::Play(std::uint32_t film)
     {
         black::FrontEndState* const state = GetPlayer();
-        if (!state || film == 0 || film >= black::FrontEnd::FilmCount)
+        if (!state || !IsAvailable(film))
         {
             return false;
         }

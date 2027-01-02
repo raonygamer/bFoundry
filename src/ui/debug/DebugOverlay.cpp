@@ -1860,6 +1860,8 @@ namespace foundry::ui::debug
                 });
                 for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; film++)
                 {
+                    if (!foundry::debug::FilmControl::IsAvailable(film))
+                        continue;
                     AddRow(list, std::format("{:02}  {}", film, foundry::debug::FilmControl::GetName(film)), [&films, film]
                     {
                         return films.Play(film) ? Outcome::Acted : Outcome::Refused;

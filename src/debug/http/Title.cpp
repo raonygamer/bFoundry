@@ -287,6 +287,7 @@ namespace foundry::debug::http
                 result.push_back({
                     { "id", film },
                     { "name", FilmControl::GetName(film) },
+                    { "available", FilmControl::IsAvailable(film) },
                     { "playing", state && state->StartedFilm == film && FilmControl::IsPlaying(state->Films) },
                 });
             }

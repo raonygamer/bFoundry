@@ -322,8 +322,8 @@ namespace black
         static constexpr std::size_t NativeCount = 0x6E;  ///< Slots available to the page groups for native calls.
         static constexpr std::size_t ParameterCount = 3;  ///< Text arguments in a pending call.
         static constexpr std::size_t ContainerCount = 13; ///< Slots for movie containers searched by FindMovie.
-        /// The entries of films.
-        static constexpr std::uint32_t FilmCount = 26;
+        /// Includes slot zero and the Mag background selected at USA 0x20EE1E.
+        static constexpr std::uint32_t FilmCount = 27;
 
         /// Selects a table by the prefix of a script name.
         ///
@@ -433,6 +433,10 @@ namespace black
         FOUNDRY_API static GPointer<GPointer<FrontEnd>>::Resolved Current;
         /// The films it plays, FilmCount of them.
         FOUNDRY_API static GPointer<FilmEntry>::Resolved Films;
+        /// Nonzero selects the P suffix in the video filename (USA 0x20EE23).
+        FOUNDRY_API static GPointer<std::uint8_t>::Resolved PALFilms;
+        /// Language suffixes inserted by the film player (USA 0x20EE38).
+        FOUNDRY_API static GPointer<std::array<GPointer<const char>, 8>>::Resolved FilmLanguages;
         /// Draws the front end over the frame: its films' surface, then Apt's movies through AptDisplay, within
         /// Draw2D's begin and end. The front end in EDI.
         FOUNDRY_API static GFunction<void()>::Resolved Draw;

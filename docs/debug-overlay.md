@@ -156,7 +156,9 @@ The front end's film player, while the front end runs (not in a mission):
 - **SKIP** ends it, as a press does (`FilmPlayer::Skip`).
 - **RESTART** starts the film started last again.
 - **LOOP** turns looping on or off (`LoopFilm`). The update hands it to a film as it starts it (0x20EE8B), so it applies from the next film started.
-- Then each film of the table (`black::FrontEnd::Films`, 0x29D9C0), by number and name, the region's and language's parts left out: selecting one starts it. The state's update starts `Film` wherever it differs from the film it started last (`StartedFilm`, 0x20ED20); a film that is already started is stopped for a frame first. Film 2 is a menu background the update picks at random. The film playing is tagged PLAYING, the menus' backgrounds BACKGROUND.
+- Select a numbered film to play it. FILMS lists entries available on the mounted disc for the current video region and language. The title selects the background for slot 2. Slot 26 is the Mag background. PLAYING marks the active film and BACKGROUND marks the looping ones.
+
+The debugger's `films` command returns all 26 choices from `black::FrontEnd::Films` (USA 0x29D9C0) with an `available` flag. A play request for a missing file returns `ok=false` and preserves the current film. Restarting an active film stops it for one frame before replay (USA 0x20ED20).
 
 ## PAGES
 

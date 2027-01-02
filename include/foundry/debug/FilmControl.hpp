@@ -22,6 +22,10 @@ namespace foundry::debug
         /// @return Film caption without locale placeholders or a question mark for unknown films.
         static std::string GetName(std::uint32_t film);
 
+        /// @param film Index in the title's film table.
+        /// @return Whether the mounted disc has this film for the active locale.
+        static bool IsAvailable(std::uint32_t film);
+
         /// Requests a front end film by table index.
         ///
         /// @param film Nonzero index in the title's film table.
