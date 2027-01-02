@@ -3,6 +3,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/DrawMesh.hpp>
+#include <foundry/black/ScreenTint.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -83,7 +84,9 @@ namespace black
         DrawList LateWorld;
         Padding<0xCF00 - 0xCB14> UnknownCB14;                       ///< Unmapped bytes before View.
         CameraState View;                                           ///< Active projection and culling data shared with the scene.
-        Padding<0xD428 - 0xCF00 - sizeof(CameraState)> UnknownD134; ///< Unmapped bytes before Width.
+        Padding<0xD300 - 0xCF00 - sizeof(CameraState)> UnknownD134; ///< Unmapped bytes before the colour layers.
+        ScreenTint Tint;                                            ///< USA 0x1EEB3D passes display + 0xD300 to the final colour pass.
+        Padding<0xD428 - 0xD300 - sizeof(ScreenTint)> UnknownD390;  ///< Unmapped bytes before Width.
         /// The frame's size in pixels.
         std::int32_t Width;
         std::int32_t Height;                  ///< Vertical extent of the frame in pixels.
@@ -145,6 +148,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(Display, Tint) == 0xD300);
     static_assert(offsetof(Display, ViewportHeight) == 4 && offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
     static_assert(offsetof(Display, View) == 0xCF00 && offsetof(Display, ParticleCamera) == 0xD590);
     static_assert(offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);

@@ -3,6 +3,8 @@
 #include <foundry/graphics/Composition.hpp>
 #include <runner/package/Path.hpp>
 
+#include <functional>
+
 namespace foundry::host
 {
     struct Context;
@@ -22,6 +24,10 @@ namespace foundry::display
         SceneRenderer(host::Context& session, graphics::Composition& composition, const runner::package::Path& shaders);
         /// Remove the scene hooks and withdraw the producer before releasing its resources.
         ~SceneRenderer() override;
+
+        /// @param visible Optional visibility policy evaluated before recording the first-person view.
+        /// Install before starting the title. An empty policy shows the equipped item.
+        void SetViewmodelVisibility(std::function<bool()> visible);
 
         /// @return Texture working set shared by scene and interface recording for this session.
         MaterialImages& GetImages() noexcept;

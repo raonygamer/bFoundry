@@ -176,9 +176,11 @@ add_library(bFoundry SHARED
     src/display/MaterialState.cpp
     src/display/Skinning.cpp
     src/display/Surface.cpp
+    src/display/SceneDriver.cpp
     src/display/SceneGlow.cpp
     src/display/ScenePrograms.cpp
     src/display/SceneRenderer.cpp
+    src/display/SceneSchedule.cpp
     src/events/EventBus.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp

@@ -106,7 +106,14 @@ namespace foundry
         imports(mods, session.Window)
     {
         if (sceneRenderer)
+        {
             features.GetInterface().GetCanvas().SetNativeImages(sceneRenderer->GetImages());
+            sceneRenderer->SetViewmodelVisibility([this]
+            {
+                const auto& camera = missionTools->GetCamera();
+                return !camera.IsFlying() && !camera.IsViewmodelHidden();
+            });
+        }
         imports.SetAssets(own / "assets");
         if (session.Window && session.Renderer && session.Renderer->HasDirectOutput() && session.Runner.Machine->GetDebugger())
         {

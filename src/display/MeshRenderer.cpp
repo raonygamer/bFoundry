@@ -184,6 +184,7 @@ namespace foundry::display
         std::uint64_t Cleaned = std::numeric_limits<std::uint64_t>::max(); ///< Last resource collection.
         std::vector<Submission> Pending;                                   ///< Visible meshes and instance handles.
         std::span<const black::DrawEntry> Entries;                         ///< Borrowed only during synchronous recording.
+        bool Illuminated = false;                                          ///< Muzzle lighting of the current first-person view.
         bool Local = false;                                                ///< Whether the common transform is folded into the camera.
 
         /// @param recorder Device for frame tracking.
@@ -317,7 +318,8 @@ namespace foundry::display
         /// @param display Active camera and visible lists.
         /// @param list Title entries for this pass.
         /// @param layer Persistent view state.
-        void Render(std::uint64_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer)
+        /// @param illuminated First-person muzzle lighting.
+        void Render(std::uint64_t frame, render::Extent size, const black::Display& display, const black::DrawList& list, Layer& layer, bool illuminated = false)
         {
             if (frame == layer.LastFrame || !size.Width || !size.Height)
                 return;
@@ -339,6 +341,7 @@ namespace foundry::display
             });
             if (Local)
                 view = view.RelativeTo(SceneTransform(*Entries.front().Transform));
+            Illuminated = illuminated;
             Active = &layer;
             const auto result = Composition.Render(view);
             Active = nullptr;
@@ -379,6 +382,19 @@ namespace foundry::display
         state->ReflectionMap = image;
     }
 
+    void MeshRenderer::RenderView(std::uint64_t frame, host::render::Extent size, const black::Display& display, Identifier view, bool illuminated)
+    {
+        const auto layer = std::ranges::find(state->Lists, view, &Layer::ID);
+        if (layer == state->Lists.end())
+            return;
+        const auto index = static_cast<std::size_t>(layer - state->Lists.begin());
+        const auto& extra = view == graphics::Viewmodel ? display.Viewmodel : display.LateWorld;
+        const auto& list = index < display.SceneLists.size() ? display.SceneLists[index] : extra;
+        if (!list.Count && layer->Transforms.empty() && layer->Actors.empty() && !state->Composition.HasOtherProducer(view, *this))
+            return;
+        state->Render(frame, size, display, list, *layer, illuminated);
+    }
+
     void MeshRenderer::RenderList(host::render::FrameSurface& surface, const black::Display& display, const black::DrawList& list)
     {
         if (list.Index >= state->Lists.size())
@@ -389,7 +405,7 @@ namespace foundry::display
         auto& layer = state->Lists[list.Index];
         if (!list.Count && layer.Transforms.empty() && layer.Actors.empty() && !state->Composition.HasOtherProducer(layer.ID, *this))
             return;
-        state->Render(surface.GetPictureIndex(), surface.Begin(), display, list, layer);
+        state->Render(surface.GetPictureIndex(), surface.Begin(), display, list, layer, black::EffectQuad::Illuminated && *black::EffectQuad::Illuminated);
     }
 
     void MeshRenderer::RenderCasings(host::render::FrameSurface& surface, const black::Display& display, const black::CasingList& pool, GPointer<const black::DrawLighting> lighting)
@@ -578,7 +594,7 @@ namespace foundry::display
                     // USA 0x17173A uses the weapon frame even when the projection already incorporates it.
                     const auto& transform = *item.Entry.Transform;
                     std::copy_n(transform.Rows.begin(), 3, reflection.Basis.begin());
-                    reflection.Lighting = WeaponLight(light, transform, black::EffectQuad::Illuminated && *black::EffectQuad::Illuminated);
+                    reflection.Lighting = WeaponLight(light, transform, data.Illuminated);
                 }
                 else
                 {

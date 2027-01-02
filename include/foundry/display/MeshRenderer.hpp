@@ -27,6 +27,13 @@ namespace foundry::display
 
         /// @param image Reflection texture selected at level initialization.
         void SetReflectionMap(GPointer<const black::DrawTexture> image);
+        /// Record a scheduled display list in the already selected target.
+        /// @param frame Admitted picture index.
+        /// @param size Active extent, including reduced cameras.
+        /// @param display Camera and display lists.
+        /// @param view Scheduled mesh view.
+        /// @param illuminated Apply the first-person flash lighting.
+        void RenderView(std::uint64_t frame, host::render::Extent size, const black::Display& display, Identifier view, bool illuminated = false);
         /// @param surface Admitted picture.
         /// @param display Current title camera.
         /// @param list Title list with its view index.

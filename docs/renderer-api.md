@@ -8,7 +8,11 @@
 
 ```mermaid
 flowchart TD
-    Guest[BLACK display hooks] --> Title[SceneRenderer]
+    Guest[Visibility, camera and effect inputs] --> Driver[SceneDriver and input hooks]
+    Driver --> Title[SceneRenderer]
+    Graph[FrameGraph] --> Schedule[SceneSchedule]
+    Schedule -->|ordered views and resolves| Title
+    Graph --> Filters
     Title -->|15 procedural views| Compose[Composition]
     Title --> Geometry[MeshRenderer]
     Geometry -->|9 mesh views| Compose
@@ -20,7 +24,9 @@ flowchart TD
     Title --> Filters[FilterGraph]
     Mods --> Filters
     Filters -->|selected colour schedule| Recorder
-    Canvas[Interface and overlay batches] --> Recorder
+    Title -->|finish scene| Surface
+    Surface --> Canvas[Interface and overlay batches]
+    Canvas --> Recorder
     Demand[Registered observers] -->|requested outputs| Surface[FrameSurface]
     Surface -->|scene targets and foreground| Recorder
     Recorder -->|bounded batches| Worker[Playback worker]
@@ -28,7 +34,30 @@ flowchart TD
     Worker -->|pass and scene callbacks| Observers[Observer programs]
 ```
 
-BLACK chooses the view order, including when the weapon is drawn. [Composition](../src/graphics/Composition.cpp) orders producers within each view and seals once between their preparation and recording callbacks. [SceneRenderer](../src/display/SceneRenderer.cpp) also coordinates reflection, glow, blur and tint. The interface has its own canvas recorder. The worker runs inline for synchronous playback. The general graph operations described later remain proposals.
+[Composition](../src/graphics/Composition.cpp) orders BLACK and mod producers within each view and seals transforms once between preparation and recording. The interface has its own canvas recorder. The playback worker runs inline when synchronous playback is selected.
+
+### Scene scheduling
+
+[FrameGraph](../include/foundry/graphics/FrameGraph.hpp) compiles named operations into ordered spans. Each operation names its prerequisites and the stage where its inputs are live. Stages run in ascending order. Within a stage, dependencies come first and identifiers break ties. Missing names, cycles and dependencies on later stages reject the edit and leave the active plan intact. A mod can use this compiler for its own work and join the built-in views through the producer API. The built-in dependencies are fixed at startup.
+
+[SceneSchedule](../src/display/SceneSchedule.cpp) compiles two plans covering 24 views and five operations. [SceneRenderer](../src/display/SceneRenderer.cpp) reads the screen effect once when visibility is ready to choose the weapon slot. The debugger can hide the weapon in either slot. Effects that have no work preserve the incoming colour.
+
+| Live input | Recording order |
+| --- | --- |
+| Main camera | Sky, world, then the debugger's world guides |
+| Visible geometry | Normal weapon, characters, translucent world |
+| Reflected camera, when visible | Reflected sky, secondary lights, emissions, particles, reflection resolve |
+| Restored camera | Water |
+| Shadow receivers | Contact shadows |
+| Visible grass unit | Ground cover, once per unit |
+| Scene details | Decals, casings, late world |
+| Effect queues | Glass, sparks, tracers, light volumes, particle glow, optional halo, glow resolve, particles, glow composite |
+| Updated projection | Camera blur, muzzle flash |
+| Foreground | Deferred weapon for screen effect one, screen tint, resolve to the interface |
+
+[SceneDriver](../src/display/SceneDriver.cpp) checks the entry and resume signatures together before replacing four drawing regions. Other entry points still handle independent calls. BLACK retains visibility, camera changes, particle simulation and camera teardown. Each stage records while its inputs are valid. A reflected camera or a per-unit grass buffer can be overwritten as soon as recording returns. The renderer finishes the scene before HUD recording. Presentation and display correction stay with the frame surface and playback path.
+
+In a USA Treneska run at 384 × 216, an external producer observed the weapon before characters normally and between muzzle flash and tint with screen effect one forced. Hiding it removed the view and restoring it returned the normal order. None of the eight instrumented original draw sites ran. The interface target was 1920 pixels wide at USA 0x1EEB49 in all four samples. The USA addresses in the conversion notes below identify the original operations, including sites the driver now skips.
 
 ### Compiled colour filters
 
@@ -76,7 +105,7 @@ Native interface drawing and HUD placement both use the 640 × 480 logical canva
 
 ### Display lists
 
-BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. At USA 0x176F60 the [title hooks](../src/display/SceneRenderer.cpp) forward lists to [MeshRenderer](../src/display/MeshRenderer.cpp). Its nine views cover the seven lists, main light volumes and casings. It shares [programs and layouts](../src/display/ScenePrograms.cpp), textures and resident geometry with the procedural producer. Each shader module has one owner even when multiple pipelines use it. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
+BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) and stores each list number at offset 0x10. The scene schedule selects each list by view in [MeshRenderer](../src/display/MeshRenderer.cpp). Independent calls at USA 0x176F60 use the same producer. Its nine views cover the seven lists, main light volumes and casings. It shares [programs and layouts](../src/display/ScenePrograms.cpp), textures and resident geometry with the procedural producer. Each shader module has one owner even when multiple pipelines use it. Every list has independent pose storage and a named subscription. An empty list still runs subscribed producers. A list with an invalid index reports a diagnostic. No list calls the original XDK draw loop.
 
 | List | Direct submission | Ordering |
 | --- | --- | --- |
@@ -88,7 +117,7 @@ BLACK initializes seven [display lists](../include/foundry/black/Display.hpp) an
 | 5 | `graphics::Viewmodel` | Submission |
 | 6 | `graphics::LateWorld` | Submission |
 
-The main effects pass reads list three directly into `graphics::LightVolumes`. The secondary camera submits lists three and four at USA 0x1791A7 and 0x1792A5 before its particle pass. Keeping the main glow view separate lets both cameras draw during the same frame. The late world list follows the casing pass at USA 0x1EEAB6.
+The main effects pass reads list three directly into `graphics::LightVolumes`. The reflection stage submits lists three and four before its particle pass. Keeping the main glow view separate lets both cameras draw during the same frame. The late world list follows the casing pass.
 
 In Veblensk, the seven indices matched the title list slots. A local ABI 82 test producer drew in the empty late world pass. A diagnostic replay then submitted one kind-ten mesh to each secondary list and one kind-four mesh to the late list. Both BLACK and the external producer recorded draws in all three views. This verifies routing with controlled entries.
 
@@ -100,7 +129,7 @@ After the game restores the camera, selects the animated texture and updates fog
 
 ### First-person firing and ejected cases
 
-The title submits [cartridges](../src/display/CasingBatch.cpp) to `graphics::Casings` at USA 0x173650. Each live slot keeps its identity while attached to a weapon socket and after release. The three lists in each visible stationary group select models one, three and five. Both paths use the same indexed rigid surfaces and resident textures as the world. Kind four uses the same environment map and reflection mask as the first-person weapon.
+The details stage submits [cartridges](../src/display/CasingBatch.cpp) to `graphics::Casings` from the live pool. Each live slot keeps its identity while attached to a weapon socket and after release. The three lists in each visible stationary group select models one, three and five. Both paths use the same indexed rigid surfaces and resident textures as the world. Kind four uses the same environment map and reflection mask as the first-person weapon.
 
 After camera blur, `graphics::MuzzleFlash` uses the world camera. The [sprite](../src/display/MuzzleSprite.cpp) reads the current firing stage, variant, suppressor and socket, applies the local roll and submits four corners using [Muzzle.vert](../assets/shaders/Muzzle.vert) with the tracer fragment program. The simulation retains control of the timers. The native path never calls the immediate draw at USA 0x16B1E0. Both views also run when an independent producer subscribes and the title has no instances.
 
@@ -669,6 +698,12 @@ The same Treneska 384 × 216 test above was repeated after batching, splitting t
 | Before | On | 2,478 | 944 | 0.174 ms | 0.328 ms | 0.360 ms |
 | Compiled filters and mesh batches | Off | 2,621 | 1,058 | 0.160 ms | 0.297 ms | 0.322 ms |
 | Compiled filters and mesh batches | On | 2,591 | 1,064 | 0.162 ms | 0.300 ms | 0.341 ms |
+| Scene schedule | Off | 2,592 | 1,040 | 0.162 ms | 0.305 ms | 0.323 ms |
+| Scene schedule | On | 2,540 | 946 | 0.167 ms | 0.310 ms | 0.341 ms |
+| Scene schedule repeat | Off | 2,597 | 1,042 | 0.161 ms | 0.308 ms | 0.323 ms |
+| Scene schedule repeat | On | 2,540 | 1,036 | 0.165 ms | 0.313 ms | 0.341 ms |
+
+Both scene schedule runs averaged roughly 1% fewer frames with motion off and 2% fewer with it on than the compiled filter run. The submission timer now includes the resolve to the full-size interface target before 0x1EEB49. GPU time was within 0.001 ms of the compiled filter run. Playback took about 0.01 ms longer. A separate Veblensk run moved from 1,666 to 1,633 FPS with motion off and from 1,645 to 1,726 with it on. Combat varies between runs.
 
 The CPU and GPU intervals overlap. The 1% low with motion off varied from 925 to 1,063 FPS during the intermediate runs. These short samples characterize this camera and cannot isolate the contribution of each change.
 

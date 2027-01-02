@@ -21,6 +21,7 @@
 #include <foundry/display/MeshRenderer.hpp>
 #include <foundry/display/MuzzleSprite.hpp>
 #include <foundry/display/ParticleBatch.hpp>
+#include <foundry/display/SceneDriver.hpp>
 #include <foundry/display/SceneGlow.hpp>
 #include <foundry/display/ScenePrograms.hpp>
 #include <foundry/display/SceneView.hpp>
@@ -87,6 +88,9 @@ namespace foundry::display
         bool TintFailed = false;                       ///< Logged first unavailable pass.
         CameraFilter Blur;                             ///< Camera-dependent two-pass filter.
         SceneGlow Glow;                                ///< Persistent reduced targets and colour history.
+        SceneSchedule Schedule;                        ///< Compiled normal and focused view dependencies.
+        std::function<bool()> Visible;                 ///< Visibility policy for the equipped item.
+        bool Focused = false;                          ///< Schedule selected at the start of this picture.
         bool Deferred = false;                         ///< Previous frame drew the weapon after blur.
         bool GlowFailed = false;                       ///< Logged an unavailable effect.
         ParticleBatch Sprites;                         ///< Instanced scene and secondary view particles.
@@ -145,16 +149,7 @@ namespace foundry::display
                     const auto size = surface.Begin();
                     if (!size.Width || !size.Height)
                         return;
-                    Picture = &surface;
-                    Tint = tint.Get();
-                    const auto result = Composition.Render(SceneView(*display, graphics::ScreenTint.Value, size));
-                    Tint = nullptr;
-                    Picture = nullptr;
-                    if (!result && !TintFailed)
-                    {
-                        Logger::Warn("graphics: tint pass unavailable ({})", static_cast<unsigned>(result.error()));
-                        TintFailed = true;
-                    }
+                    DrawTint(surface, *display, size, *tint);
                 });
             });
         }
@@ -175,6 +170,87 @@ namespace foundry::display
             }
         }
 
+        /// @param surface Admitted picture with scene colour available for filtering.
+        /// @param display Current camera.
+        /// @param size Scene attachment dimensions.
+        /// @param tint Updated environment and transient colours.
+        void DrawTint(render::FrameSurface& surface, const black::Display& display, render::Extent size, const black::ScreenTint& tint)
+        {
+            Picture = &surface;
+            Tint = &tint;
+            EffectView(display, graphics::ScreenTint, size, TintFailed);
+            Tint = nullptr;
+            Picture = nullptr;
+        }
+
+        /// Submit the ready part of the scene before the title changes its inputs.
+        /// @param input Current simulation boundary.
+        /// @param surface Admitted native picture.
+        /// @param display Live main camera and visible lists.
+        /// @param effects Level effects and first-person lighting.
+        void RecordScene(SceneSchedule::Input input, render::FrameSurface& surface, const black::Display& display, const black::SceneEffects& effects)
+        {
+            const auto size = surface.Begin();
+            if (!size.Width)
+                return;
+            const auto frame = surface.GetPictureIndex();
+            for (auto id : Schedule.Get(Focused, input))
+            {
+                switch (id.Value)
+                {
+                case graphics::Sky.Value: {
+                    // USA 0x1EE8E7 and 0x1EE90A use the same unit RGB triple.
+                    constexpr std::array White = { 1.f, 1.f, 1.f };
+                    DrawSky(display, id, size, White);
+                    break;
+                }
+                case graphics::Viewmodel.Value:
+                    if (!Visible || Visible())
+                        Geometry.RenderView(frame, size, display, id, static_cast<std::int8_t>(effects.Quad.Flash.Stage) < 3);
+                    break;
+                case graphics::Decals.Value: {
+                    // USA 0x1EEA41 passes the selected camera to the decal range test at 0x15AD9D.
+                    const auto camera = display.ParticleCamera.As<const black::GameCamera>();
+                    Impacts.Begin(display.View.Position, camera ? camera->DistanceScale : 0.f);
+                    Impacts.CollectWorld(effects.Impacts);
+                    Impacts.CollectProps(effects.Impacts);
+                    Impacts.CollectParts(effects.Impacts);
+                    if (black::DecalList::Atlas)
+                        Programs.Decals.Textures[0] = Images.Bind(*black::DecalList::Atlas);
+                    EffectView(display, id, size, DecalsFailed);
+                    break;
+                }
+                case graphics::Casings.Value:
+                    if (const auto* world = black::World::Get())
+                        Geometry.RenderCasings(surface, display, effects.Casings, GPointer<const black::DrawLighting>::Of(&world->Local.Lighting));
+                    break;
+                case graphics::ScreenTint.Value:
+                    DrawTint(surface, display, size, display.Tint);
+                    break;
+                case SceneSchedule::Interface.Value:
+                    surface.BeginInterface();
+                    break;
+                default:
+                    Geometry.RenderView(frame, size, display, id);
+                    break;
+                }
+            }
+        }
+
+        /// @param display Active camera.
+        /// @param id Main or reflected sky.
+        /// @param size Current target extent.
+        /// @param tint Camera-specific sky colour.
+        void DrawSky(const black::Display& display, Identifier id, render::Extent size, const std::array<float, 3>& tint)
+        {
+            Dome.Prepare(tint);
+            if (black::Sky::Planar && black::Sky::Gradient && black::Sky::Clouds && black::Sky::Overcast)
+            {
+                SelectSky(tint);
+                EffectView(display, id, size, SkyFailed);
+            }
+        }
+
         /// @param display Camera already reflected by BLACK.
         /// @param surface Admitted picture whose scene attachments must survive this pass.
         /// @param water Visible water surface and lighting.
@@ -189,16 +265,17 @@ namespace foundry::display
             {
                 return channel / 255.f;
             });
-            Dome.Prepare(tint);
-            if (black::Sky::Planar && black::Sky::Gradient && black::Sky::Clouds && black::Sky::Overcast)
+            for (auto id : Schedule.Get(Focused, SceneSchedule::Reflection))
             {
-                SelectSky(tint);
-                EffectView(display, graphics::ReflectedSky, size, SkyFailed);
+                if (id == graphics::ReflectedSky)
+                    DrawSky(display, id, size, tint);
+                else if (id == graphics::SecondaryParticles)
+                    EffectView(display, id, size, ParticlesFailed);
+                else if (id == SceneSchedule::ResolveReflection)
+                    Reflected = Glow.ResolveReflection(surface);
+                else
+                    Geometry.RenderView(surface.GetPictureIndex(), size, display, id);
             }
-            const auto frame = surface.GetPictureIndex();
-            Geometry.RenderSecondary(frame, size, display);
-            EffectView(display, graphics::SecondaryParticles, size, ParticlesFailed);
-            Reflected = Glow.ResolveReflection(surface);
         }
 
         /// @param tint Camera-specific sky modulation.
@@ -260,7 +337,8 @@ namespace foundry::display
                         PlaneMeshes = water;
                         Programs.Water.Textures[0].Target = Reflected;
                         Programs.Water.Textures[1] = Images.Bind(image);
-                        EffectView(*display, graphics::Water, size, WaterFailed);
+                        for (auto id : Schedule.Get(Focused, SceneSchedule::RestoredCamera))
+                            EffectView(*display, id, size, WaterFailed);
                         PlaneMeshes = nullptr;
                         Reflected = {};
                     });
@@ -304,35 +382,76 @@ namespace foundry::display
         /// @param surface Admitted picture.
         /// @param display Scene camera.
         /// @param effects Simulation state for this picture.
-        /// @param producer Main producer, excluded when checking for optional mod submissions.
-        void Emissions(render::FrameSurface& surface, const black::Display& display, const black::SceneEffects& effects, const graphics::Producer& producer)
+        /// @param producer Title producer excluded when testing optional output demand.
+        void RecordEffects(render::FrameSurface& surface, const black::Display& display, const black::SceneEffects& effects, const graphics::Producer& producer)
         {
-            const auto& queues = *black::ParticleQueues::Current;
-            const auto quarter = Glow.Begin(surface);
-            const bool reduced = quarter.Width != 0;
-            if (!reduced && !GlowFailed)
+            const auto full = surface.Begin();
+            if (!full.Width)
+                return;
+            auto extent = full;
+            bool reduced = false;
+            bool cut = false;
+            for (auto id : Schedule.Get(Focused, SceneSchedule::Effects))
             {
-                Logger::Warn("graphics: glow unavailable, drawing emissions at scene resolution");
-                GlowFailed = true;
-            }
-            const auto extent = reduced ? quarter : surface.Begin();
-            const auto frame = surface.GetPictureIndex();
-            const bool gap = Geometry.RenderVolumes(frame, extent, display);
-            const bool cut = Deferred != effects.IsViewmodelDeferred() || gap;
-            Deferred = effects.IsViewmodelDeferred();
-            EffectView(display, graphics::ParticleGlow, extent, ParticlesFailed);
-            if (queues.Counts[2] > 0 || Composition.HasOtherProducer(graphics::ParticleHalo, producer))
-            {
-                const auto halo = reduced ? Glow.BeginHalo() : extent;
-                EffectView(display, graphics::ParticleHalo, halo.Width ? halo : extent, ParticlesFailed);
-            }
-            const auto full = reduced ? Glow.Resolve(surface, cut) : extent;
-            EffectView(display, graphics::Particles, full, ParticlesFailed);
-            if (reduced)
-            {
-                // USA 0x1772EC excludes normal rendering and mode four from the full-scene blur.
-                const bool blur = effects.ScreenEffect != 0 && effects.ScreenEffect != 4;
-                Glow.Composite(surface, blur ? effects.Blend : 0.f);
+                switch (id.Value)
+                {
+                case graphics::Glass.Value:
+                    Panes = &effects.Windows;
+                    EffectView(display, id, full, GlassFailed);
+                    Panes = nullptr;
+                    break;
+                case graphics::Sparks.Value:
+                    SparkProjection = display.View.ViewToClip;
+                    if (effects.Sparks.Emitters)
+                        Emitters = { effects.Sparks.Emitters.Get(), effects.Sparks.Count };
+                    EffectView(display, id, full, SparksFailed);
+                    Emitters = {};
+                    break;
+                case graphics::Tracers.Value:
+                    Shots = &effects.Streaks;
+                    EffectView(display, id, full, TracersFailed);
+                    Shots = nullptr;
+                    break;
+                case graphics::LightVolumes.Value: {
+                    const auto quarter = Glow.Begin(surface);
+                    reduced = quarter.Width != 0;
+                    if (reduced)
+                        extent = quarter;
+                    else if (!GlowFailed)
+                    {
+                        Logger::Warn("graphics: glow unavailable, drawing emissions at scene resolution");
+                        GlowFailed = true;
+                    }
+                    const bool gap = Geometry.RenderVolumes(surface.GetPictureIndex(), extent, display);
+                    // Independent effects calls also invalidate history when the screen mode changes.
+                    const bool deferred = effects.IsViewmodelDeferred();
+                    cut = Deferred != deferred || gap;
+                    Deferred = deferred;
+                    break;
+                }
+                case graphics::ParticleHalo.Value:
+                    if (black::ParticleQueues::Current->Counts[2] > 0 || Composition.HasOtherProducer(id, producer))
+                    {
+                        const auto halo = reduced ? Glow.BeginHalo() : extent;
+                        EffectView(display, id, halo.Width ? halo : extent, ParticlesFailed);
+                    }
+                    break;
+                case SceneSchedule::ResolveGlow.Value:
+                    if (reduced)
+                        extent = Glow.Resolve(surface, cut);
+                    break;
+                case SceneSchedule::CompositeGlow.Value:
+                    if (reduced)
+                    {
+                        // USA 0x1772EC excludes normal rendering and mode four from the full-scene blur.
+                        const bool blur = effects.ScreenEffect != 0 && effects.ScreenEffect != 4;
+                        Glow.Composite(surface, blur ? effects.Blend : 0.f);
+                    }
+                    break;
+                default:
+                    EffectView(display, id, extent, ParticlesFailed);
+                    break;
+                }
             }
         }
 
@@ -374,48 +493,37 @@ namespace foundry::display
                         const auto* camera = frozen ? black::Camera::Get() : nullptr;
                         Trails.Sample(display->View.WorldToView, world->Timer.Time, world->Timer.Delta, frozen, camera && camera->ResetTrails);
                     }
-                    const auto size = surface.Begin();
-                    if (!size.Width || !size.Height)
-                        return;
-                    Panes = &effects->Windows;
-                    EffectView(*display, graphics::Glass, size, GlassFailed);
-                    Panes = nullptr;
-                    SparkProjection = display->View.ViewToClip;
-                    if (effects->Sparks.Emitters)
-                        Emitters = { effects->Sparks.Emitters.Get(), effects->Sparks.Count };
-                    EffectView(*display, graphics::Sparks, size, SparksFailed);
-                    Emitters = {};
-                    Shots = &effects->Streaks;
-                    EffectView(*display, graphics::Tracers, size, TracersFailed);
-                    Shots = nullptr;
-                    Emissions(surface, *display, *effects, producer);
+                    RecordEffects(surface, *display, *effects, producer);
                 });
                 TracerBatch::Consume(effects->Streaks);
                 ParticleBatch::Consume(*List::Current, false);
                 // These independent effects run after the glow. Their camera update must also run on skipped frames.
                 auto& blur = effects->Blur;
                 black::CameraBlur::Update(GPointer<black::CameraBlur>::Of(&blur));
-                if (blur.Intensity > CameraFilter::Threshold && display->ViewportHeight)
-                {
-                    const auto& viewport = display->View.Viewport;
-                    const float height = static_cast<float>(display->ViewportHeight);
+                const bool filter = blur.Intensity > CameraFilter::Threshold && display->ViewportHeight;
+                const bool flash = effects->Quad.Flash.Stage < 3 || Composition.HasOtherProducer(graphics::MuzzleFlash, producer);
+                if (filter || flash)
                     device.RecordFrame([&](auto& surface)
                     {
-                        Blur.Record(surface, blur.Projection, blur.Intensity, { viewport[1] / height, viewport[3] / height });
+                        for (auto id : Schedule.Get(Focused, SceneSchedule::CameraMotion))
+                        {
+                            if (id == SceneSchedule::CameraBlur && filter)
+                            {
+                                const auto& viewport = display->View.Viewport;
+                                const float height = static_cast<float>(display->ViewportHeight);
+                                Blur.Record(surface, blur.Projection, blur.Intensity, { viewport[1] / height, viewport[3] / height });
+                            }
+                            if (id == graphics::MuzzleFlash && flash)
+                            {
+                                const auto size = surface.Begin();
+                                if (!size.Width)
+                                    return;
+                                Flash = &effects->Quad.Flash;
+                                EffectView(*display, id, size, FlashFailed);
+                                Flash = nullptr;
+                            }
+                        }
                     });
-                }
-                if (effects->Quad.Flash.Stage < 3 || Composition.HasOtherProducer(graphics::MuzzleFlash, producer))
-                {
-                    device.RecordFrame([&](auto& surface)
-                    {
-                        const auto size = surface.Begin();
-                        if (!size.Width || !size.Height)
-                            return;
-                        Flash = &effects->Quad.Flash;
-                        EffectView(*display, graphics::MuzzleFlash, size, FlashFailed);
-                        Flash = nullptr;
-                    });
-                }
             });
         }
 
@@ -510,14 +618,7 @@ namespace foundry::display
                     if (!size.Width || !size.Height)
                         return;
                     Programs.Decals.Textures[0] = Images.Bind(*DecalList::Atlas);
-                    auto view = SceneView(*display, graphics::Decals.Value, size);
-                    view.Fog = Fog;
-                    const auto result = Composition.Render(view);
-                    if (!result && !DecalsFailed)
-                    {
-                        Logger::Warn("graphics: impact decals unavailable ({})", static_cast<unsigned>(result.error()));
-                        DecalsFailed = true;
-                    }
+                    EffectView(*display, graphics::Decals, size, DecalsFailed);
                 });
             });
         }
@@ -605,6 +706,21 @@ namespace foundry::display
         data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
         data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         data.BindWater(session);
+        const bool scheduled = InstallSceneDriver(session, data.Hooks, [this, device = session.Direct3D](SceneSchedule::Input input, black::Display& display, const black::SceneEffects& effects)
+        {
+            const auto* environment = black::FogSettings::Get();
+            if (input == SceneSchedule::Foreground && environment)
+                TintFilter::Update(display.Tint, environment->Tint);
+            device->RecordFrame([&](auto& surface)
+            {
+                if (input == SceneSchedule::MainCamera)
+                {
+                    state->Focused = effects.IsViewmodelDeferred();
+                    state->Fog = environment ? SceneFog(environment->Distance, environment->Color, environment->Density) : graphics::LinearFog{};
+                }
+                state->RecordScene(input, surface, display, effects);
+            });
+        });
         if (!state->Hooks.HookFunction(black::DrawList::Draw, [this, device = session.Direct3D](auto&, GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
@@ -612,7 +728,8 @@ namespace foundry::display
                 return;
             device->RecordFrame([&](auto& surface)
             {
-                state->Geometry.RenderList(surface, *display, *list);
+                if (list.Get() != &display->Viewmodel || !state->Visible || state->Visible())
+                    state->Geometry.RenderList(surface, *display, *list);
             });
         }))
             Logger::Warn("graphics: scene lists unavailable");
@@ -638,15 +755,9 @@ namespace foundry::display
                     if (!size.Width || !size.Height)
                         return;
                     state->Field = field.Get();
-                    auto view = SceneView(*display, graphics::GroundCover.Value, size, false);
-                    view.Fog = state->Fog;
-                    const auto result = state->Composition.Render(view);
+                    for (auto id : state->Schedule.Get(state->Focused, SceneSchedule::Grass))
+                        state->EffectView(*display, id, size, state->GroundFailed);
                     state->Field = nullptr;
-                    if (!result && !state->GroundFailed)
-                    {
-                        Logger::Warn("graphics: ground cover unavailable ({})", static_cast<unsigned>(result.error()));
-                        state->GroundFailed = true;
-                    }
                 });
             }
             field->VisibleCount = 0;
@@ -670,12 +781,7 @@ namespace foundry::display
                 if (!size.Width || !size.Height)
                     return;
                 state->SelectSky(*tint);
-                const auto result = state->Composition.Render(SceneView(*display, graphics::Sky.Value, size));
-                if (!result && !state->SkyFailed)
-                {
-                    Logger::Warn("graphics: sky pass unavailable ({})", static_cast<unsigned>(result.error()));
-                    state->SkyFailed = true;
-                }
+                state->EffectView(*display, graphics::Sky, size, state->SkyFailed);
             });
         }) ||
             !data.Hooks.HookFunction(Sky::Prepare, [this, device = session.Direct3D](auto&, GPointer<const std::array<float, 3>> tint)
@@ -707,12 +813,8 @@ namespace foundry::display
                 if (!size.Width || !size.Height)
                     return;
                 state->Programs.Shadows.Textures[0] = image ? state->Images.Bind(image) : render::TextureBinding{};
-                const auto result = state->Composition.Render(SceneView(*display, graphics::ContactShadows.Value, size));
-                if (!result && !state->ShadowsFailed)
-                {
-                    Logger::Warn("graphics: contact shadows unavailable ({})", static_cast<unsigned>(result.error()));
-                    state->ShadowsFailed = true;
-                }
+                for (auto id : state->Schedule.Get(state->Focused, SceneSchedule::Contacts))
+                    state->EffectView(*display, id, size, state->ShadowsFailed);
             });
         }) ||
             !data.Hooks.HookFunction(ShadowList::Visit, [this](auto&, GPointer<const black::ShadowReceiver> face, GPointer<const black::Shadow> shadow)
@@ -742,7 +844,7 @@ namespace foundry::display
             Logger::Warn("graphics: tracer routines unavailable");
         if (!data.BindEffects(*session.Direct3D, *this))
             Logger::Warn("graphics: scene effects unavailable");
-        if (!data.BindTint(*session.Direct3D))
+        if (!scheduled && !data.BindTint(*session.Direct3D))
             Logger::Warn("graphics: tint routine unavailable");
         constexpr std::array Views = { graphics::Water, graphics::ReflectedSky, graphics::MuzzleFlash, graphics::ScreenTint, graphics::ParticleGlow, graphics::ParticleHalo, graphics::Particles, graphics::SecondaryParticles, graphics::Glass, graphics::Tracers, graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::GroundCover };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
@@ -751,6 +853,11 @@ namespace foundry::display
         }));
         if (!composition.Attach(*this, 0, Views))
             Logger::Error("graphics: scene registration failed");
+    }
+
+    void SceneRenderer::SetViewmodelVisibility(std::function<bool()> visible)
+    {
+        state->Visible = std::move(visible);
     }
 
     MaterialImages& SceneRenderer::GetImages() noexcept

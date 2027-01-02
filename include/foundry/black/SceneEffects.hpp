@@ -2,8 +2,11 @@
 
 #include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/CasingList.hpp>
+#include <foundry/black/DecalList.hpp>
 #include <foundry/black/Glass.hpp>
 #include <foundry/black/Muzzle.hpp>
+#include <foundry/black/ScreenTint.hpp>
 #include <foundry/black/Sparks.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -41,27 +44,6 @@ namespace black
     };
 
     static_assert(offsetof(FogSettings, Distance) == 0x10 && offsetof(FogSettings, Color) == 0x20 && offsetof(FogSettings, Density) == 0x30 && offsetof(FogSettings, Tint) == 0x50);
-
-    /// The two colour layers applied after the viewmodel at USA 0x1EEB44.
-    struct ScreenTint
-    {
-        /// USA 0x16E28F rejects opacity under one percent. 0x16E451 selects the blend.
-        struct Layer
-        {
-            std::array<float, 4> Color;              ///< Tint and opacity.
-            std::uint8_t Additive;                   ///< One for additive, zero for source over.
-            foundry::Padding<0x30 - 0x11> Unknown11; ///< Interpolation state.
-        };
-
-        std::array<Layer, 2> Layers;      ///< Environment then transient tint.
-        foundry::Padding<0x20> Unknown60; ///< Animation state.
-        std::array<float, 4> Override;    ///< Authored colour and weight at USA 0x16FFED.
-
-        /// USA 0x16FF20 takes display + 0xD300 on the stack and returns with ret 4.
-        FOUNDRY_API static GFunction<void(GPointer<ScreenTint>)>::Resolved Draw;
-    };
-
-    static_assert(sizeof(ScreenTint::Layer) == 0x30 && offsetof(ScreenTint::Layer, Additive) == 0x10 && offsetof(ScreenTint, Override) == 0x80);
 
     struct DrawTexture;
 
@@ -243,10 +225,12 @@ namespace black
     {
         foundry::Padding<0x2D020> Unknown0;                                     ///< Particle pools.
         SparkSystem Sparks;                                                     ///< Trail emitters at USA 0x178C93.
-        foundry::Padding<0x4E1F0 - 0x2D020 - sizeof(SparkSystem)> Unknown33030; ///< Other effects.
+        DecalList Impacts;                                                      ///< USA 0x1EEA49 selects the three groups at offset 0x33030.
         EffectQuad Quad;                                                        ///< Final textured quad.
         Tracers Streaks;                                                        ///< Tracer list at 0x1DC4EB.
-        foundry::Padding<0x53EA0 - 0x506C0> Unknown506C0;                       ///< Other effects.
+        foundry::Padding<0x10> Unknown506C0;                                    ///< Alignment before the cartridge pool.
+        CasingList Casings;                                                     ///< USA 0x1EEA9E selects the pool at offset 0x506D0.
+        foundry::Padding<0x53EA0 - 0x506D0 - sizeof(CasingList)> Unknown53E98;  ///< Alignment before the panes.
         Glass Windows;                                                          ///< Breakable panes at USA 0x178C88.
         foundry::Padding<0x65690 - 0x53EA0 - sizeof(Glass)> Unknown65664;       ///< Target selection.
         FireEffects Fire;                                                       ///< Muzzle effects at 0x1DB8FD.
@@ -281,6 +265,7 @@ namespace black
     };
 
     static_assert(offsetof(EffectSource, Frame) == 0x70 && offsetof(FireEffects, Count) == 0x3458);
+    static_assert(offsetof(SceneEffects, Impacts) == 0x33030 && offsetof(SceneEffects, Casings) == 0x506D0);
     static_assert(offsetof(SceneEffects, Sparks) == 0x2D020 && offsetof(SceneEffects, Quad) == 0x4E1F0);
     static_assert(offsetof(SceneEffects, Windows) == 0x53EA0 && offsetof(SceneEffects, Blur) == 0x830E0);
     static_assert(offsetof(SceneEffects, Streaks) == 0x4E2C0 && offsetof(SceneEffects, Fire) == 0x65690);

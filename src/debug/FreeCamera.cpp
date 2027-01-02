@@ -57,7 +57,7 @@ namespace foundry::debug
 
     bool FreeCamera::Install(HookGroup& hooks)
     {
-        if (!black::GameCamera::Update || !black::DrawList::Draw || !black::Display::Current || !black::Camera::Current)
+        if (!black::GameCamera::Update || !black::Display::Current || !black::Camera::Current)
         {
             Logger::Warn("debug: free camera disabled: camera update not found");
             return false;
@@ -73,16 +73,6 @@ namespace foundry::debug
             {
                 Fly(*frame);
             }
-        });
-        // The weapon in hand is drawn where the player is, not where the camera flies.
-        hooks.HookFunction(black::DrawList::Draw, [this](auto& original, GPointer<black::DrawList> list)
-        {
-            const black::Display* const display = IsFlying() || IsViewmodelHidden() ? black::Display::Get() : nullptr;
-            if (display && list.Get() == &display->Viewmodel)
-            {
-                return;
-            }
-            original(list);
         });
         return true;
     }
