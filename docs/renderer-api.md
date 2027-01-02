@@ -125,13 +125,19 @@ Rebuild with `api_version` 81 for the new [FrameSurface](../include/foundry/host
 
 For a smaller scene, the recorder publishes `BeforeInterface` and offers the colour transfer to `PassObserver::ResolveScene`. An observer that fills the destination returns true. Otherwise a bilinear draw fills the foreground. The interface always follows in a separate pass. Colour filters operate on the active picture. Call `BeginInterface()` to resume foreground drawing after a custom pass. A subsequent `Begin()` requests depth at that resolution. The first depth-aware draw resamples scene depth once with nearest filtering, or clears depth on interface-only pictures. Presentation applies the display curve to the composite.
 
+### RenderWare material state
+
+At USA 0x2DF30 the native [material adapter](../src/display/MaterialState.cpp) initializes the values used by the RenderWare getters and title material writers. Presentation and sampling defaults come from the title’s device request. At 0x29EF0 it commits the four texture selections and retires queued render and sampler changes. These are title data. The renderer accepts draw descriptions with explicit pipeline and image bindings. Opening or committing this cache records no GPU work.
+
 ### Measured guest writes
 
 The cursor stayed fixed from 0x1EE836 to 0x1EEB49 in two sampled Veblensk frames, including the main effects block that previously wrote 2,976 bytes. The next scene began 2,888 bytes later in one sample. The interface setup accounted for 148 bytes, a further 24 preceded 0x1EEF3B and the remaining 2,716 preceded the next scene. The native renderer does not consume those commands. The independent camera blur and textured quad routines at 0x173C30 and 0x16B1E0 still run in title code and were inactive in these samples. The separate secondary camera path at 0x179041 still sets up its own title targets.
 
 The native canvas removed the 1,608 bytes written by bFoundry’s own frame-end handlers between USA 0x20F8BF and 0x20F8C4. A Veblensk sample with a mod drawing clipped rectangles, bitmap text, a triangle and three prompts measured 1,280 bytes from 0x1EE836 to the next visit. Of these, 1,028 occurred in BLACK’s interface layer at 0x20BBFF and 80 in the front end at 0x20BC0A. The other 172 preceded 0x1EEF3B. These are cursor deltas for one camera and HUD configuration.
 
-After moving BLACK’s 2D batches to the recorder, the two remaining eight-byte writes came from the HUD selecting its palette at USA 0xD9502. With native palette binding the cursor stayed fixed from 0x1EE836 to its next visit in a direct playback capture and across four consecutive frame intervals with threaded playback and an ABI 80 mod. The primary objective, reticle and lower mission hint appeared in native captures. This test covers one Veblensk camera. A stationary cursor there says nothing about startup, menus or unobserved effects.
+After moving BLACK’s 2D batches to the recorder, the two remaining eight-byte writes came from the HUD selecting its palette at USA 0xD9502. With native palette binding the cursor stayed fixed from 0x1EE836 to its next visit in a capture without any additional mods and across four consecutive frame intervals with threaded playback and an ABI 80 mod. The primary objective, reticle and lower mission hint appeared in native captures. This test covers one Veblensk camera. A stationary cursor there says nothing about startup, menus or unobserved effects.
+
+A separate trace from device creation through the front end and Veblensk with intro films skipped recorded 1,360 bytes at startup, 8 more during the menu and 4,752 over two loading frames. After replacing material initialization and commit, the startup and menu counts were zero. The two loading frames still wrote 1,748 bytes each, including camera blur at 0x173C30 and program selection called from 0xCD0C4. The sampled gameplay frames that followed added zero bytes.
 
 ### Threaded playback (mod ABI 76)
 

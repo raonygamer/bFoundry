@@ -2,6 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/display/MaterialState.hpp>
 #include <foundry/host/Context.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
@@ -157,6 +158,11 @@ namespace foundry::display
         }))
         {
             Logger::Error("graphics: native camera setup unavailable");
+            return {};
+        }
+        if (!MaterialState::Install(*group))
+        {
+            Logger::Error("graphics: native material cache unavailable");
             return {};
         }
         return group;

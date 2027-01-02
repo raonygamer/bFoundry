@@ -35,6 +35,7 @@
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Profile.hpp>
 #include <foundry/black/Random.hpp>
+#include <foundry/black/RenderWareState.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -374,6 +375,9 @@ namespace black
 
     /// @note USA 0x26B53C selects the stage in EBX. The palette follows the stage on the stack, ret 8.
     constinit decltype(DrawPalette::Select) DrawPalette::Select = { "D3DDevice::SetPalette", Stdcall, { 0x0026B530, "53 8B 5C 24 08 56 8B 35 ? ? ? ? 8B 84 9E 98 0F 00 00" } };
+    constinit decltype(RenderWareState::Open) RenderWareState::Open = { "RenderWareState::open", Cdecl, { 0x0002DF30, "56 BE 01 00 00 00 57 33 FF B8 02 00 00 00 57" } };
+    constinit decltype(RenderWareState::Current) RenderWareState::Current = { "RenderWareState::current", 0x002B2A48 };
+    constinit decltype(RenderWareState::Parameters) RenderWareState::Parameters = { "RenderWareState::parameters", 0x002B29D8 };
     constinit decltype(Draw2D::State) Draw2D::State = { "Draw2D::state", 0x002F3650 };
     /// @note ApplyMaterial: mov eax, [esi*4+material]; cmp [esi*4+AppliedTextures], eax (0x29FB0).
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::Material = { "Draw2D::material", 0x0056EF30 };
@@ -889,6 +893,7 @@ namespace black
             &Draw2D::SetPrimitive,
             &Draw2D::Text,
             &Draw2D::End,
+            &RenderWareState::Open,
             &Draw2D::ApplyMaterial,
             &Draw2D::SolidRectangle,
             &Draw2D::Clip,
@@ -1196,6 +1201,8 @@ namespace black
             &FrontEnd::Films,
             &SoundSystem::Current,
             &FrontEnd::EmptyMovie,
+            &RenderWareState::Current,
+            &RenderWareState::Parameters,
             &Draw2D::State,
             &Draw2D::Material,
             &Draw2D::AppliedTextures,

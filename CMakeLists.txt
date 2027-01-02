@@ -165,6 +165,7 @@ add_library(bFoundry SHARED
     src/display/TracerBatch.cpp
     src/display/TintFilter.cpp
     src/display/MaterialImages.cpp
+    src/display/MaterialState.cpp
     src/display/Skinning.cpp
     src/display/Surface.cpp
     src/display/SceneGlow.cpp
