@@ -725,16 +725,31 @@ The same Treneska 384 × 216 test above was repeated after batching, splitting t
 | Scene schedule | On | 2,540 | 946 | 0.167 ms | 0.310 ms | 0.341 ms |
 | Scene schedule repeat | Off | 2,597 | 1,042 | 0.161 ms | 0.308 ms | 0.323 ms |
 | Scene schedule repeat | On | 2,540 | 1,036 | 0.165 ms | 0.313 ms | 0.341 ms |
+| ABI 90, c73e64b2 | Off | 2,771 | 1,482 | 0.144 ms | 0.288 ms | 0.321 ms |
+| ABI 90, c73e64b2 | On | 2,735 | 1,470 | 0.146 ms | 0.290 ms | 0.338 ms |
 
 Both scene schedule runs averaged roughly 1% fewer frames with motion off and 2% fewer with it on than the compiled filter run. The submission timer now includes the resolve to the full-size interface target before 0x1EEB49. GPU time was within 0.001 ms of the compiled filter run. Playback took about 0.01 ms longer. A separate Veblensk run moved from 1,666 to 1,633 FPS with motion off and from 1,645 to 1,726 with it on. Combat varies between runs.
 
 The CPU and GPU intervals overlap. The 1% low with motion off varied from 925 to 1,063 FPS during the intermediate runs. These short samples characterize this camera and cannot isolate the contribution of each change.
 
+#### ABI 90 thread costs
+
+At `c73e64b2` the same observer sampled 108,871 published pictures across Treneska and Veblensk. No picture was skipped. Both runs used a 384 × 216 scene, 1920 × 1080 interface, threaded playback and no frame cap. The observer requested motion during the on windows. No dynamic filter was installed during timing. The external filter test above checks recording separately.
+
+| Scene | Motion | FPS | 1% low | Title CPU | Render CPU | Main CPU | Audio CPU | All CPU | Smoothed GPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Treneska | Off | 2,771 | 1,482 | 0.358 | 0.269 | 0.016 | 0.002 | 0.645 | 0.321 |
+| Treneska | On | 2,735 | 1,470 | 0.359 | 0.272 | 0.015 | 0.002 | 0.648 | 0.338 |
+| Veblensk | Off | 1,739 | 1,012 | 0.572 | 0.219 | 0.015 | 0.006 | 0.812 | 0.312 |
+| Veblensk | On | 1,816 | 1,135 | 0.548 | 0.216 | 0.015 | 0.004 | 0.784 | 0.323 |
+
+Times are milliseconds per picture. CPU time sums scheduler runtime over the sampled intervals, divided by published pictures. All CPU includes all 23 process threads. The other 19 threads together used under 0.001 ms per picture in each case. CPU threads and GPU work overlap. Title CPU includes game logic. The title occupied about 99% of one core in Treneska. Veblensk combat varies enough to mask the cost of motion in FPS even though the GPU interval increased by 0.011 ms.
+
 ### Acceptance criteria
 
 Linux x86-64, GCC, branch base `af7a040`. At that revision [DrawCall](../include/foundry/host/render/DrawTypes.hpp) measures 1,256 bytes before payloads. The [threaded recorder](../src/host/render/Renderer.cpp) copies this record and the indices. [Vulkan playback](../src/host/render/vulkan/VulkanDraw.cpp) streams those indices again. Adding a scene API above that same per-draw path would leave the main copying costs intact.
 
-The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder now has persistent index ranges and a direct indexed batch command. An indirect command remains to be implemented. Carry those through playback without expanding every item to a queued `DrawCall`.
+The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder carries persistent index ranges through playback as a single batch. The indexed visibility section describes how the backend selects direct, indirect or compute-culled indirect commands without expanding each item to a queued `DrawCall`.
 
 Historical Linux USA captures from `737e267` give sizing inputs. Counting nonzero title source modes between completed frame markers yields 2,935,766 title draws in 11,949 frames. Of 11,184 frames with title draws, the median was 311, p95 was 607 and the largest was 661. The largest single recorder pass had 526 title draws. For 607 entries, an eight-byte visible list occupies 4,856 bytes. This excludes tables, indirect commands, transforms and payloads, so comparing that number to full draw records would overstate the saving. Use these counts to size initial arenas and exercise overflow above them. They are neither hard limits nor measurements of the new renderer.
 
