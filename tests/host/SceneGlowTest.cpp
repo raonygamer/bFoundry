@@ -19,6 +19,8 @@ namespace foundry::host::tests
             std::size_t Retired = 0;                   ///< All targets retired after the surface leaves scope.
             std::size_t Reflections = 0;               ///< Reduced cameras clearing their own depth.
             bool Feedback = false;                     ///< Detected a read of the current output.
+            std::vector<float> Horizontal;             ///< Horizontal footprints in raster pixels per title pixel.
+            std::vector<float> Vertical;               ///< Vertical footprints in raster pixels per title pixel.
             std::vector<bool> Accumulated;             ///< History blend enable for each picture.
             std::vector<bool> Halos;                   ///< Eighth-resolution input to the vertical pass.
             std::vector<render::TargetHandle> History; ///< Output of each temporal pass.
@@ -54,7 +56,14 @@ namespace foundry::host::tests
                 const auto& blend = call.Pipeline.Blend;
                 if (call.State.DepthWrite && call.State.DepthTest && call.State.DepthCompare == render::CompareOperation::Always && call.Textures[0].Sampler.Minify == render::Filter::Nearest)
                     Depths.push_back(call.Textures[0].Target);
-                if (values[1] == 1.f && values[2] == 0.6f && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
+                if (call.Pipeline.FragmentShader == render::ShaderHandle{ 3 })
+                {
+                    if (values[0] != 0.f)
+                        Horizontal.push_back(values[0]);
+                    if (values[1] != 0.f)
+                        Vertical.push_back(values[1]);
+                }
+                if (values[1] > 0.f && values[2] == 0.6f && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
                 {
                     History.push_back(pass.Color);
                     Accumulated.push_back(blend.Enable);
@@ -113,6 +122,45 @@ namespace foundry::host::tests
             RUNNER_CHECK(log.Created == log.Retired && log.History.size() == 2);
             RUNNER_CHECK(log.History.at(0) != log.History.at(1));
             RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false }));
+        });
+
+        /// Only emission scales with the canvas. A style switch starts fresh history without reallocating it.
+        const TestCase GlowStyle("Original glow follows both raster scales and sharp glow stays one texel wide", []
+        {
+            auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
+            const auto& log = *device;
+            render::Renderer renderer(std::move(device), true);
+            renderer.SetDisplayAspect(16.f / 9.f);
+            {
+                render::FrameSurface surface(renderer);
+                surface.SetHeight(1080);
+                surface.SetFilterVertex({ 1 });
+                surface.SetDepthShader({ 2 });
+                display::SceneGlow glow(renderer);
+                glow.SetShaders({ 3 }, { 4 });
+                for (unsigned i = 0; i < 4; ++i)
+                {
+                    if (i == 0)
+                    {
+                        RUNNER_CHECK(glow.BeginReflection(surface).Width == 480);
+                        RUNNER_CHECK(glow.ResolveReflection(surface));
+                    }
+                    else
+                        glow.SetStyle(i == 3 ? display::GlowStyle::Original : display::GlowStyle::Sharp);
+                    RUNNER_CHECK(glow.Begin(surface).Width == 480);
+                    if (i == 0)
+                        RUNNER_CHECK(glow.BeginHalo().Width == 240);
+                    RUNNER_CHECK(glow.Resolve(surface, false).Width == 1920);
+                    glow.Composite(surface, i == 0 ? 0.5f : 0.f);
+                    surface.Present();
+                }
+            }
+            renderer.Finish();
+            // Reflection, original glow and halo, screen blur, two sharp frames, original glow.
+            RUNNER_CHECK(log.Horizontal == std::vector<float>({ 1, 3, 3, 1, 1, 1, 3 }));
+            RUNNER_CHECK(log.Vertical == std::vector<float>({ 1, 2.25f, 2.25f, 1, 1, 1, 2.25f }));
+            RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false, true, false }));
+            RUNNER_CHECK(log.History.size() == 4 && log.History.front() == log.History.back());
         });
 
         /// A change in draw order starts new history even if the same allocation is retained.

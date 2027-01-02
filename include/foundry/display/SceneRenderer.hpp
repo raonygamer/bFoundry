@@ -3,6 +3,7 @@
 #include <foundry/graphics/Composition.hpp>
 #include <runner/package/Path.hpp>
 
+#include <cstdint>
 #include <functional>
 
 namespace foundry::host
@@ -13,6 +14,7 @@ namespace foundry::host
 namespace foundry::display
 {
     class MaterialImages;
+    enum class GlowStyle : std::uint8_t;
 
     /// Coordinate BLACK's display hooks and submit procedural views through the shared scene.
     class FOUNDRY_API SceneRenderer final : public graphics::Producer
@@ -28,6 +30,10 @@ namespace foundry::display
         /// @param visible Optional visibility policy evaluated before recording the first-person view.
         /// Install before starting the title. An empty policy shows the equipped item.
         void SetViewmodelVisibility(std::function<bool()> visible);
+
+        /// Set the glow filter on the recording thread between pictures.
+        /// @param style Emission sampling style, initially GlowStyle::Original.
+        void SetGlowStyle(GlowStyle style) noexcept;
 
         /// @return Texture working set shared by scene and interface recording for this session.
         MaterialImages& GetImages() noexcept;

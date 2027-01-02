@@ -78,6 +78,15 @@ namespace foundry::display
         wide = false;
     }
 
+    void SceneGlow::SetStyle(GlowStyle requested) noexcept
+    {
+        if (style != requested)
+        {
+            style = requested;
+            fresh = true;
+        }
+    }
+
     void SceneGlow::SetShaders(ShaderHandle blur, ShaderHandle scale)
     {
         if (blur)
@@ -198,15 +207,22 @@ namespace foundry::display
         // USA 0x177C13 and 0x177C42 combine halo upsampling and temporal blending on the last axis.
         static constexpr std::array Across = { 1.f, 0.f, 1.f, 0.f };
         static constexpr std::array Down = { 0.f, 1.f, 1.f, 0.f };
-        static constexpr std::array Fade = { 0.f, 1.f, 0.6f, 0.f };
-        static constexpr std::array Mix = { 0.f, 1.f, 0.6f, 1.f };
+        // Only emission uses the title's filter footprint. Reflections and screen blur share the program.
+        const bool original = style == GlowStyle::Original && (output == Narrow || output == Wide);
+        constexpr auto Canvas = FrameSurface::Canvas;
+        const float x = original ? std::max(1.f, float(size.Width) / Canvas.Width) : 1.f;
+        const float y = original ? std::max(1.f, float(size.Height) / Canvas.Height) : 1.f;
+        const std::array horizontal = { x, 0.f, 1.f, 0.f };
+        const std::array vertical = { 0.f, y, 1.f, 0.f };
+        const std::array fade = { 0.f, y, 0.6f, 0.f };
+        const std::array mix = { 0.f, y, 0.6f, 1.f };
         const std::array inputs = { glow.Color, halo.Color, history, destination ? TargetHandle{} : recorder.GetCurrentPass()->Color };
         // Keep constants in declaration order. The scheduler resolves the actual draw order.
         const std::array full = { 1.f / size.Width, 1.f / size.Height, opacity, 0.f };
         const std::array quarter = { 1.f / glow.Size.Width, 1.f / glow.Size.Height, 1.f, 0.f };
         const std::array blocks = {
-            Block(Across), Block(Down),
-            Block(Across), Block(Down), Block(Fade), Block(Mix),
+            Block(horizontal), Block(Down),
+            Block(horizontal), Block(vertical), Block(fade), Block(mix),
             Block(full), Block(quarter), Block(Across), Block(Down), Block(full)
         };
         const auto parameters = std::span(blocks).first(scaleShader ? blocks.size() : ReflectionPasses);

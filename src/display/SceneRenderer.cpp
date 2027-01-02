@@ -954,6 +954,11 @@ namespace foundry::display
         state->Visible = std::move(visible);
     }
 
+    void SceneRenderer::SetGlowStyle(GlowStyle style) noexcept
+    {
+        state->Glow.SetStyle(style);
+    }
+
     MaterialImages& SceneRenderer::GetImages() noexcept
     {
         return state->Images;

@@ -2,8 +2,17 @@
 
 #include <foundry/graphics/FilterGraph.hpp>
 
+#include <cstdint>
+
 namespace foundry::display
 {
+    /// Sampling footprint for light volumes and glowing particles.
+    enum class GlowStyle : std::uint8_t
+    {
+        Original, ///< Preserve the apparent width of the title's glow when upscaling.
+        Sharp     ///< Keep the three taps at their native raster spacing.
+    };
+
     /// Two depth-tested emission layers, separable blur and temporal accumulation.
     class FOUNDRY_API SceneGlow
     {
@@ -17,6 +26,10 @@ namespace foundry::display
 
         /// Retire scene targets and temporal history together, preserving installed shaders.
         void Reset();
+
+        /// Change the emission filter between pictures on the recording thread.
+        /// @param requested New style. A change discards the previous style's history.
+        void SetStyle(GlowStyle requested) noexcept;
 
         /// Install the offline fragment programs before the first picture. Transfers ownership.
         /// @param blur Separable blur and accumulation.
@@ -80,7 +93,7 @@ namespace foundry::display
         graphics::FilterGraph graph;                                      ///< Compiled colour passes and their temporary storage.
         host::render::ShaderHandle vertex;                                ///< Borrowed full-screen triangle.
         host::render::ShaderHandle depthShader;                           ///< Borrowed depth resampling program.
-        host::render::ShaderHandle blurShader;                            ///< Three-tap filter.
+        host::render::ShaderHandle blurShader;                            ///< Separable emission and scene filter.
         host::render::ShaderHandle scaleShader;                           ///< Composite and screen blur.
         host::render::Format colorFormat = host::render::Format::Unknown; ///< Storage shared with the scene.
         host::render::Extent size;                                        ///< Scene resolution for this allocation.
@@ -90,6 +103,7 @@ namespace foundry::display
         host::render::TargetHandle history;                               ///< Last accumulated picture.
         bool resolved = false;                                            ///< History contains the current picture.
         bool fresh = true;                                                ///< Overwrite history on the next resolve.
+        GlowStyle style = GlowStyle::Original;                            ///< Retained across surface resets.
         bool wide = false;                                                ///< This picture includes the halo layer.
     };
 }
