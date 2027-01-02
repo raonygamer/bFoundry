@@ -17,17 +17,25 @@ vec3 SkinNormal()
 }
 
 // The title uses row offsets, three per joint. Its shader accumulates byte weights without renormalizing.
-vec3 SkinTransform(uint world, uint count, vec4 value)
+mat3x4 SkinMatrix(uint world, uint count)
 {
     uvec4 offsets = uvec4(skinJointRows.x & 65535u, skinJointRows.x >> 16u,
                           skinJointRows.y & 65535u, skinJointRows.y >> 16u);
-    vec3 result = vec3(0.0);
+    mat3x4 result = mat3x4(0.0);
     for (uint i = 0u; i < 4u; ++i)
     {
-        if (skinWeights[i] > 0.0 && offsets[i] < count * 3u)
-            result += skinWeights[i] * FoundryTransform(world + 1u + offsets[i] / 3u, value);
+        if (skinWeights[i] > 0.0 && offsets[i] + 2u < count * 3u)
+        {
+            uint row = (world + 1u) * 3u + offsets[i];
+            result += skinWeights[i] * mat3x4(foundryTransforms.Rows[row], foundryTransforms.Rows[row + 1u], foundryTransforms.Rows[row + 2u]);
+        }
     }
     return result;
+}
+
+vec3 SkinTransform(uint world, uint count, vec4 value)
+{
+    return value * SkinMatrix(world, count);
 }
 
 #endif

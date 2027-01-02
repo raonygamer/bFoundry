@@ -48,6 +48,13 @@ namespace foundry::display
     /// @return World-space irradiance polynomial for the fragment program.
     FOUNDRY_API SurfaceLighting SurfaceLight(const black::DrawMaterial& material, const black::DrawLighting* sample, const std::array<float, 4>& gain) noexcept;
 
+    /// Rotate the world polynomial into the weapon frame and fold the firing light into its coefficients.
+    /// @param light World-space diffuse lighting.
+    /// @param transform Weapon attachment in the active camera.
+    /// @param firing Whether BLACK is illuminating the viewmodel during a shot.
+    /// @return Local coefficients matching the program at USA 0x2A8FA8.
+    FOUNDRY_API SurfaceLighting WeaponLight(const SurfaceLighting& light, const black::DrawTransform& transform, bool firing) noexcept;
+
     /// Set depth writes, culling and blending for a new material.
     /// @param draw Reusable draw template.
     /// @param flags Material flags at offset one.

@@ -143,6 +143,9 @@ namespace black
     constinit decltype(SceneEffects::Draw) SceneEffects::Draw = { "SceneEffects::draw", Stdcall, { 0x00178C80, "51 53 8B 5C 24 0C 56 57 8D 83 A0 3E 05 00 E8 ? ? ? ? 8D BB 20 D0 02 00" } };
     constinit decltype(CameraBlur::Update) CameraBlur::Update = { "CameraBlur::update", Cdecl, { 0x00168A30, "55 8B EC 83 E4 F0 81 EC 80 00 00 00 0F 28 06 8B 0D ? ? ? ?" } };
     constinit decltype(CameraBlur::Draw) CameraBlur::Draw = { "CameraBlur::draw", Cdecl, { 0x00173C30, "55 8B EC 83 E4 F0 81 EC 44 02 00 00 53 56 57 8B F1 E8 ? ? ? ? F3 0F 10 05" } };
+    constinit decltype(EffectQuad::Initialize) EffectQuad::Initialize = { "EffectQuad::initialize", Cdecl, { 0x00161D00, "55 8B EC 83 E4 F0 83 EC 20 0F 57 C9 F3 0F 10 15 ? ? ? ? F3 0F 10 05 ? ? ? ? F3 0F 11 4E 08" } };
+    constinit decltype(EffectQuad::ReflectionName) EffectQuad::ReflectionName = { "EffectQuad::reflectionName", 0x0028FFE0 };
+    constinit decltype(EffectQuad::Illuminated) EffectQuad::Illuminated = { "EffectQuad::illuminated", 0x002F3C44 };
     constinit decltype(EffectQuad::Draw) EffectQuad::Draw = { "EffectQuad::draw", Cdecl, { 0x0016B1E0, "55 8B EC 83 E4 F0 81 EC 38 01 00 00 A1 ? ? ? ? 53 57 8B B8 90 D5 00 00" } };
     constinit decltype(SceneEffects::Current) SceneEffects::Current = { "SceneEffects::current", 0x002D1990 };
 
@@ -959,6 +962,9 @@ namespace black
             &SceneEffects::Draw,
             &CameraBlur::Update,
             &CameraBlur::Draw,
+            &EffectQuad::Initialize,
+            &EffectQuad::ReflectionName,
+            &EffectQuad::Illuminated,
             &EffectQuad::Draw,
             &SceneEffects::Current,
             &SceneEffects::Neutral,

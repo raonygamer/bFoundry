@@ -42,11 +42,44 @@ namespace foundry::display
         result.Linear = { First * l[3], First * l[1], First * l[2], (0.886227f * l[0] - 0.247705f * l[6]) / 128.f };
         result.Square = { Second * l[8], -Second * l[8], (0.743125f / 128.f) * l[6], 0.f };
         result.Cross = { 2.f * Second * l[4], 2.f * Second * l[5], 2.f * Second * l[7], 0.f };
-        // USA 0x16F353 always modulates characters. Rigid surfaces test the sample flag at 0x16EDE3.
-        const bool modulate = lighting.Modulate || material.Kind == 5;
+        // USA 0x16F353 and 0x16EFA3 always modulate skinned meshes. Rigid surfaces test the sample flag.
+        const bool modulate = lighting.Modulate || material.Kind == 5 || material.Kind == 7;
         for (std::size_t i = 0; i < lighting.Color.size(); ++i)
             result.Tint[i] = lighting.Color[i] * (0.5f * 0.003922f) * (modulate ? gain[i] : 1.f);
         result.Tint[3] = SurfaceCutoff(material.Flags);
+        return result;
+    }
+
+    SurfaceLighting WeaponLight(const SurfaceLighting& light, const black::DrawTransform& transform, bool firing) noexcept
+    {
+        SurfaceLighting result = {};
+        result.Tint = light.Tint;
+        const auto& axes = transform.Rows;
+        // Rotate the symmetric quadratic once per pose. Cross terms already contain both halves.
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            const auto& axis = axes[i];
+            const auto& next = axes[(i + 1) % 3];
+            for (std::size_t j = 0; j < 3; ++j)
+            {
+                const auto k = (j + 1) % 3;
+                result.Linear[i] += light.Linear[j] * axis[j];
+                result.Square[i] += axis[j] * (light.Square[j] * axis[j] + light.Cross[j] * axis[k]);
+                result.Cross[i] += 2.f * light.Square[j] * axis[j] * next[j] + light.Cross[j] * (axis[j] * next[k] + axis[k] * next[j]);
+            }
+        }
+        // USA 0x164250 substitutes 1 - x*x - y*y for z*z before skinning. A blended normal can be shorter than one.
+        result.Linear[3] = light.Linear[3] + result.Square[2];
+        result.Square[0] -= result.Square[2];
+        result.Square[1] -= result.Square[2];
+        result.Square[2] = 0.f;
+        if (firing)
+        {
+            // USA 0x16EFF0 through 0x16F026 raise X, Z and XZ in the local frame.
+            result.Linear[0] += 0.5f;
+            result.Linear[2] += 1.25f;
+            result.Cross[2] += 1.25f;
+        }
         return result;
     }
 

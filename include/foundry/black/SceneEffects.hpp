@@ -227,6 +227,13 @@ namespace black
         MuzzleFlash Flash;             ///< First-person firing state read at USA 0x16B1F9.
         foundry::Padding<4> UnknownCC; ///< Alignment before the tracer list.
 
+        /// Weapon effect setup during level load. USA 0x1685D4 passes the quad in ESI. AL is one at the plain return at 0x161E28.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<EffectQuad>>)>::Resolved Initialize;
+        /// Texture name shared by the two reflective programs at USA 0x1715CC and 0x171883.
+        FOUNDRY_API static GPointer<const char>::Resolved ReflectionName;
+        /// Lighting enabled around the viewmodel at USA 0x1EE976 and 0x1EEB26.
+        FOUNDRY_API static GPointer<const std::uint8_t>::Resolved Illuminated;
+
         /// USA 0x16B1E0 reads the effect from ESI and returns without stack arguments.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<EffectQuad>>)>::Resolved Draw;
     };

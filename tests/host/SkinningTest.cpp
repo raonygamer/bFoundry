@@ -59,6 +59,27 @@ namespace foundry::host::tests
             RUNNER_CHECK(std::abs(neutral.Tint[0] - 0.500055f) < 0.00001f && neutral.Tint[3] == 128.f / 255.f);
         });
 
+        /// USA 0x173279 during a Veblensk pistol shot. The frame is shared by both skin meshes.
+        const TestCase WeaponIrradiance("Weapon light reproduces the captured diffuse and muzzle coefficients", []
+        {
+            const black::DrawLighting sample = { { 80, 54, 19, 20, 27, 32, -30, 17, -21 }, { 239, 252, 255 }, 0 };
+            const auto world = display::SurfaceLight({ .Kind = 7 }, &sample, { 1.27f, 1.3f, 1.5f, 1.f });
+            black::DrawTransform pose = {};
+            pose.Rows[0] = { 0.3809252f, 0.f, 0.9246058f };
+            pose.Rows[1] = { 0.0242026f, 0.9996574f, -0.0099711f };
+            pose.Rows[2] = { -0.924289f, 0.0261761f, 0.3807947f };
+            pose.Rows[3] = { -72.4f, -2.24842f, 33.92f };
+            const auto light = display::WeaponLight(world, pose, true);
+            RUNNER_CHECK(std::abs(light.Tint[0] - 0.59522235f) < 0.00001f && std::abs(light.Tint[2] - 0.7500825f) < 0.00001f);
+            RUNNER_CHECK(std::abs(light.Linear[0] - 0.7013559f) < 0.00001f && std::abs(light.Linear[1] - 0.43392378f) < 0.00001f);
+            RUNNER_CHECK(std::abs(light.Linear[2] - 1.1713543f) < 0.00001f && std::abs(light.Linear[3] - 0.48425338f) < 0.00001f);
+            RUNNER_CHECK(std::abs(light.Square[0] - 0.00872234f) < 0.00001f && std::abs(light.Square[1] - 0.20019093f) < 0.00001f && light.Square[2] == 0.f);
+            RUNNER_CHECK(std::abs(light.Cross[0] - 0.27123564f) < 0.00001f && std::abs(light.Cross[1] + 0.07526563f) < 0.00001f && std::abs(light.Cross[2] - 1.1030545f) < 0.00001f);
+            const auto idle = display::WeaponLight(world, pose, false);
+            RUNNER_CHECK(std::abs(idle.Linear[0] - 0.2013559f) < 0.00001f && std::abs(idle.Linear[2] + 0.0786457f) < 0.00001f);
+            RUNNER_CHECK(std::abs(idle.Cross[2] + 0.1469455f) < 0.00001f);
+        });
+
         /// All material state must be replaced when a draw template changes owners.
         const TestCase SurfaceModes("Translucent surface state cannot leak into the next strip", []
         {
