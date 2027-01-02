@@ -17,6 +17,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/SceneScheduleTest.cpp
         tests/host/GroundCoverTest.cpp
         tests/host/MeshCacheTest.cpp
+        tests/host/MeshRendererTest.cpp
         tests/host/MixerTest.cpp
         tests/host/PresentationTest.cpp
         tests/host/RendererTest.cpp
@@ -33,4 +34,8 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/ParticleBatchTest.cpp
     INCLUDES tests/host
     LIBRARIES bFoundry::SDK SDL3::SDL3-shared
+)
+
+set_source_files_properties(tests/host/MeshRendererTest.cpp PROPERTIES
+    COMPILE_DEFINITIONS "FOUNDRY_TEST_SHADERS=\"${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders\""
 )

@@ -31,6 +31,13 @@ namespace foundry::display
             return bytes && address >= MemoryWatch::PhysicalWindow && std::uint64_t(address) + bytes <= MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize;
         }
 
+        /// @param kind Material selected by the sorted entry.
+        /// @return Whether this draw needs an animated palette.
+        bool Skinned(std::uint8_t kind) noexcept
+        {
+            return kind == 5 || kind == 7;
+        }
+
         /// Several meshes can use one skeleton and the same inverse binds.
         struct PoseKey
         {
@@ -203,89 +210,136 @@ namespace foundry::display
         }
 
         /// @param owner Provider of this view's instances.
-        /// @param layer Opaque or depth-ordered world geometry.
-        void PrepareWorld(graphics::Provider& owner, Layer& layer)
+        /// @param layer Destination list in submission order.
+        /// @param entry Rigid material and vertex stream.
+        /// @param identity Address of the transform or casing slot.
+        /// @param transform Resolve the pose only once per identity and frame.
+        /// @param frame Current frame of the recorder.
+        void PrepareRigid(graphics::Provider& owner, Layer& layer, const black::DrawEntry& entry, bjit::guest::Address identity, auto&& transform, std::uint64_t frame)
         {
-            const auto frame = Recorder.GetFrameIndex();
-            const auto prepare = [&](const black::DrawEntry& entry, bjit::guest::Address identity, auto&& transform)
+            if (!entry.Mesh || !entry.Material)
+                return;
+            const auto& mesh = *entry.Mesh;
+            const auto kind = entry.Material->Kind;
+            auto* draw = RigidProgram(kind);
+            if (!draw || !draw->Pipeline.VertexShader || !draw->Pipeline.FragmentShader || mesh.Stride != draw->Pipeline.Bindings[0].Stride ||
+                mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
+                return;
+            render::TextureBinding base;
+            render::TextureBinding light;
+            if (kind == 10)
             {
-                if (!entry.Mesh || !entry.Material)
+                if (!entry.Parameters)
                     return;
-                const auto& mesh = *entry.Mesh;
-                const auto kind = entry.Material->Kind;
-                auto* draw = RigidProgram(kind);
-                if (!draw || !draw->Pipeline.VertexShader || !draw->Pipeline.FragmentShader || mesh.Stride != draw->Pipeline.Bindings[0].Stride ||
-                    mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
-                    return;
-                render::TextureBinding base;
-                render::TextureBinding light;
-                if (kind == 10)
-                {
-                    if (!entry.Parameters)
-                        return;
-                }
-                else if (kind == 1 || kind == 8)
-                {
-                    const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
-                    base = Images.Bind(material.Base);
-                    light = Images.Bind(material.Light);
-                    if (!light.Texture)
-                        return;
-                }
-                else
-                {
-                    const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
-                    base = kind == 0 || kind == 15 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
-                }
-                if (kind != 10 && !base.Texture)
-                    return;
-                auto& rigid = layer.Transforms[identity];
-                if (!rigid.Object.Generation || rigid.Frame != frame)
-                {
-                    const graphics::Pose pose = { transform(), {} };
-                    if (!rigid.Object.Generation)
-                    {
-                        const auto object = owner.Spawn(pose);
-                        if (!object)
-                            return;
-                        rigid.Object = *object;
-                    }
-                    else if (!owner.Update(rigid.Object, pose))
-                        return;
-                    rigid.Frame = frame;
-                }
-                Pending.push_back({ *draw, entry, base, rigid.Object, light });
-            };
-            if (layer.ID == graphics::Casings)
+            }
+            else if (kind == 1 || kind == 8)
             {
-                for (const auto& item : Cases)
-                    prepare(item.Entry, item.Slot, [&]
-                    {
-                        return item.Pose;
-                    });
+                const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
+                base = Images.Bind(material.Base);
+                light = Images.Bind(material.Light);
+                if (!light.Texture)
+                    return;
             }
             else
             {
-                for (std::size_t i = 0; i < Entries.size(); ++i)
-                {
-                    const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
-                    if (index >= Entries.size() || !Entries[index].Transform)
-                        continue;
-                    const auto& entry = Entries[index];
-                    prepare(entry, entry.Transform.GetAddress(), [&]
-                    {
-                        return SceneTransform(*entry.Transform);
-                    });
-                }
+                const auto& material = *reinterpret_cast<const black::SurfaceMaterial*>(entry.Material.Get());
+                base = kind == 0 || kind == 15 ? Images.Bind(material.Base) : Images.Bind(material.Base, material.Header.Palette);
             }
-            std::erase_if(layer.Transforms, [&](const auto& item)
+            if (kind != 10 && !base.Texture)
+                return;
+            auto& rigid = layer.Transforms[identity];
+            if (!rigid.Object.Generation || rigid.Frame != frame)
             {
-                if (item.second.Object.Generation && item.second.Frame == frame)
-                    return false;
-                if (item.second.Object.Generation)
-                    static_cast<void>(owner.Destroy(item.second.Object));
-                return true;
+                const graphics::Pose pose = { transform(), {} };
+                if (!rigid.Object.Generation)
+                {
+                    const auto object = owner.Spawn(pose);
+                    if (!object)
+                        return;
+                    rigid.Object = *object;
+                }
+                else if (!owner.Update(rigid.Object, pose))
+                    return;
+                rigid.Frame = frame;
+            }
+            Pending.push_back({ *draw, entry, base, rigid.Object, light });
+        }
+
+        /// @param owner Provider of this view's instances.
+        /// @param layer Destination list in submission order.
+        /// @param entry Animated material and joint bindings.
+        /// @param used Number of live palettes at the start of the actor array.
+        void PrepareSkin(graphics::Provider& owner, Layer& layer, const black::DrawEntry& entry, std::size_t& used)
+        {
+            const auto kind = entry.Material->Kind;
+            auto& draw = kind == 5 ? Programs.Meshes.Character : Programs.WeaponDraw;
+            if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
+                return;
+            const auto& mesh = *entry.Mesh;
+            if (mesh.Stride != sizeof(black::SkinVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
+                return;
+            const auto& material = *reinterpret_cast<const black::SkinMaterial*>(entry.Material.Get());
+            if (material.Joints <= 0)
+                return;
+            const auto base = Images.Bind(material.Base);
+            if (!base.Texture)
+                return;
+            const auto count = static_cast<std::size_t>(material.Joints);
+            const auto skeleton = material.Skeleton.GetAddress();
+            const PoseKey key = { material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
+            const auto active = std::span(layer.Actors).first(used);
+            const auto samePose = [&](const auto& actor)
+            {
+                return actor.Key == key && actor.Skeleton == skeleton;
+            };
+            if (const auto it = std::ranges::find_if(active, samePose); it != active.end())
+            {
+                Pending.push_back({ draw, entry, base, it->Object });
+                return;
+            }
+            if (!Physical(skeleton, sizeof(black::DrawTransform)) || !Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
+                return;
+            const std::span remap(material.Remap.Get(), count);
+            const auto [low, high] = std::ranges::minmax(remap, {}, [](auto word)
+            {
+                return static_cast<std::int32_t>(word);
             });
+            const auto first = static_cast<std::int32_t>(low);
+            const auto last = static_cast<std::int32_t>(high);
+            constexpr std::int64_t Stride = sizeof(black::DrawTransform);
+            const auto begin = std::int64_t(skeleton) + first * Stride;
+            const auto end = std::int64_t(skeleton) + (std::int64_t(last) + 1) * Stride;
+            if (begin < MemoryWatch::PhysicalWindow || end > MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize)
+                return;
+            const auto* matrices = bjit::guest::ToPointer<const black::DrawTransform>(static_cast<bjit::guest::Address>(begin));
+            const auto bones = static_cast<std::size_t>((end - begin) / Stride);
+            const auto palette = std::span(Matrices).first(count);
+            if (!BuildSkinPalette({ matrices, bones }, first, remap, { material.InverseBind.Get(), count }, palette))
+                return;
+            const graphics::Pose pose = { Local ? graphics::Affine{} : SceneTransform(*entry.Transform), palette };
+            // A change of draw order must not transfer one character's history to another.
+            const auto remaining = std::span(layer.Actors).subspan(used);
+            const auto existing = std::ranges::find(remaining, key, &Actor::Key);
+            if (existing == remaining.end())
+            {
+                layer.Actors.emplace_back();
+                std::swap(layer.Actors[used], layer.Actors.back());
+            }
+            else
+                std::swap(layer.Actors[used], *existing);
+            auto& actor = layer.Actors[used];
+            if (!actor.Object.Generation)
+            {
+                const auto spawned = owner.Spawn(pose);
+                if (!spawned)
+                    return;
+                actor = { key, skeleton, *spawned };
+            }
+            else if (!owner.Update(actor.Object, pose))
+                return;
+            actor.Skeleton = skeleton;
+            ++used;
+            Pending.push_back({ draw, entry, base, actor.Object });
         }
 
         /// @param frame Admitted picture index.
@@ -312,8 +366,9 @@ namespace foundry::display
             }
             Local = layer.ID == graphics::Viewmodel && !Entries.empty() && Entries.front().Transform && std::ranges::all_of(Entries, [&](const auto& entry)
             {
-                return entry.Transform.GetAddress() == Entries.front().Transform.GetAddress();
+                return entry.Material && Skinned(entry.Material->Kind) && entry.Transform.GetAddress() == Entries.front().Transform.GetAddress();
             });
+            // Rigid materials evaluate world-space lighting with their own object matrix.
             if (Local)
                 view = view.RelativeTo(SceneTransform(*Entries.front().Transform));
             Illuminated = illuminated;
@@ -404,12 +459,17 @@ namespace foundry::display
         if (!data.Active || data.Active->ID.Value != view.ID)
             return;
         auto& layer = *data.Active;
-        if (layer.ID != graphics::Characters && layer.ID != graphics::Viewmodel)
-        {
-            data.PrepareWorld(owner, layer);
-            return;
-        }
+        const auto frame = data.Recorder.GetFrameIndex();
         std::size_t used = 0;
+        if (layer.ID == graphics::Casings)
+            for (const auto& item : data.Cases)
+                data.PrepareRigid(owner, layer, item.Entry, item.Slot, [&]
+                {
+                    return item.Pose;
+                }, frame);
+
+        // The first-person list can interleave a rigid attachment with animated parts.
+        // Keep title sort order and dispatch by material on every list.
         for (std::size_t i = 0; i < data.Entries.size(); ++i)
         {
             const auto index = layer.Order.empty() ? i : static_cast<std::size_t>(layer.Order[i].Index);
@@ -418,78 +478,22 @@ namespace foundry::display
             const auto& entry = data.Entries[index];
             if (!entry.Mesh || !entry.Transform || !entry.Material)
                 continue;
-            const auto kind = entry.Material->Kind;
-            if (kind != 5 && kind != 7)
-                continue;
-            auto& draw = kind == 5 ? data.Programs.Meshes.Character : data.Programs.WeaponDraw;
-            if (!draw.Pipeline.VertexShader || !draw.Pipeline.FragmentShader)
-                continue;
-            const auto& mesh = *entry.Mesh;
-            if (mesh.Stride != sizeof(black::SkinVertex) || mesh.Count <= 0 || !Physical(mesh.Strips.GetAddress(), sizeof(black::DrawStrip) * mesh.Count))
-                continue;
-            const auto& material = *reinterpret_cast<const black::SkinMaterial*>(entry.Material.Get());
-            if (material.Joints <= 0)
-                continue;
-            const auto base = data.Images.Bind(material.Base);
-            if (!base.Texture)
-                continue;
-            const auto count = static_cast<std::size_t>(material.Joints);
-            const auto skeleton = material.Skeleton.GetAddress();
-            const PoseKey key = { material.Remap.GetAddress(), material.InverseBind.GetAddress(), entry.Transform.GetAddress(), count };
-            const auto active = std::span(layer.Actors).first(used);
-            const auto samePose = [&](const auto& actor)
-            {
-                return actor.Key == key && actor.Skeleton == skeleton;
-            };
-            if (const auto it = std::ranges::find_if(active, samePose); it != active.end())
-            {
-                data.Pending.push_back({ draw, entry, base, it->Object });
-                continue;
-            }
-            if (!Physical(skeleton, sizeof(black::DrawTransform)) || !Physical(key.Remap, count * sizeof(std::uint32_t)) || !Physical(key.Bind, count * sizeof(black::DrawTransform)))
-                continue;
-            const std::span remap(material.Remap.Get(), count);
-            const auto [low, high] = std::ranges::minmax(remap, {}, [](auto word)
-            {
-                return static_cast<std::int32_t>(word);
-            });
-            const auto first = static_cast<std::int32_t>(low);
-            const auto last = static_cast<std::int32_t>(high);
-            constexpr std::int64_t Stride = sizeof(black::DrawTransform);
-            const auto begin = std::int64_t(skeleton) + first * Stride;
-            const auto end = std::int64_t(skeleton) + (std::int64_t(last) + 1) * Stride;
-            if (begin < MemoryWatch::PhysicalWindow || end > MemoryWatch::PhysicalWindow + MemoryWatch::PhysicalSize)
-                continue;
-            const auto* matrices = bjit::guest::ToPointer<const black::DrawTransform>(static_cast<bjit::guest::Address>(begin));
-            const auto bones = static_cast<std::size_t>((end - begin) / Stride);
-            const auto palette = std::span(data.Matrices).first(count);
-            if (!BuildSkinPalette({ matrices, bones }, first, remap, { material.InverseBind.Get(), count }, palette))
-                continue;
-            const graphics::Pose pose = { data.Local ? graphics::Affine{} : SceneTransform(*entry.Transform), palette };
-            // A change of draw order must not transfer one character's history to another.
-            const auto remaining = std::span(layer.Actors).subspan(used);
-            const auto existing = std::ranges::find(remaining, key, &Actor::Key);
-            if (existing == remaining.end())
-            {
-                layer.Actors.emplace_back();
-                std::swap(layer.Actors[used], layer.Actors.back());
-            }
+            if (Skinned(entry.Material->Kind))
+                data.PrepareSkin(owner, layer, entry, used);
             else
-                std::swap(layer.Actors[used], *existing);
-            auto& actor = layer.Actors[used];
-            if (!actor.Object.Generation)
-            {
-                const auto spawned = owner.Spawn(pose);
-                if (!spawned)
-                    continue;
-                actor = { key, skeleton, *spawned };
-            }
-            else if (!owner.Update(actor.Object, pose))
-                continue;
-            actor.Skeleton = skeleton;
-            ++used;
-            data.Pending.push_back({ draw, entry, base, actor.Object });
+                data.PrepareRigid(owner, layer, entry, entry.Transform.GetAddress(), [&]
+                {
+                    return SceneTransform(*entry.Transform);
+                }, frame);
         }
+        std::erase_if(layer.Transforms, [&](const auto& item)
+        {
+            if (item.second.Object.Generation && item.second.Frame == frame)
+                return false;
+            if (item.second.Object.Generation)
+                static_cast<void>(owner.Destroy(item.second.Object));
+            return true;
+        });
         while (layer.Actors.size() > used)
         {
             static_cast<void>(owner.Destroy(layer.Actors.back().Object));
@@ -617,7 +621,7 @@ namespace foundry::display
             else if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
                 Logger::Info("graphics: {} submitted {} strips in {} mesh submissions ({} meshes, {} transforms)", layer.ID == graphics::World ? "opaque world" : "translucent world", submitted, batches, data.Pending.size(), layer.Transforms.size());
             else
-                Logger::Info("graphics: {} scene submitted {} strips (distinct palettes = {})", layer.ID == graphics::Characters ? "character" : "first-person", submitted, layer.Actors.size());
+                Logger::Info("graphics: {} scene submitted {} strips ({} meshes, {} rigid transforms, {} distinct palettes)", layer.ID == graphics::Characters ? "character" : "first-person", submitted, batches, layer.Transforms.size(), layer.Actors.size());
             layer.Reported = true;
         }
     }
