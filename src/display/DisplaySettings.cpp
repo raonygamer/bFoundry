@@ -3,7 +3,6 @@
 #include <foundry/Runner.hpp>
 #include <foundry/display/GameBrightness.hpp>
 #include <foundry/host/d3d/Direct3D.hpp>
-#include <foundry/host/nv2a/GPU.hpp>
 #include <foundry/host/platform/Window.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/Renderer.hpp>
@@ -73,8 +72,6 @@ namespace foundry::display
             const auto& host = GetHost();
             if (auto* surface = host.Direct3D ? host.Direct3D->GetFrameSurface() : nullptr)
                 surface->SetDeepColor(enabled);
-            else if (host.GPU)
-                host.GPU->SetDeepColor(enabled);
         }
 
         /// Persisted strings in foundry::host::WindowMode order.

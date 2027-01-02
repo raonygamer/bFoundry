@@ -1138,7 +1138,7 @@ namespace foundry::ui::debug
                 {
                     AddRow(list, "INSTRUCTION DEBUGGER", [this]
                     {
-                        noticeText = "Start with --debugger --gpu-threads=2 to pause and step.";
+                        noticeText = "Start with --debugger --gpu-threads=1 to pause and step.";
                         return Outcome::Refused;
                     }, []
                     {

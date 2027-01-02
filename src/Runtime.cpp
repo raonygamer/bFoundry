@@ -44,7 +44,7 @@
 #include <bjit/hook/Manager.hpp>
 
 #include <foundry/host/Presentation.hpp>
-#include <foundry/host/nv2a/GPUThread.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <functional>
 #include <memory>
@@ -107,7 +107,7 @@ namespace foundry
         if (sceneRenderer)
             features.GetInterface().GetCanvas().SetNativeImages(sceneRenderer->GetImages());
         imports.SetAssets(own / "assets");
-        if (session.Window && session.Renderer && session.Options.GPUThreads == 2 && session.Runner.Machine->GetDebugger())
+        if (session.Window && session.Renderer && session.Renderer->HasDirectOutput() && session.Runner.Machine->GetDebugger())
         {
             if (auto face = text::NativeFont::Load(own / "assets" / "fonts" / "JetBrainsMono-Regular.ttf"))
             {
@@ -207,10 +207,9 @@ namespace foundry
 
     Runtime::~Runtime()
     {
-        // Title threads have stopped, but queued draws can still read from
-        // guest pages owned by the mission tools and loaded mods.
-        if (auto* reader = GetHost().GPUThread)
-            reader->Finish();
+        // Drain recorded callbacks before the mods and their observers are destroyed.
+        if (auto* renderer = GetHost().Renderer)
+            renderer->Finish();
     }
 
     void Runtime::DismissInstructionPanel()

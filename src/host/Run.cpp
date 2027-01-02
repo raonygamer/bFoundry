@@ -11,11 +11,8 @@
 #include <foundry/host/d3d/Direct3D.hpp>
 #include <foundry/host/dsound/DirectSound.hpp>
 #include <foundry/host/game/Revision.hpp>
-#include <foundry/host/nv2a/GPU.hpp>
-#include <foundry/host/nv2a/GPUThread.hpp>
 #include <foundry/host/platform/AudioOutput.hpp>
 #include <foundry/host/platform/Gamepads.hpp>
-#include <foundry/host/platform/Paths.hpp>
 #include <foundry/host/platform/Window.hpp>
 #include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/RendererFactory.hpp>
@@ -94,11 +91,11 @@ namespace foundry::host
     {
         /// Load presentation modules once, before the title can record its first frame.
         /// @param renderer Device owning the modules for this session.
-        /// @param surface Native scene receiving canvas draws, if active.
+        /// @param surface Frame surface receiving scene and canvas draws.
         /// @param shaders Runtime package shader directory.
         /// @param debugging Whether the debugger can draw independently while the title is stopped.
         /// @return False if a required module could not be loaded.
-        bool InstallOutputShaders(render::Renderer& renderer, render::FrameSurface* surface, const runner::package::Path& shaders, bool debugging)
+        bool InstallOutputShaders(render::Renderer& renderer, render::FrameSurface& surface, const runner::package::Path& shaders, bool debugging)
         {
             using render::ShaderStage;
             const auto display = graphics::LoadShader(renderer, ShaderStage::Vertex, shaders / "Display.vert.spv");
@@ -109,17 +106,14 @@ namespace foundry::host
                 return false;
             }
             renderer.SetColourFilter(display, filter);
-            if (surface)
+            const auto depth = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "ScaleDepth.frag.spv");
+            if (!depth)
             {
-                const auto depth = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "ScaleDepth.frag.spv");
-                if (!depth)
-                {
-                    runner::LogLine("graphics: missing depth resampling shader");
-                    return false;
-                }
-                surface->SetDepthShader(depth);
-                surface->SetFilterVertex(display);
+                runner::LogLine("graphics: missing depth resampling shader");
+                return false;
             }
+            surface.SetDepthShader(depth);
+            surface.SetFilterVertex(display);
             if (renderer.GetCapabilities().HDROutput)
             {
                 const auto encoder = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "HDR10.frag.spv");
@@ -128,20 +122,16 @@ namespace foundry::host
                 else
                     runner::LogLine("graphics: HDR10 shader unavailable, using SDR");
             }
-            if (surface || debugging)
+            const auto vertex = graphics::LoadShader(renderer, ShaderStage::Vertex, shaders / "Overlay.vert.spv");
+            const auto fragment = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "Overlay.frag.spv");
+            if (!vertex || !fragment)
             {
-                const auto vertex = graphics::LoadShader(renderer, ShaderStage::Vertex, shaders / "Overlay.vert.spv");
-                const auto fragment = graphics::LoadShader(renderer, ShaderStage::Fragment, shaders / "Overlay.frag.spv");
-                if (!vertex || !fragment)
-                {
-                    runner::LogLine("graphics: missing overlay shaders");
-                    return false;
-                }
-                if (surface)
-                    surface->SetImageShaders(vertex, fragment);
-                if (debugging)
-                    renderer.SetDirectShaders(vertex, fragment);
+                runner::LogLine("graphics: missing overlay shaders");
+                return false;
             }
+            surface.SetImageShaders(vertex, fragment);
+            if (debugging)
+                renderer.SetDirectShaders(vertex, fragment);
             return true;
         }
     }
@@ -170,32 +160,17 @@ namespace foundry::host
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = options.Headless ? nullptr : platform::Window::Create("bRunner", { 1280, 960 });
         session.Window = window.get();
-        const bool threaded = options.GPUThreads >= (options.NativeRenderer ? 1u : 2u);
+        const bool threaded = !options.Headless && options.GPUThreads != 0;
         if (options.Headless)
             runner::LogLine("headless: null renderer, silent mixer, no local input devices");
         const auto renderer = options.Headless ? std::make_unique<render::Renderer>(render::CreateNullBackend(), false)
                                                : render::CreateRenderer(window.get(), paced, threaded);
         session.Renderer = renderer.get();
-        // Choose one owner for every frame before initializing any XDK bindings. The recorder
-        // outlives the title, its graphics producers and their last queued resources.
-        std::unique_ptr<render::FrameSurface> surface;
-        std::unique_ptr<nv2a::GPU> gpu;
-        std::unique_ptr<nv2a::GPUThread> gpuThread;
-        if (options.NativeRenderer)
-        {
-            runner::LogLine("graphics: native renderer, {} playback", threaded ? "threaded" : "synchronous");
-            surface = std::make_unique<render::FrameSurface>(*renderer);
-        }
-        else
-        {
-            runner::LogLine("graphics: NV2A, {} graphics threads", options.GPUThreads);
-            gpu = std::make_unique<nv2a::GPU>(*renderer, platform::GetCacheDirectory());
-            gpuThread = std::make_unique<nv2a::GPUThread>(*gpu, options.GPUThreads >= 1);
-            session.GPU = gpu.get();
-            session.GPUThread = gpuThread.get();
-        }
+        // The recorder outlives the surface, the title and all registered producers.
+        render::FrameSurface surface(*renderer);
+        runner::LogLine("graphics: native renderer, {} playback", threaded ? "threaded" : "synchronous");
         if (renderer->GetCapabilities().Backend != render::BackendKind::Null &&
-            !InstallOutputShaders(*renderer, surface.get(), startup.Package.Directory / "assets" / "shaders", machine.GetDebugger() != nullptr))
+            !InstallOutputShaders(*renderer, surface, startup.Package.Directory / "assets" / "shaders", machine.GetDebugger() != nullptr))
         {
             return EXIT_FAILURE;
         }
@@ -217,15 +192,7 @@ namespace foundry::host
         {
             window->SetPictureAspect(displayAspect);
         }
-        // Once the kernel has laid out the console's memory. Untracked, textures are
-        // checked by their contents and vertices streamed, as hosts without tracking do.
-        if (gpu && options.WriteTracking)
-        {
-            gpu->WatchWrites(machine);
-        }
-        // Declared after the kernel, so that it stops the title before the kernel goes.
-        const auto output = surface ? d3d::Output(*surface) : d3d::Output(*gpuThread);
-        d3d::Direct3D direct3D(machine, kernel, output, paced);
+        d3d::Direct3D direct3D(machine, kernel, d3d::Output(surface), paced);
         session.Direct3D = &direct3D;
         dsound::DirectSound directSound(machine, kernel, mixer);
         session.DirectSound = &directSound;
@@ -235,7 +202,7 @@ namespace foundry::host
         session.Input = &input;
         SoundControl sound(mixer, *audio, kernel);
         session.Sound = &sound;
-        PresentationControl presentation(machine, window.get(), *renderer, gpu.get(), *audio, direct3D, !paced, options.Headless);
+        PresentationControl presentation(machine, window.get(), *renderer, nullptr, *audio, direct3D, !paced, options.Headless);
         session.Presentation = &presentation;
         // Mods and callbacks stop while the services they borrow are still alive.
         Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest), options.Cheats);

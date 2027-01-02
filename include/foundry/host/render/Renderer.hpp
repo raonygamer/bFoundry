@@ -329,6 +329,12 @@ namespace foundry::host::render
         /// @note Requires a dedicated playback thread. Call from the recording thread at startup.
         void SetDirectShaders(ShaderHandle vertex, ShaderHandle fragment);
 
+        /// @return Whether a dedicated playback thread can draw independently of a paused title.
+        bool HasDirectOutput() const noexcept
+        {
+            return bool(direct);
+        }
+
         /// Replaces the current display with an owned host picture, or clears the override.
         ///
         /// @param picture Complete picture, null to return to the title at its next present.

@@ -439,7 +439,11 @@ namespace foundry::host::tests
             render::Renderer renderer(render::CreateNullBackend(), true);
             Borders borders;
             renderer.AddObserver(borders);
+            render::Renderer synchronous(render::CreateNullBackend(), false);
+            synchronous.SetDirectShaders(render::ShaderHandle{ 1 }, render::ShaderHandle{ 2 });
+            RUNNER_CHECK(!synchronous.HasDirectOutput() && !renderer.HasDirectOutput());
             renderer.SetDirectShaders(render::ShaderHandle{ 1 }, render::ShaderHandle{ 2 });
+            RUNNER_CHECK(renderer.HasDirectOutput());
             const auto target = renderer.CreateTarget({ .Size = { 64, 64 }, .PixelFormat = render::Format::BGRA8 });
             renderer.BeginPass(target, {}, { 64, 64 }, true);
             renderer.Finish();

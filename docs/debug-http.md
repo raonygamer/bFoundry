@@ -8,7 +8,7 @@ Use a fresh random token for each session. In a shell at the bRunner checkout, s
 
 ```sh
 export BRUNNER_DEBUG_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-out/build/linux-release/bin/brunner.sh --debugger --gpu-threads=2 --debug-http=8765 --debug-write &
+out/build/linux-release/bin/brunner.sh --debugger --gpu-threads=1 --debug-http=8765 --debug-write &
 python3 tools/debug-client.py --port 8765 status
 ```
 

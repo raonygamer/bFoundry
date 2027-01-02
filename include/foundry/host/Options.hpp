@@ -20,7 +20,7 @@ namespace foundry::host
         bool DebugWrite = false;      ///< Allow authenticated debug clients to change state.
         bool Headless = false;        ///< Run without display, GPU, physical controllers or audio devices.
         std::uint16_t DebugHTTP = 0;  ///< Local debug server port, zero to disable.
-        std::uint32_t GPUThreads = 2; ///< Dedicated graphics threads, from zero to two.
+        std::uint32_t GPUThreads = 1; ///< Worker budget. Zero requests synchronous playback.
 
         /// @param arguments Options delegated to this runtime by bRunner.
         /// @return Validated options or a command-line error.
@@ -33,8 +33,7 @@ namespace foundry::host
     /// Launch choices that need not live in the shared host context.
     struct FOUNDRY_API LaunchOptions : Options
     {
-        bool NativeRenderer = false; ///< Use the experimental native scene instead of GPU method decoding.
-        bool Cheats = false;         ///< Allow the F7 workspace when no mod restricts it.
+        bool Cheats = false; ///< Allow the F7 workspace when no mod restricts it.
 
         /// @param arguments Runtime flags passed by bRunner.
         /// @return Host and launch options, or the first invalid argument.
