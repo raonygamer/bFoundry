@@ -146,7 +146,9 @@ namespace black
     /// The camera the display draws the world through (Display::Camera).
     struct GameCamera
     {
-        Padding<0x58> Unknown0;         ///< Unmapped bytes before Render.
+        Padding<0x50> Unknown0;         ///< Before the effect distance multiplier.
+        float DistanceScale;            ///< Multiplies the decal range at USA 0x15AD9D.
+        Padding<4> Unknown54;           ///< Before Render.
         GPointer<RenderCamera> Render;  ///< Renderer object supplying the camera transform.
         Padding<0x68 - 0x5C> Unknown5C; ///< Unmapped bytes before Target.
         /// The view it looks through: the player's camera's while the player plays.
@@ -166,7 +168,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(GameCamera, Render) == 0x58 && offsetof(GameCamera, Target) == 0x68);
+    static_assert(offsetof(GameCamera, DistanceScale) == 0x50 && offsetof(GameCamera, Render) == 0x58 && offsetof(GameCamera, Target) == 0x68);
 
     /// Display camera data shared by title visibility, projection and drawing.
     /// @note USA 0x16F770 selects a GameCamera in EDX and writes the view at Display + 0xCF00 in EBX.

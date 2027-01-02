@@ -27,6 +27,9 @@ namespace foundry::graphics
     /// Projected contact shadows before ground cover.
     inline constexpr Identifier ContactShadows = Identifier("foundry:contact_shadows");
 
+    /// Impact marks on world geometry, rigid props and individual components.
+    inline constexpr Identifier Decals = Identifier("foundry:decals");
+
     /// Additive spark trails in the scene camera.
     inline constexpr Identifier Sparks = Identifier("foundry:sparks");
 

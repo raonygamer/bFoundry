@@ -20,6 +20,7 @@
 #include <foundry/black/CharacterModels.hpp>
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Container.hpp>
+#include <foundry/black/DecalList.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Draw2D.hpp>
 #include <foundry/black/FrontEnd.hpp>
@@ -301,6 +302,13 @@ namespace black
     constinit decltype(PhysicsSystem::RemoveCharacter) PhysicsSystem::RemoveCharacter = { "PhysicsSystem::removeCharacter", Stdcall, { 0x000DBBE0, "55 8B 6C 24 08 57 33 FF 8D 83 20 23 00 00 8B FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
+    constinit decltype(DecalList::Initialize) DecalList::Initialize = { "DecalList::initialize", Cdecl, { 0x00164850, "55 8B EC 83 E4 F0 83 EC 18 F3 0F 10 05 ? ? ? ? 56 F3 0F 11 44 24 0C" } };
+    constinit decltype(DecalList::TextureName) DecalList::TextureName = { "DecalList::textureName", 0x0028FFD4 };
+    constinit decltype(DecalList::Atlas) DecalList::Atlas = { "DecalList::atlas", 0x002D80E0 };
+    constinit decltype(DecalList::Begin) DecalList::Begin = { "DecalList::begin", Cdecl, { 0x0015AC90, "55 8B EC 83 E4 F8 83 EC 0C A1 ? ? ? ? 85 C0 F3 0F 10 05 ? ? ? ? 56" } };
+    constinit decltype(DecalList::World) DecalList::World = { "DecalList::world", Cdecl, { 0x0016C510, "53 56 8B F7 BB 08 00 00 00 8D A4 24 00 00 00 00 8A 46 0D 84 C0 74 1C 66" } };
+    constinit decltype(DecalList::Props) DecalList::Props = { "DecalList::props", Cdecl, { 0x0016C4C0, "53 56 8D B7 88 00 00 00 BB 0C 00 00 00 8D 49 00 8A 46 05 84 C0" } };
+    constinit decltype(DecalList::Parts) DecalList::Parts = { "DecalList::parts", Cdecl, { 0x0016C440, "53 55 56 8D B7 48 01 00 00 BB 08 00 00 00 8B FF 8A 46 05 84 C0" } };
     constinit decltype(ShadowList::Draw) ShadowList::Draw = { "ShadowList::draw", Stdcall, { 0x001700B0, "55 8B EC 83 E4 F0 81 EC 44 01 00 00 A1 ? ? ? ? 8B 88 90 D5 00 00 53 56 57 51" } };
     constinit decltype(ShadowList::Visit) ShadowList::Visit = { "ShadowList::visit", Cdecl, { 0x0016C5E0, "55 8B EC 83 E4 F0 81 EC E8 00 00 00 8B 45 08 F3 0F 10 05 ? ? ? ? 0F 2F 40 14" } };
     constinit decltype(ShadowList::Query) ShadowList::Query = { "ShadowList::query", Stdcall, { 0x000D2260, "55 8B EC 83 E4 F0 81 EC 54 02 00 00 53 8B 5D 08 56 8B 75 0C 57 8B C6 8B CB" } };
@@ -1096,6 +1104,13 @@ namespace black
             &CameraState::Select,
             &Camera::Current,
             &FogSettings::Apply,
+            &DecalList::Initialize,
+            &DecalList::TextureName,
+            &DecalList::Atlas,
+            &DecalList::Begin,
+            &DecalList::World,
+            &DecalList::Props,
+            &DecalList::Parts,
             &ShadowList::Draw,
             &ShadowList::Visit,
             &ShadowList::Query,

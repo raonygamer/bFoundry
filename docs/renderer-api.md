@@ -36,6 +36,16 @@ In two USA Veblensk frames with an ABI 78 mod drawing in all eight views, the cu
 
 An offscreen Vulkan test compared a static receiver triangle with a plane covering the same footprint. Both playback modes produced the same 524,288 covered pixels at 2048 × 1024, including the expected half-opacity response on a half-alpha test mask. A second, occluded shadow left those pixels unchanged. A visual comparison against a moving in-game receiver remains open.
 
+### Impact decals
+
+Subscribe to `graphics::Decals` for the impact pass after ground cover. [DecalBatch](../src/display/DecalBatch.cpp) keeps the 3,456 original 32-byte records in a 108 KiB vertex storage buffer. The eight world rings share a transform. Twelve rigid and eight component rings select current attachment poses through their base vertex. Each range draws instances of the same six indices. A changed ring uploads the interval between its first and last edits. Changes remain pending across skipped frames. Moving a prop updates the uniform block alone.
+
+The [vertex shader](../assets/shaders/Decal.vert) tests range and facing in the receiver's local frame before constructing a tangent quad and selecting a cell of the four by eight atlas. The [fragment shader](../assets/shaders/Decal.frag) combines the texture, tint and scene fog. The depth offset and blend state are local to the draw. USA 0x164850 now resolves the atlas without filling temporary vertices. The hooks at 0x15AC90, 0x16C510, 0x16C4C0 and 0x16C440 gather one ordered batch for the shared view.
+
+In two Veblensk frames with a mod drawing in nine views, the cursor stayed fixed from 0x1EE836 through 0x1EEAFB. The previous capture advanced 1,284 bytes across setup and decal submission. The new full frame advanced 13,612 bytes with the first remaining writes inside the effects pass. The other intervals vary between frames.
+
+An offscreen comparison replayed seven captured world marks against the original 28 vertices using the same diagnostic projection, test atlas and fragment shader. All 3,594 covered pixels matched in both Vulkan playback modes. The host tests exercise attachment changes and ring edits. A visual comparison of moving components with stock gameplay remains open.
+
 ### Sky
 
 Subscribe to `graphics::Sky` for the camera background. [SkyDome](../src/display/SkyDome.cpp) records one draw before world geometry. The [vertex shader](../assets/shaders/Sky.vert) generates 32 sectors from one 84-byte index buffer and removes camera translation. The [fragment shader](../assets/shaders/Sky.frag) samples the gradient and the selected cylindrical or planar cloud layer directly. The title's middle band pass only writes intermediate alpha. Cloud alpha controls the final RGB mix, so the native shader needs just the two colour columns of the gradient.

@@ -10,6 +10,7 @@
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
 #include <foundry/display/ContactShadows.hpp>
+#include <foundry/display/DecalBatch.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
@@ -232,6 +233,10 @@ namespace foundry::display
         render::DrawCall Shadows;                                                       ///< Shared contact projection pipeline.
         bool ShadowsReported = false;                                                   ///< First nonempty batch logged.
         bool ShadowsFailed = false;                                                     ///< First unavailable shadow pass logged.
+        DecalBatch Impacts;                                                             ///< Resident impact records and current prop transforms.
+        render::DrawCall Decals;                                                        ///< Atlas and packaged impact shaders.
+        bool DecalsReported = false;                                                    ///< First nonempty batch logged.
+        bool DecalsFailed = false;                                                      ///< First unavailable pass logged.
         SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
         render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
         graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
@@ -266,11 +271,63 @@ namespace foundry::display
             Composition(composition),
             Images(Recorder, Watch),
             Dome(Recorder),
+            Impacts(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
         {
             if (session.Options.WriteTracking)
                 Watch.Attach(*session.Runner.Machine);
+        }
+
+        /// @param device Frame recorder synchronized with presentation.
+        /// @return Whether all three consecutive groups can share one submission.
+        bool BindDecals(host::d3d::Direct3D& device)
+        {
+            using black::DecalList;
+            if (!DecalList::Initialize || !DecalList::TextureName || !DecalList::Atlas || !black::Resources::FindTexture ||
+                !DecalList::Begin || !DecalList::World || !DecalList::Props || !DecalList::Parts)
+                return false;
+
+            // USA 0x164850 also prefills 512 temporary quad vertices. Only the atlas survives in this path.
+            return Hooks.HookFunction(DecalList::Initialize, [](auto&)
+            {
+                const auto resources = black::Resources::Get();
+                *DecalList::Atlas = resources ? black::Resources::FindTexture(resources, DecalList::TextureName.GetPointer()).As<const black::DrawTexture>() : nullptr;
+                return true;
+            }) && Hooks.HookFunction(DecalList::Begin, [this](auto&, GPointer<const black::GameCamera> camera)
+            {
+                const auto* display = black::Display::Get();
+                Impacts.Begin(display ? display->View.Position : std::array<float, 3>{}, display && camera ? camera->DistanceScale : 0.f);
+            }) && Hooks.HookFunction(DecalList::World, [this](auto&, GPointer<const DecalList> list)
+            {
+                if (list)
+                    Impacts.CollectWorld(*list);
+            }) && Hooks.HookFunction(DecalList::Props, [this](auto&, GPointer<const DecalList> list)
+            {
+                if (list)
+                    Impacts.CollectProps(*list);
+            }) && Hooks.HookFunction(DecalList::Parts, [this, &device](auto&, GPointer<const DecalList> list)
+            {
+                const auto* display = black::Display::Get();
+                if (!display || !list)
+                    return;
+                Impacts.CollectParts(*list);
+                device.RecordFrame([&](auto& surface)
+                {
+                    const auto size = surface.Begin();
+                    if (!size.Width || !size.Height)
+                        return;
+                    Decals.Textures[0] = Images.Bind(*DecalList::Atlas);
+                    auto view = SceneView(*display, graphics::Decals.Value, size);
+                    view.Fog = Fog;
+                    const auto result = Composition.Render(view, false);
+                    if (!result && !DecalsFailed)
+                    {
+                        Logger::Warn("graphics: impact decals unavailable ({})", static_cast<unsigned>(result.error()));
+                        DecalsFailed = true;
+                    }
+                });
+            });
         }
 
         /// Gather visible static surfaces and moving contact planes without holding the frame lock.
@@ -314,7 +371,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Decals, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -532,6 +589,7 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Decals, vertex("Decal.vert.spv"), fragment("Decal.frag.spv"));
         setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
@@ -728,7 +786,9 @@ namespace foundry::display
             return true;
         }))
             Logger::Warn("graphics: contact shadow routines unavailable");
-        constexpr std::array Views = { graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        if (!data.BindDecals(*session.Direct3D))
+            Logger::Warn("graphics: impact decal routines unavailable");
+        constexpr std::array Views = { graphics::Decals, graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -745,7 +805,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::Decals.Value || view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -842,6 +902,16 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::Decals.Value)
+        {
+            const auto count = data.Impacts.Record(view, data.Decals);
+            if (count && !data.DecalsReported)
+            {
+                Logger::Info("graphics: {} impact decals submitted", count);
+                data.DecalsReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::ContactShadows.Value)
         {
             const auto count = data.Receivers.Record(data.Recorder, view, data.Shadows);

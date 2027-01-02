@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/DrawMesh.hpp>
 #include <foundry/black/UnitFile.hpp>
 
 namespace black
@@ -35,7 +36,9 @@ namespace black
         float Radius;                   ///< The sphere's radius in metres.
         Padding<0x48 - 0x10> Unknown10; ///< Parts and materials.
         GPointer<PropPart> Parts;       ///< States, the components' first.
-        Padding<0x64 - 0x4C> Unknown4C; ///< Frames.
+        Padding<0x5C - 0x4C> Unknown4C; ///< Frame metadata.
+        std::int32_t TransformCount;    ///< Number of component poses allocated at USA 0x1D183D.
+        Padding<4> Unknown60;           ///< Before Parents.
         GPointer<std::int32_t> Parents; ///< Each component's parent, -1 for the root (0x15A560).
         std::uint8_t StateCount;        ///< How many Parts has.
         std::uint8_t ComponentCount;    ///< How many components it is made of.
@@ -96,23 +99,30 @@ namespace black
     /// Common prefix of both unit pools. See docs/prop-pools.md for the US image's references.
     struct UnitProp
     {
-        GPointer<PropMethods> Methods;     ///< Virtual table.
-        Padding<0x8 - 0x4> Unknown4;       ///< Object state.
-        std::array<std::uint32_t, 2> Key;  ///< Placement identity.
-        Padding<0xA0 - 0x10> Unknown10;    ///< Transform basis and embedded spatial node.
-        std::array<float, 4> Position;     ///< Origin used for the player impact direction at 0x1ED853.
-        GPointer<void> Next;               ///< World list link.
-        GPointer<PropCollider> Physics;    ///< Registered physics record, if any.
-        Padding<0x110 - 0xB8> UnknownB8;   ///< Object state.
-        GPointer<void> Binding;            ///< Link into a stage script.
-        GPointer<PropPlacement> Placement; ///< Resident unit transform and keys.
-        GPointer<void> Model;              ///< Resource dictionary entry.
-        Padding<0x124 - 0x11C> Unknown11C; ///< Runtime component links.
-        std::uint32_t ImpactSide;          ///< Source team propagated at 0x1B5E40 and used for a fatal impact at 0x1DFD0F.
-        Padding<0x139 - 0x128> Unknown128; ///< Physics state.
-        std::uint8_t Static;               ///< Bypasses physics registration.
-        Padding<1> Unknown13A;             ///< State.
-        std::uint8_t Active;               ///< World membership checked at 0x1CE270.
+        GPointer<PropMethods> Methods;             ///< Virtual table.
+        Padding<0x8 - 0x4> Unknown4;               ///< Object state.
+        std::array<std::uint32_t, 2> Key;          ///< Placement identity.
+        Padding<0x70 - 0x10> Unknown10;            ///< Spatial node.
+        std::array<std::array<float, 4>, 3> Basis; ///< Prop axes used for local impacts at USA 0x16C4E9.
+        std::array<float, 4> Position;             ///< Origin used for the player impact direction at 0x1ED853.
+        GPointer<void> Next;                       ///< World list link.
+        GPointer<PropCollider> Physics;            ///< Registered physics record, if any.
+        Padding<0x110 - 0xB8> UnknownB8;           ///< Object state.
+        GPointer<void> Binding;                    ///< Link into a stage script.
+        GPointer<PropPlacement> Placement;         ///< Resident unit transform and keys.
+        GPointer<void> Model;                      ///< Resource dictionary entry.
+        Padding<0x124 - 0x11C> Unknown11C;         ///< Runtime component links.
+        std::uint32_t ImpactSide;                  ///< Source team propagated at 0x1B5E40 and used for a fatal impact at 0x1DFD0F.
+        Padding<0x139 - 0x128> Unknown128;         ///< Physics state.
+        std::uint8_t Static;                       ///< Bypasses physics registration.
+        Padding<1> Unknown13A;                     ///< State.
+        std::uint8_t Active;                       ///< World membership checked at 0x1CE270.
+
+        /// @return Current prop transform, including the translation row at +0xA0.
+        DrawTransform GetTransform() const noexcept
+        {
+            return { { Basis[0], Basis[1], Basis[2], Position } };
+        }
 
         /// Registers physics as in the activation loop at 0x1EB51A.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, std::int32_t>, GPointer<PhysicsSystem>, GPointer<UnitProp>, std::uint32_t)>::Resolved RegisterPhysics;
@@ -157,13 +167,20 @@ namespace black
             Padding<4> Unknown8; ///< Physics flags.
         };
 
-        Padding<0x1A0 - 0x13C> Unknown13C; ///< Compound components.
-        GPointer<Component> Parts;         ///< Damage table.
-        Padding<0x1B8 - 0x1A4> Unknown1A4; ///< Component metadata.
-        GPointer<PhysicsGroup> Group;      ///< Shared body chosen at 0x1D1A89, null for an independent prop.
-        Padding<0x1F5 - 0x1BC> Unknown1BC; ///< Component state.
-        std::uint8_t Count;                ///< Table length.
-        Padding<0x200 - 0x1F6> Unknown1F6; ///< Trailing flags.
+        Padding<4> Unknown13C;                         ///< Before the alternate root.
+        DrawTransform Root;                            ///< Shared root selected at USA 0x16C48A.
+        Padding<0x19C - 0x180> Unknown180;             ///< Component metadata.
+        GPointer<const DrawTransform> Transforms;      ///< Component poses at USA 0x16C475.
+        GPointer<Component> Parts;                     ///< Damage table.
+        GPointer<const std::int32_t> TransformIndices; ///< Per-component transform or -1 for root at USA 0x16C466.
+        Padding<0x1B8 - 0x1A8> Unknown1A8;             ///< Component metadata.
+        GPointer<PhysicsGroup> Group;                  ///< Shared body chosen at 0x1D1A89, null for an independent prop.
+        Padding<0x1F0 - 0x1BC> Unknown1BC;             ///< Component state.
+        std::uint32_t UseRoot;                         ///< Nonzero selects Root for unmapped parts (USA 0x16C482).
+        Padding<1> Unknown1F4;                         ///< Before Count.
+        std::uint8_t Count;                            ///< Table length.
+        std::uint8_t ShapeCount;                       ///< Upper bound on component indices at USA 0x163A17.
+        Padding<0x200 - 0x1F7> Unknown1F7;             ///< Trailing flags.
         /// Damages one component of the compound prop in EAX.
         /// @note 0x1E5074 indexes the damage table by the first argument. Part, damage and flags, ret 12.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompoundProp>>, std::uint32_t, float, std::uint32_t)>::Resolved Damage;
@@ -180,7 +197,10 @@ namespace black
     };
 
     static_assert(offsetof(PropMethods, Reset) == 0x48 && offsetof(PropMethods, SkipPhysics) == 0x60);
-    static_assert(offsetof(UnitProp, Position) == 0xA0 && offsetof(UnitProp, Physics) == 0xB4);
+    static_assert(offsetof(PropModel, TransformCount) == 0x5C);
+    static_assert(offsetof(CompoundProp, Root) == 0x140 && offsetof(CompoundProp, Transforms) == 0x19C && offsetof(CompoundProp, TransformIndices) == 0x1A4);
+    static_assert(offsetof(CompoundProp, UseRoot) == 0x1F0 && offsetof(CompoundProp, ShapeCount) == 0x1F6);
+    static_assert(offsetof(UnitProp, Basis) == 0x70 && offsetof(UnitProp, Position) == 0xA0 && offsetof(UnitProp, Physics) == 0xB4);
     static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, ImpactSide) == 0x124 && offsetof(UnitProp, Active) == 0x13B);
     static_assert(sizeof(CompactProp) == 0x1D0 && sizeof(CompoundProp) == 0x200);
     static_assert(offsetof(CompoundProp, Group) == 0x1B8);
