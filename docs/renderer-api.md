@@ -38,7 +38,7 @@ For native producers the stable interface remains `graphics::View::Clip`. Code t
 
 The USA driver and view upload previously wrote 104 and 76 bytes per camera selection. The native world and interface camera captures matched the original eye, projection, combined transform, viewport and packed frustum values. In two Veblensk frames the guest cursor remained stationary from 0x1EE836 to 0x1EE9E5 with seven producer views enabled. One complete frame measured from 0x1EE836 back to the same point still advanced 14,916 bytes with the HUD panels visible. The first remaining interval ended at 0x1EE9F5.
 
-Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`. The stock path continues to query the XDK viewport.
+Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`.
 
 ### Display lists
 
@@ -199,7 +199,7 @@ A rejected picture has zero extent until its swap. It allocates no attachments, 
 
 [Frame setup](../src/display/FrameSetup.cpp) calls the title's camera selection routine directly and snapshots the display gains, brightness and fade. The [output shader](../assets/shaders/Display.frag) evaluates the curve before the accessibility matrix in the same fullscreen draw. It works in the title's display colour space. For each normalized channel the expression is `clamp(pow(channel, 1.2) * 2.2 * (1 + brightness) * gain / 255 * fade, 0, 1)`. Observers receive the coefficients in `PresentInfo::Curve` before optional HDR encoding. A native frame uses no guest gamma table, ramp upload or swap parity. The streaming code reads native frame progress from the surface.
 
-A 256-step Vulkan grey gradient in both playback modes differed from the USA Veblensk ramp by at most one eight-bit step per channel. The title truncates to a byte when building its lookup. The shader retains fractions until target conversion. The original ramp cache remains specific to the stock renderer.
+A 256-step Vulkan grey gradient in both playback modes differed from the USA Veblensk ramp by at most one eight-bit step per channel. The title truncates to a byte when building its lookup. The shader retains fractions until target conversion.
 
 ### Resident shader data
 
@@ -239,7 +239,7 @@ At the USA Veblensk test camera the title selected a start distance of 1, a ramp
 
 ### Registering a producer (introduced in mod ABI 77)
 
-Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod. The stock path ignores this registration.
+Implement [graphics::Producer](../include/foundry/graphics/Composition.hpp) and assign its address to `context.Graphics` in `Start`. The loader attaches it once startup succeeds. The object must live until `Stop` begins. Choose `context.DrawOrder` during startup. Negative orders run before BLACK, positive orders after it, and equal priorities follow startup order. BLACK registers first at zero. A mod needs no dependency on another graphics mod.
 
 Set `context.DrawViews` to a span of stable camera identifiers before returning from `Start`. An empty span selects only `graphics::Viewmodel`. To subscribe to the primary and first-person views, declare `static constexpr std::array Views = { graphics::World, graphics::Viewmodel };` and assign `context.DrawViews = Views;`. The loader consumes the span during registration. Each camera has an independent scene, provider and history. Keep separate instance handles for each camera. A registration may request at most 32 distinct identifiers. Unsubmitted cameras receive no callbacks.
 
@@ -291,7 +291,7 @@ A local 256 × 256 Vulkan test used 64 packed normal directions, two joint weigh
 
 ### Offline shader builds
 
-The native path loads SPIR-V from `assets/shaders`. Display filtering and the optional HDR10 encoder share a fullscreen vertex module. The native canvas and the debugger share an overlay pair. The stock renderer retains the NV2A shader translator for its own draws. Driver pipeline creation and the runtime's shader translation are separate costs.
+The native path loads SPIR-V from `assets/shaders`. Display filtering and the optional HDR10 encoder share a fullscreen vertex module. The native canvas and the debugger share an overlay pair. The runtime contains no NV2A decoder or shader translator. Vulkan still creates device pipelines from the packaged modules.
 
 Run `bash tools/shaders.sh` after changing GLSL or its includes. Run `bash tools/shaders.sh --check` with the same glslang version to validate and byte-compare each module. Add new modules to the runtime package in CMakeLists.txt. Deploy the compiled modules alongside the other runtime assets. Neither glslang nor SPIRV-Tools is needed to play.
 

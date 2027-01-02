@@ -15,16 +15,18 @@ namespace foundry::debug
         /// Shortest interval between OS queries.
         constexpr auto Interval = 250ms;
 
+        /// Roles pinned above the scrolling thread list, in display order.
+        constexpr std::array<std::string_view, 3> Pinned = { "Title Thread", "Main Thread", "Render Thread" };
+
         /// @param thread Current process reading.
         /// @return Stable ordering for the frame path, named support roles and other workers.
         unsigned Rank(const ThreadUsage& thread)
         {
             if (!thread.Runner)
             {
-                return 5;
+                return Pinned.size() + 1;
             }
-            constexpr std::array<std::string_view, 4> Order = { "Title Thread", "Main Thread", "Render Thread", "NV2A Thread" };
-            return static_cast<unsigned>(std::ranges::find(Order, thread.Name) - Order.begin());
+            return static_cast<unsigned>(std::ranges::find(Pinned, thread.Name) - Pinned.begin());
         }
 
         /// @param current Latest cumulative OS readings.
@@ -61,7 +63,7 @@ namespace foundry::debug
                 const auto role = roles.find(thread.ID);
                 const bool named = role != roles.end();
                 sample.Threads.push_back({ thread.ID, named, false, named ? role->second : thread.Name, share });
-                sample.Threads.back().Pinned = Rank(sample.Threads.back()) < 4;
+                sample.Threads.back().Pinned = Rank(sample.Threads.back()) < Pinned.size();
             }
             std::ranges::sort(sample.Threads, [](const ThreadUsage& left, const ThreadUsage& right)
             {

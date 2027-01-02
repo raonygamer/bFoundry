@@ -40,7 +40,7 @@ namespace foundry
             }
         };
 
-        /// bKRNL maps 64 MiB starting at 0x80000000. NV2A tracks the first 128 MiB there
+        /// bKRNL maps 64 MiB starting at 0x80000000. MemoryWatch tracks the first 128 MiB there
         /// (MemoryWatch::PhysicalSize). DirectSound also reserves pages in the upper half on demand.
         constinit Window Physical = { 0x84000000, 0x88000000 };
         /// Unused space above the physical window and below bKRNL's system stacks and pool.

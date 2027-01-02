@@ -275,8 +275,7 @@ namespace foundry::host::render
         DescriptorKey key;
         std::array<Target*, binding::TextureSlots> readTargets = {};
         bool barriers = false;
-        // The NV2A reads the surface a draw writes as it was before the draw; an attachment
-        // cannot be sampled, so such draws read a copy, made once for all their stages.
+        // When sampling the active attachment, share one pre-draw snapshot across all stages.
         Target* attachmentCopy = nullptr;
         TargetHandle copiedAttachment;
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)

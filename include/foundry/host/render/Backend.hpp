@@ -13,8 +13,7 @@
 
 namespace foundry::host::render
 {
-    /// What a graphics API implements for the renderer abstraction. Renderer calls it, in the
-    /// order the NV2A layer recorded its work, on the render thread, one call at a time.
+    /// Graphics backend called serially in recording order on the playback thread.
     ///
     /// Objects are created under handles Renderer gives. A backend that cannot create one
     /// leaves its handle unknown: later uses of it find nothing, as uses of a destroyed one

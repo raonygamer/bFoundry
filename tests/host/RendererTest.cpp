@@ -4,8 +4,7 @@
 
 #include <foundry/host/render/RendererFactory.hpp>
 
-#include <foundry/host/nv2a/GPU.hpp>
-#include <foundry/host/nv2a/GammaTable.hpp>
+#include <foundry/host/render/FrameSurface.hpp>
 #include <foundry/host/render/PassObserver.hpp>
 #include <foundry/host/render/Renderer.hpp>
 
@@ -173,42 +172,6 @@ namespace foundry::host::tests
             }
         });
 
-        /// Desktop colors must survive a clipped game brightness ramp without changing other channels.
-        const TestCase NativeDisplayLevels("Native display images recover the nearest reachable channel levels", []
-        {
-            nv2a::GammaTable ramp = {};
-            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
-            {
-                ramp[4 * i] = static_cast<std::uint8_t>(std::min(i * 2, 255u));
-                ramp[4 * i + 1] = static_cast<std::uint8_t>(255 - i);
-                ramp[4 * i + 2] = static_cast<std::uint8_t>(i);
-                ramp[4 * i + 3] = 255;
-            }
-            const auto inverse = nv2a::InverseGamma(ramp);
-            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
-            {
-                const unsigned blue = ramp[4 * inverse[4 * i]];
-                RUNNER_CHECK(blue <= i && i - blue <= 1);
-                RUNNER_CHECK(ramp[4 * inverse[4 * i + 1] + 1] == i);
-                RUNNER_CHECK(inverse[4 * i + 2] == i && inverse[4 * i + 3] == 255);
-            }
-            RUNNER_CHECK(inverse[4 * 255] == 128);
-            // Clip both ends, flatten another channel, and leave a wide gap in the third.
-            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
-            {
-                ramp[4 * i] = static_cast<std::uint8_t>(std::clamp(i, 15u, 201u));
-                ramp[4 * i + 1] = 28;
-                ramp[4 * i + 2] = i < 20 ? 100 : 240;
-            }
-            const auto altered = nv2a::InverseGamma(ramp);
-            for (unsigned i = 0; i < nv2a::GammaLevels; ++i)
-            {
-                RUNNER_CHECK(ramp[4 * altered[4 * i]] == std::clamp(i, 15u, 201u));
-                RUNNER_CHECK(altered[4 * i + 1] == 0);
-                RUNNER_CHECK(altered[4 * i + 2] == (i <= 170 ? 0 : 20));
-            }
-        });
-
         /// Observer allocations share the recorder's identifier space without allocating storage.
         const TestCase ObserverHandles("Observer handles are distinct from recorded resources", []
         {
@@ -292,11 +255,6 @@ namespace foundry::host::tests
             }
         };
 
-        nv2a::ColorSurface Color(bjit::guest::Address address)
-        {
-            return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8Zero };
-        }
-
         /// An observer matching an independent image needs the same display transform as the source.
         const TestCase DisplayTransform("Observers receive only the colour operations applied to each frame", []
         {
@@ -333,7 +291,7 @@ namespace foundry::host::tests
             renderer.RemoveObserver(output);
         });
 
-        /// A live precision switch also replaces the gamma output at unchanged resolution.
+        /// Observers see a new target only when the effective precision changes.
         const TestCase ColorDepth("Title colour depth changes between frames within device limits", []
         {
             for (auto limit : { render::Format::RGBA16, render::Format::BGRA8 })
@@ -341,20 +299,18 @@ namespace foundry::host::tests
                 render::Renderer renderer(render::CreateNullBackend(limit), false);
                 Borders observer;
                 renderer.AddObserver(observer);
-                nv2a::GPU gpu(renderer);
-                const std::array<std::uint8_t, nv2a::GPU::GammaEntries> ramp{};
-                gpu.SetGammaRamp(ramp, ramp, ramp);
-                const auto surface = Color(0x80100000);
-                for (bool deep : { false, true, true })
+                render::FrameSurface surface(renderer);
+                for (bool deep : { true, false, true })
                 {
-                    gpu.SetDeepColor(deep);
-                    gpu.Present(surface);
+                    surface.SetDeepColor(deep);
+                    surface.Begin();
+                    surface.Present();
                 }
                 renderer.Finish();
                 const auto& pictures = observer.Pictures;
                 RUNNER_CHECK(pictures.size() == 3);
                 RUNNER_CHECK(pictures[0].SourceFormat == limit && pictures[1].SourceFormat == render::Format::BGRA8 && pictures[2].SourceFormat == limit);
-                RUNNER_CHECK(pictures[0].GammaRamp && pictures[0].GammaRamp == pictures[1].GammaRamp && pictures[1].GammaRamp == pictures[2].GammaRamp);
+                RUNNER_CHECK(!pictures[0].GammaRamp && !pictures[1].GammaRamp && !pictures[2].GammaRamp);
                 RUNNER_CHECK(pictures[0].Source && pictures[1].Source && pictures[2].Source);
                 RUNNER_CHECK((pictures[0].Source != pictures[1].Source) == (limit == render::Format::RGBA16));
                 RUNNER_CHECK((pictures[1].Source != pictures[2].Source) == (limit == render::Format::RGBA16));
@@ -368,35 +324,35 @@ namespace foundry::host::tests
             render::Renderer renderer(render::CreateNullBackend(), threaded);
             Borders borders;
             renderer.AddObserver(borders);
-            nv2a::GPU gpu(renderer);
-            const nv2a::ZetaSurface depth{ { 0x80200000, 2560, 640, 480 }, nv2a::ZetaFormat::Z24S8 };
-            gpu.SetBackBuffer(0x80100000, { 640, 480 });
+            constexpr render::Extent Size = { 640, 480 };
+            const auto scene = renderer.CreateTarget({ .Size = Size, .PixelFormat = render::Format::BGRA8 });
+            const auto color = renderer.CreateTarget({ .Size = Size, .PixelFormat = render::Format::BGRA8 });
+            const auto depth = renderer.CreateTarget({ .Size = Size, .PixelFormat = render::Format::Depth24Stencil8 });
 
-            gpu.SetSurfaces(Color(0x80300000), depth);
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.Clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
-            gpu.SetSurfaces(Color(0x80100000), depth);
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.SetInterface(true);
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
-            gpu.SetInterface(false);
+            renderer.BeginPass(scene, depth, Size, false);
+            renderer.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            renderer.Clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
+            renderer.BeginPass(color, depth, Size, true);
+            renderer.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            renderer.BeforeInterface(color, Size);
+            renderer.BeginPass(color, depth, Size, true);
+            renderer.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
+            renderer.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
             std::byte value{ 42 };
             const auto* current = renderer.GetCurrentPass();
             RUNNER_CHECK(current && current->Color && current->Depth);
-            gpu.MarkPass(borders, { &value, 1 });
+            renderer.MarkPass(borders, { &value, 1 });
             RUNNER_CHECK(!renderer.GetCurrentPass());
             // Nothing has drawn since, so a second marker refers to the same pass.
             renderer.MarkPass(borders, { &value, 1 });
-            gpu.Present(Color(0x80100000));
+            renderer.Present(color, Size, render::Format::BGRA8);
             // The next frame has no pass to mark yet.
             renderer.MarkPass(borders, { &value, 1 });
-            // Rebinding the same surfaces does not split the next frame's pass.
-            gpu.SetSurfaces(Color(0x80100000), depth);
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.SetSurfaces(Color(0x80100000), depth);
-            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.Present(Color(0x80100000));
+            // Both clears share one pass in the next frame.
+            renderer.BeginPass(color, depth, Size, true);
+            renderer.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            renderer.Clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
+            renderer.Present(color, Size, render::Format::BGRA8);
 
             renderer.Finish();
             RUNNER_CHECK(renderer.GetFrameIndex() == 2);

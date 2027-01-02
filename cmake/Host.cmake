@@ -1,4 +1,4 @@
-foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
+foreach(submodule Vulkan-Headers SDL)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/include")
         message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
     endif()
@@ -39,20 +39,9 @@ target_sources(bFoundry PRIVATE
     src/host/game/Address.cpp
     src/host/game/Revision.cpp
     src/host/support/ContentHash.cpp
-    src/host/nv2a/GPU.cpp
-    src/host/nv2a/GPUDraw.cpp
-    src/host/nv2a/GPUNative.cpp
-    src/host/nv2a/GPUThread.cpp
-    src/host/nv2a/IndexBounds.cpp
-    src/host/nv2a/Kelvin.cpp
     src/host/support/MemoryWatch.cpp
-    src/host/nv2a/MethodDecoder.cpp
-    src/host/nv2a/PrimitiveAssembly.cpp
-    src/host/nv2a/ShaderCache.cpp
-    src/host/nv2a/TextureCache.cpp
     src/host/texture/TextureFormat.cpp
     src/host/texture/Shape.cpp
-    src/host/nv2a/VertexCache.cpp
     src/host/platform/AudioInput.cpp
     src/host/platform/AudioOutput.cpp
     src/host/platform/Clipboard.cpp
@@ -72,21 +61,12 @@ target_sources(bFoundry PRIVATE
     src/host/render/vulkan/VulkanPipelines.cpp
     src/host/render/vulkan/VulkanRenderer.cpp
     src/host/render/vulkan/VulkanResources.cpp
-    src/host/shader/nv2a/DisplayShaders.cpp
-    src/host/shader/nv2a/FragmentShaderTranslator.cpp
-    src/host/shader/nv2a/GeneralShaders.cpp
-    src/host/shader/nv2a/NativeShaders.cpp
-    src/host/shader/nv2a/SurfaceShaders.cpp
-    src/host/shader/nv2a/VertexShaderTranslator.cpp
-    src/host/shader/spirv/SPIRVBuilder.cpp
-    src/host/shader/spirv/ShaderWriter.cpp
     src/host/support/ByteArena.cpp
     src/host/xinput/XInput.cpp
 
     src/host/platform/${FOUNDRY_PLATFORM}/VulkanLibrary.cpp
     src/host/platform/${BJIT_HOST_ARCHITECTURE}/CPUFeatures.cpp
     src/host/support/${BJIT_HOST_ARCHITECTURE}/ContentHash.cpp
-    src/host/nv2a/${BJIT_HOST_ARCHITECTURE}/IndexBounds.cpp
 )
 if(ANDROID)
     target_sources(bFoundry PRIVATE
@@ -98,7 +78,7 @@ if(ANDROID)
 else()
     target_sources(bFoundry PRIVATE src/host/platform/GamePicker.cpp src/host/platform/${FOUNDRY_PLATFORM}/Paths.cpp)
 endif()
-target_include_directories(bFoundry SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
+target_include_directories(bFoundry SYSTEM PUBLIC vendor/Vulkan-Headers/include)
 target_link_libraries(bFoundry PUBLIC SDL3::Headers PRIVATE SDL3::SDL3-shared)
 set_target_properties(SDL3-shared PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/sdl"

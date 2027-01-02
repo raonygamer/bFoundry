@@ -14,9 +14,7 @@ namespace foundry::fixes
 
         /// @param start Finished swaps at the last possible title submission.
         /// @param now Current number of finished swaps.
-        /// @return Whether the NV2A layer has consumed the two frames that can
-        ///         address a retiring title pool, including the one being built.
-        /// @note GPUThread::Present returns with at most one frame still queued.
+        /// @return Whether three complete title swaps have elapsed since detaching the pool.
         static constexpr bool HasPassed(std::uint32_t start, std::uint32_t now) noexcept
         {
             return now - start >= 3;

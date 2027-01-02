@@ -356,8 +356,7 @@ namespace foundry::host::render
             Play(call, indexed);
             return;
         }
-        // The draw keeps what it reads in the batch: the title may change its memory, and
-        // the NV2A layer its own buffers, before the render thread gets to it.
+        // Snapshot borrowed ranges before the producer reuses its storage.
         DrawCall& recorded = batch->Draws.emplace_back(call);
         if (format != Format::Unknown)
             recorded.Pipeline.ColorFormat = format;

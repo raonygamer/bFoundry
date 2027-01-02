@@ -94,7 +94,7 @@ foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
-foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt")
+foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
