@@ -157,7 +157,7 @@ namespace foundry::display
         std::array<float, 3> Eye = {};                                                  ///< World-space camera captured with the active draw list.
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
         /// BLACK's seven lists in initialization order. The main glow pass consumes list three
-        /// separately at quarter resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
+        /// separately at the glow resolution. USA 0x1791A7 and 0x1792A5 draw the secondary pair.
         std::array<Layer, 7> Lists = { Layer(graphics::World), Layer(graphics::Characters), Layer(graphics::Translucent),
                                        Layer(graphics::SecondaryLightVolumes), Layer(graphics::SecondaryEmissions), Layer(graphics::Viewmodel), Layer(graphics::LateWorld) };
         Layer* Active = nullptr;                       ///< Current list during synchronous producer callbacks, null for procedural views.
@@ -575,6 +575,9 @@ namespace foundry::display
             }
             else if (material.Kind == 10)
             {
+                // Main light volumes can share the scene depth attachment.
+                if (layer.ID == graphics::LightVolumes)
+                    draw.State.DepthWrite = false;
                 volume.Lighting = VolumeLight(*item.Entry.Parameters.As<const black::LightVolume>(), *item.Entry.Transform, data.Eye, item.Entry.Auxiliary.As<const float>().Get());
                 volume.Cutoff = SurfaceCutoff(material.Flags);
                 draw.FragmentUniforms = { std::as_bytes(std::span(&volume, 1)) };

@@ -6,11 +6,11 @@
 
 namespace foundry::display
 {
-    /// Sampling footprint for light volumes and glowing particles.
+    /// Raster and sampling policy for light volumes and glowing particles.
     enum class GlowStyle : std::uint8_t
     {
         Original, ///< Preserve the apparent width of the title's glow when upscaling.
-        Sharp     ///< Keep the three taps at their native raster spacing.
+        Sharp     ///< Rasterise and filter main emission at scene resolution.
     };
 
     /// Two depth-tested emission layers, separable blur and temporal accumulation.
@@ -36,7 +36,13 @@ namespace foundry::display
         /// @param scale Full-screen texture sampling.
         void SetShaders(host::render::ShaderHandle blur, host::render::ShaderHandle scale);
 
-        /// Begin quarter-resolution rendering with scene depth and a black colour attachment.
+        /// Install the optional full-resolution path alongside the standard programs.
+        /// @param blur Separable blur and accumulation.
+        /// @param scale Full-screen texture sampling.
+        /// @param sharp Full-resolution reconstruction. Without it, Sharp falls back to Original.
+        void SetShaders(host::render::ShaderHandle blur, host::render::ShaderHandle scale, host::render::ShaderHandle sharp);
+
+        /// Begin emission against scene depth. Leave depth writes disabled.
         /// @param surface Admitted native picture.
         /// @return Emission extent, empty if the effect is unavailable.
         host::render::Extent Begin(host::render::FrameSurface& surface);
@@ -52,7 +58,7 @@ namespace foundry::display
         /// Begin the optional eighth-resolution layer in the same picture.
         /// @return Halo extent, empty if allocation failed.
         host::render::Extent BeginHalo();
-        /// Finish both reduced passes and return to the scene for full-resolution particles.
+        /// Finish both emission passes and return to the scene for full-resolution particles.
         /// @param surface Picture passed to Begin.
         /// @param cut Discard history on a camera discontinuity.
         /// @return Full scene dimensions.
@@ -66,22 +72,21 @@ namespace foundry::display
         /// Persistent resources at one scale.
         struct Layer
         {
-            host::render::Extent Size;        ///< Raster dimensions.
             host::render::TargetHandle Color; ///< Emission and vertical blur destination.
             host::render::TargetHandle Depth; ///< Downsampled scene depth.
         };
 
         /// @param surface Picture supplying size and colour precision.
-        /// @param shareDepth Whether to downsample main depth for the reduced view.
+        /// @param shareDepth Whether to test against main depth.
         /// @return Dimensions of the first layer.
         host::render::Extent Start(host::render::FrameSurface& surface, bool shareDepth);
 
         /// @param layer Target set to release.
         void Release(Layer& layer);
         /// @param layer Target set to prepare for emission.
-        /// @param divisor Linear reduction factor.
+        /// @param extent Reduced raster size.
         /// @return Actual raster dimensions or zero.
-        host::render::Extent Open(Layer& layer, unsigned divisor);
+        host::render::Extent Open(Layer& layer, host::render::Extent extent);
         /// @param surface Admitted frame.
         /// @param output Compiled blur result.
         /// @param destination Quarter-resolution colour, temporal history or empty for the scene.
@@ -97,6 +102,9 @@ namespace foundry::display
         host::render::ShaderHandle scaleShader;                           ///< Composite and screen blur.
         host::render::Format colorFormat = host::render::Format::Unknown; ///< Storage shared with the scene.
         host::render::Extent size;                                        ///< Scene resolution for this allocation.
+        host::render::Extent quarter;                                     ///< Reflection and original glow resolution.
+        host::render::ShaderHandle sharpShader;                           ///< Full-resolution reconstruction.
+        host::render::TargetHandle emission;                              ///< Full-resolution colour, allocated only for Sharp.
         host::render::TargetHandle sceneDepth;                            ///< Borrowed until composition.
         Layer glow;                                                       ///< Quarter-resolution light and particle target.
         Layer halo;                                                       ///< Optional eighth-resolution particle target.

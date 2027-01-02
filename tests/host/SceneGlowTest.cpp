@@ -18,9 +18,11 @@ namespace foundry::host::tests
             std::size_t Created = 0;                   ///< Includes the main colour and depth.
             std::size_t Retired = 0;                   ///< All targets retired after the surface leaves scope.
             std::size_t Reflections = 0;               ///< Reduced cameras clearing their own depth.
+            std::size_t ColorClears = 0;               ///< Emission clears preserving borrowed scene depth.
             bool Feedback = false;                     ///< Detected a read of the current output.
             std::vector<float> Horizontal;             ///< Horizontal footprints in raster pixels per title pixel.
             std::vector<float> Vertical;               ///< Vertical footprints in raster pixels per title pixel.
+            std::vector<render::Extent> SharpPasses;   ///< Full-resolution filter axes.
             std::vector<bool> Accumulated;             ///< History blend enable for each picture.
             std::vector<bool> Halos;                   ///< Eighth-resolution input to the vertical pass.
             std::vector<render::TargetHandle> History; ///< Output of each temporal pass.
@@ -42,6 +44,8 @@ namespace foundry::host::tests
             {
                 if (!pass.BackBuffer && pass.Depth && values.Color && values.Depth && values.Stencil)
                     ++Reflections;
+                if (!pass.BackBuffer && pass.Depth && values.Color && !values.Depth && !values.Stencil)
+                    ++ColorClears;
             }
 
             void Draw(const render::PassInfo& pass, const render::DrawCall& call, const render::IndexedBatch&) override
@@ -63,6 +67,8 @@ namespace foundry::host::tests
                     if (values[1] != 0.f)
                         Vertical.push_back(values[1]);
                 }
+                if (call.Pipeline.FragmentShader == render::ShaderHandle{ 5 })
+                    SharpPasses.push_back(pass.Size);
                 if (values[1] > 0.f && values[2] == 0.6f && blend.SourceColor == render::BlendFactor::SourceAlpha && blend.DestinationColor == render::BlendFactor::InverseSourceAlpha)
                 {
                     History.push_back(pass.Color);
@@ -124,43 +130,87 @@ namespace foundry::host::tests
             RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false }));
         });
 
-        /// Only emission scales with the canvas. A style switch starts fresh history without reallocating it.
-        const TestCase GlowStyle("Original glow follows both raster scales and sharp glow stays one texel wide", []
+        /// Switching raster sizes replaces history. The mirror and screen filter keep their own scale.
+        const TestCase GlowStyle("Only sharp glow filters at scene resolution", []
         {
             auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
             const auto& log = *device;
             render::Renderer renderer(std::move(device), true);
             renderer.SetDisplayAspect(16.f / 9.f);
+            constexpr render::Extent Full = { 1920, 1080 };
+            constexpr render::Extent Quarter = { 480, 270 };
             {
                 render::FrameSurface surface(renderer);
                 surface.SetHeight(1080);
                 surface.SetFilterVertex({ 1 });
                 surface.SetDepthShader({ 2 });
                 display::SceneGlow glow(renderer);
-                glow.SetShaders({ 3 }, { 4 });
+                glow.SetShaders({ 3 }, { 4 }, { 5 });
                 for (unsigned i = 0; i < 4; ++i)
                 {
-                    if (i == 0)
+                    const bool sharp = i == 1 || i == 2;
+                    if (i)
+                        glow.SetStyle(sharp ? display::GlowStyle::Sharp : display::GlowStyle::Original);
+                    RUNNER_CHECK(surface.Begin() == Full);
+                    const auto depth = renderer.GetCurrentPass()->Depth;
+                    if (i == 2)
                     {
-                        RUNNER_CHECK(glow.BeginReflection(surface).Width == 480);
+                        RUNNER_CHECK(glow.BeginReflection(surface) == Quarter);
+                        RUNNER_CHECK(renderer.GetCurrentPass()->Depth != depth);
                         RUNNER_CHECK(glow.ResolveReflection(surface));
                     }
-                    else
-                        glow.SetStyle(i == 3 ? display::GlowStyle::Original : display::GlowStyle::Sharp);
-                    RUNNER_CHECK(glow.Begin(surface).Width == 480);
-                    if (i == 0)
+                    RUNNER_CHECK(glow.Begin(surface) == (sharp ? Full : Quarter));
+                    RUNNER_CHECK((renderer.GetCurrentPass()->Depth == depth) == sharp);
+                    if (i < 2)
                         RUNNER_CHECK(glow.BeginHalo().Width == 240);
-                    RUNNER_CHECK(glow.Resolve(surface, false).Width == 1920);
-                    glow.Composite(surface, i == 0 ? 0.5f : 0.f);
+                    RUNNER_CHECK(glow.Resolve(surface, false) == Full);
+                    glow.Composite(surface, i == 1 ? 0.5f : 0.f);
                     surface.Present();
                 }
             }
             renderer.Finish();
-            // Reflection, original glow and halo, screen blur, two sharp frames, original glow.
-            RUNNER_CHECK(log.Horizontal == std::vector<float>({ 1, 3, 3, 1, 1, 1, 3 }));
-            RUNNER_CHECK(log.Vertical == std::vector<float>({ 1, 2.25f, 2.25f, 1, 1, 1, 2.25f }));
+            RUNNER_CHECK(!log.Feedback && log.Created == log.Retired);
+            RUNNER_CHECK(log.ColorClears == 2 && log.Reflections == 1);
+            RUNNER_CHECK(log.SharpPasses == std::vector<render::Extent>(4, Full));
+            // Original glow and halo, sharp halo, screen blur, mirror, original glow.
+            RUNNER_CHECK(log.Horizontal == std::vector<float>({ 3, 3, 1, 1, 1, 3 }));
+            RUNNER_CHECK(log.Vertical == std::vector<float>({ 2.25f, 2.25f, 1, 1, 1, 2.25f }));
+            RUNNER_CHECK(log.Weights == std::vector<float>({ 0.5f }));
+            RUNNER_CHECK(log.Depths.size() == 4);
+            RUNNER_CHECK(log.Halos == std::vector<bool>({ true, true, false, false }));
             RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false, true, false }));
-            RUNNER_CHECK(log.History.size() == 4 && log.History.front() == log.History.back());
+            RUNNER_CHECK(log.History.size() == 4 && log.History.at(1) == log.History.at(2));
+            RUNNER_CHECK(log.History.at(0) != log.History.at(1) && log.History.at(2) != log.History.at(3));
+        });
+
+        const TestCase SharpFirst("Sharp glow supports screen blur without a preceding quarter-resolution view", []
+        {
+            auto device = std::make_unique<GlowRecorder>(render::Format::RGBA16);
+            const auto& log = *device;
+            render::Renderer renderer(std::move(device), false);
+            {
+                render::FrameSurface surface(renderer);
+                surface.SetFilterVertex({ 1 });
+                surface.SetDepthShader({ 2 });
+                display::SceneGlow glow(renderer);
+                glow.SetStyle(display::GlowStyle::Sharp);
+                glow.SetShaders({ 3 }, { 4 }, { 5 });
+                const auto size = surface.Begin();
+                RUNNER_CHECK(glow.Begin(surface) == size);
+                RUNNER_CHECK(glow.Resolve(surface, false) == size);
+                glow.Composite(surface, 0.5f);
+                surface.Present();
+                glow.SetShaders({ 6 }, { 7 });
+                RUNNER_CHECK(glow.Begin(surface).Width == size.Width / 4);
+                RUNNER_CHECK(glow.Resolve(surface, false) == size);
+                glow.Composite(surface, 0.f);
+                surface.Present();
+            }
+            renderer.Finish();
+            RUNNER_CHECK(log.SharpPasses.size() == 2 && log.Depths.size() == 1);
+            RUNNER_CHECK(log.Weights == std::vector<float>({ 0.5f }));
+            RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, false }));
+            RUNNER_CHECK(!log.Feedback && log.Created == log.Retired);
         });
 
         /// A change in draw order starts new history even if the same allocation is retained.
@@ -178,7 +228,7 @@ namespace foundry::host::tests
                     surface.SetFilterVertex({ 1 });
                     RUNNER_CHECK(!glow.Begin(surface).Width);
                     surface.SetDepthShader({ 2 });
-                    glow.SetShaders({ 3 }, { 4 });
+                    glow.SetShaders({ 3 }, { 4 }, { 5 });
                     for (unsigned i = 0; i < 5; ++i)
                     {
                         surface.SetDeepColor(i == 4);
@@ -218,7 +268,7 @@ namespace foundry::host::tests
                     }
                 }
                 renderer.Finish();
-                RUNNER_CHECK(log.Reflections == 5);
+                RUNNER_CHECK(log.Reflections == 5 && log.SharpPasses.empty() && !log.ColorClears);
                 RUNNER_CHECK(!log.Feedback && log.Created == 20 && log.Retired == log.Created);
                 RUNNER_CHECK(log.Accumulated == std::vector<bool>({ false, true, false, false, false }));
                 RUNNER_CHECK(log.Halos == std::vector<bool>({ false, true, false, false, false }));

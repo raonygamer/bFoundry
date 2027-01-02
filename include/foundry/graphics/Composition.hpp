@@ -44,7 +44,7 @@ namespace foundry::graphics
     /// World particles in the scene camera.
     inline constexpr Identifier Particles = Identifier("foundry:particles");
 
-    /// Quarter-resolution emissions sharing depth and colour with the light volumes.
+    /// Emissions sharing colour and read-only depth with light volumes at the active glow resolution.
     inline constexpr Identifier ParticleGlow = Identifier("foundry:particle_glow");
 
     /// Eighth-resolution emissions spread over a wider area.

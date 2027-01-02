@@ -90,7 +90,7 @@ namespace foundry::display
         const black::ScreenTint* Tint = nullptr;       ///< Scene colours borrowed during recording.
         bool TintFailed = false;                       ///< Logged first unavailable pass.
         CameraFilter Blur;                             ///< Camera-dependent two-pass filter.
-        SceneGlow Glow;                                ///< Persistent reduced targets and colour history.
+        SceneGlow Glow;                                ///< Persistent emission targets and colour history.
         SceneSchedule Schedule;                        ///< Compiled normal and focused view dependencies.
         std::function<bool()> Visible;                 ///< Visibility policy for the equipped item.
         bool Focused = false;                          ///< Schedule selected at the start of this picture.
@@ -488,7 +488,7 @@ namespace foundry::display
             if (!full.Width)
                 return;
             auto extent = full;
-            bool reduced = false;
+            bool glowActive = false;
             bool cut = false;
             for (auto id : Schedule.Get(Focused, SceneSchedule::Effects))
             {
@@ -512,10 +512,10 @@ namespace foundry::display
                     Shots = nullptr;
                     break;
                 case graphics::LightVolumes.Value: {
-                    const auto quarter = Glow.Begin(surface);
-                    reduced = quarter.Width != 0;
-                    if (reduced)
-                        extent = quarter;
+                    const auto emission = Glow.Begin(surface);
+                    glowActive = emission.Width != 0;
+                    if (glowActive)
+                        extent = emission;
                     else if (!GlowFailed)
                     {
                         Logger::Warn("graphics: glow unavailable, drawing emissions at scene resolution");
@@ -531,16 +531,16 @@ namespace foundry::display
                 case graphics::ParticleHalo.Value:
                     if (black::ParticleQueues::Current->Counts[2] > 0 || Composition.HasOtherProducer(id, producer))
                     {
-                        const auto halo = reduced ? Glow.BeginHalo() : extent;
+                        const auto halo = glowActive ? Glow.BeginHalo() : extent;
                         EffectView(display, id, halo.Width ? halo : extent, ParticlesFailed);
                     }
                     break;
                 case SceneSchedule::ResolveGlow.Value:
-                    if (reduced)
+                    if (glowActive)
                         extent = Glow.Resolve(surface, cut);
                     break;
                 case SceneSchedule::CompositeGlow.Value:
-                    if (reduced)
+                    if (glowActive)
                     {
                         // USA 0x1772EC excludes normal rendering and mode four from the full-scene blur.
                         const bool blur = effects.ScreenEffect != 0 && effects.ScreenEffect != 4;
@@ -820,7 +820,7 @@ namespace foundry::display
         else
             data.BindInterfaceEnds(game::CodeSearch(*session.Runner.Machine));
         data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
-        data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
+        data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"), fragment("GlowSharp.frag.spv"));
         const bool mirrored = data.BindWater(session);
         const bool scheduled = InstallSceneDriver(session, data.Hooks, [this, device = session.Direct3D](SceneSchedule::Input input, black::Display& display, const black::SceneEffects& effects)
         {
