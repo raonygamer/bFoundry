@@ -6,6 +6,7 @@
 #include <foundry/black/ProjectilePool.hpp>
 #include <foundry/black/PropAction.hpp>
 #include <foundry/black/SceneEffects.hpp>
+#include <foundry/black/ShadowList.hpp>
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Sparks.hpp>
 
@@ -300,6 +301,10 @@ namespace black
     constinit decltype(PhysicsSystem::RemoveCharacter) PhysicsSystem::RemoveCharacter = { "PhysicsSystem::removeCharacter", Stdcall, { 0x000DBBE0, "55 8B 6C 24 08 57 33 FF 8D 83 20 23 00 00 8B FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
+    constinit decltype(ShadowList::Draw) ShadowList::Draw = { "ShadowList::draw", Stdcall, { 0x001700B0, "55 8B EC 83 E4 F0 81 EC 44 01 00 00 A1 ? ? ? ? 8B 88 90 D5 00 00 53 56 57 51" } };
+    constinit decltype(ShadowList::Visit) ShadowList::Visit = { "ShadowList::visit", Cdecl, { 0x0016C5E0, "55 8B EC 83 E4 F0 81 EC E8 00 00 00 8B 45 08 F3 0F 10 05 ? ? ? ? 0F 2F 40 14" } };
+    constinit decltype(ShadowList::Query) ShadowList::Query = { "ShadowList::query", Stdcall, { 0x000D2260, "55 8B EC 83 E4 F0 81 EC 54 02 00 00 53 8B 5D 08 56 8B 75 0C 57 8B C6 8B CB" } };
+    constinit decltype(ShadowList::TextureName) ShadowList::TextureName = { "ShadowList::textureName", 0x00290028 };
     constinit decltype(Sky::Initialize) Sky::Initialize = { "Sky::initialize", Cdecl, { 0x00173B80, "56 33 F6 68 C0 41 00 00 89 35 ? ? ? ? 89 35 ? ? ? ? 89 35" } };
     constinit decltype(Sky::Prepare) Sky::Prepare = { "Sky::prepare", Cdecl, { 0x001EC010, "55 8B EC 83 E4 F0 81 EC D8 01 00 00 F3 0F 10 05 ? ? ? ? F3 0F 11 44" } };
     constinit decltype(Sky::Draw) Sky::Draw = { "Sky::draw", Cdecl, { 0x001EB080, "55 8B EC 83 E4 F0 83 EC 1C F3 0F 10 50 04 F3 0F 10 18 F3 0F 10 05" } };
@@ -1091,6 +1096,10 @@ namespace black
             &CameraState::Select,
             &Camera::Current,
             &FogSettings::Apply,
+            &ShadowList::Draw,
+            &ShadowList::Visit,
+            &ShadowList::Query,
+            &ShadowList::TextureName,
             &Sky::Initialize,
             &Sky::Prepare,
             &Sky::Draw,

@@ -81,7 +81,7 @@ foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
-foreach(shader IN ITEMS Sky.vert.spv Sky.frag.spv Sparks.vert.spv Sparks.frag.spv GroundCover.vert.spv GroundCover.frag.spv Color.vert.spv Color.frag.spv Surface.vert.spv Surface.frag.spv Character.vert.spv Skin.vert.spv Skin.frag.spv Display.vert.spv Display.frag.spv World.vert.spv World.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
+foreach(shader IN ITEMS Shadow.vert.spv Shadow.frag.spv Sky.vert.spv Sky.frag.spv Sparks.vert.spv Sparks.frag.spv GroundCover.vert.spv GroundCover.frag.spv Color.vert.spv Color.frag.spv Surface.vert.spv Surface.frag.spv Character.vert.spv Skin.vert.spv Skin.frag.spv Display.vert.spv Display.frag.spv World.vert.spv World.frag.spv Overlay.vert.spv Overlay.frag.spv HDR10.frag.spv)
     configure_file("${PROJECT_SOURCE_DIR}/assets/shaders/${shader}" "${FOUNDRY_PACKAGE_DIR}/assets/shaders/${shader}" COPYONLY)
 endforeach()
 
@@ -155,6 +155,7 @@ add_library(bFoundry SHARED
     src/display/SceneView.cpp
     src/display/FrameSetup.cpp
     src/display/GroundCover.cpp
+    src/display/ContactShadows.cpp
     src/display/SkyDome.cpp
     src/display/SparkTrails.cpp
     src/display/MaterialImages.cpp

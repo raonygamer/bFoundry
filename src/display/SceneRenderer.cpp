@@ -1,12 +1,15 @@
 #include <foundry/display/SceneRenderer.hpp>
 
+#include <foundry/GAllocation.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/Equipment.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/SceneEffects.hpp>
 #include <foundry/black/Sky.hpp>
 #include <foundry/black/Streaming.hpp>
+#include <foundry/display/ContactShadows.hpp>
 #include <foundry/display/GroundCover.hpp>
 #include <foundry/display/MaterialImages.hpp>
 #include <foundry/display/SceneView.hpp>
@@ -224,6 +227,11 @@ namespace foundry::display
         render::DrawCall Sky;                                                           ///< Procedural sky pipeline.
         bool SkyReported = false;                                                       ///< Logged the first sky submission.
         bool SkyFailed = false;                                                         ///< Logged an unavailable sky view.
+        GAllocation Sphere;                                                             ///< Aligned title storage reused across synchronous receiver queries.
+        ContactShadows Receivers;                                                       ///< Contact geometry collected before entering the recorder.
+        render::DrawCall Shadows;                                                       ///< Shared contact projection pipeline.
+        bool ShadowsReported = false;                                                   ///< First nonempty batch logged.
+        bool ShadowsFailed = false;                                                     ///< First unavailable shadow pass logged.
         SparkTrails Trails;                                                             ///< Simulation history and persistent ribbon indices.
         render::DrawCall Sparks;                                                        ///< Additive trail pipeline.
         graphics::Projection SparkProjection;                                           ///< Eye-space projection captured before callbacks.
@@ -265,6 +273,40 @@ namespace foundry::display
                 Watch.Attach(*session.Runner.Machine);
         }
 
+        /// Gather visible static surfaces and moving contact planes without holding the frame lock.
+        /// @param list Ordered contact points for this view.
+        /// @return Footprint image selected from the current level dictionaries.
+        GPointer<const black::DrawTexture> CollectShadows(const black::ShadowList& list)
+        {
+            Receivers.Clear();
+            const auto resources = black::Resources::Get();
+            if (!resources || list.Count <= 0 || static_cast<std::size_t>(list.Count) > list.Items.size())
+                return nullptr;
+            const auto image = black::Resources::FindTexture(resources, black::ShadowList::TextureName.GetPointer());
+            if (!image)
+                return nullptr;
+            const auto* world = black::World::Get();
+            const GPointer<std::array<float, 4>> sphere(Sphere.GetAddress());
+            for (const auto& item : std::span(list.Items).first(static_cast<std::size_t>(list.Count)))
+            {
+                if (!(item.Opacity > 0.f))
+                    continue;
+                if (item.Kind >= 2)
+                {
+                    Receivers.Add(item);
+                    continue;
+                }
+                if (!world)
+                    continue;
+                const auto slot = std::ranges::find(world->Slots, item.Unit, &black::UnitSlot::Resident);
+                if (slot == world->Slots.end() || slot->State != black::UnitSlot::Ready || !slot->Geometry || !slot->Geometry->Tree)
+                    continue;
+                *sphere = { item.Position[0], item.Position[1], item.Position[2], 0.5f };
+                black::ShadowList::Query(slot->Geometry->Tree, sphere, black::ShadowList::Visit.GetFunction(), GPointer<const black::Shadow>::Of(&item));
+            }
+            return image.As<const black::DrawTexture>();
+        }
+
         /// Retire the remaining resident buffers and programs in command order.
         ~State()
         {
@@ -272,7 +314,7 @@ namespace foundry::display
                 Release(strip);
             // Character and Surface share the same fragment program.
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
-            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &World, &Color, &Surface, &Ground, &Sky, &Shadows, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -490,6 +532,7 @@ namespace foundry::display
         setup(data.Surface, vertex("Surface.vert.spv"), fragment("Surface.frag.spv"));
         setup(data.Character, vertex("Character.vert.spv"), data.Surface.Pipeline.FragmentShader);
         setup(data.Ground, vertex("GroundCover.vert.spv"), fragment("GroundCover.frag.spv"));
+        setup(data.Shadows, vertex("Shadow.vert.spv"), fragment("Shadow.frag.spv"));
         setup(data.Sky, vertex("Sky.vert.spv"), fragment("Sky.frag.spv"));
         setup(data.Sparks, vertex("Sparks.vert.spv"), fragment("Sparks.frag.spv"));
         data.Sparks.Pipeline.PrimitiveTopology = render::Topology::Triangles;
@@ -655,7 +698,37 @@ namespace foundry::display
             });
         }))
             Logger::Warn("graphics: spark routine unavailable");
-        constexpr std::array Views = { graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
+        using black::ShadowList;
+        if (!ShadowList::Draw || !ShadowList::Visit || !ShadowList::Query || !ShadowList::TextureName || !black::Resources::FindTexture ||
+            !data.Sphere.Reserve(*session.Runner.Machine, sizeof(std::array<float, 4>)) ||
+            !data.Hooks.HookFunction(ShadowList::Draw, [this, device = session.Direct3D](auto&, GPointer<const ShadowList> list)
+        {
+            const auto* display = black::Display::Get();
+            if (!display || !list)
+                return;
+            const auto image = state->CollectShadows(*list);
+            device->RecordFrame([&](auto& surface)
+            {
+                const auto size = surface.Begin();
+                if (!size.Width || !size.Height)
+                    return;
+                state->Shadows.Textures[0] = image ? state->Images.Bind(image) : render::TextureBinding{};
+                const auto result = state->Composition.Render(SceneView(*display, graphics::ContactShadows.Value, size), false);
+                if (!result && !state->ShadowsFailed)
+                {
+                    Logger::Warn("graphics: contact shadows unavailable ({})", static_cast<unsigned>(result.error()));
+                    state->ShadowsFailed = true;
+                }
+            });
+        }) ||
+            !data.Hooks.HookFunction(ShadowList::Visit, [this](auto&, GPointer<const black::ShadowReceiver> face, GPointer<const black::Shadow> shadow)
+        {
+            if (face && shadow)
+                state->Receivers.Add(*shadow, *face);
+            return true;
+        }))
+            Logger::Warn("graphics: contact shadow routines unavailable");
+        constexpr std::array Views = { graphics::ContactShadows, graphics::Sky, graphics::Sparks, graphics::World, graphics::Characters, graphics::Translucent, graphics::GroundCover, graphics::Viewmodel };
         static_assert(std::ranges::all_of(Views, [](Identifier id)
         {
             return id.Value != 0;
@@ -672,7 +745,7 @@ namespace foundry::display
     void SceneRenderer::Prepare(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
-        if (view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
+        if (view.ID == graphics::ContactShadows.Value || view.ID == graphics::Sky.Value || view.ID == graphics::GroundCover.Value || view.ID == graphics::Sparks.Value)
             return;
         auto& layer = data.ForView(view.ID);
         if (layer.ID == graphics::World || layer.ID == graphics::Translucent)
@@ -769,6 +842,16 @@ namespace foundry::display
     void SceneRenderer::Record(graphics::Provider& owner, const graphics::View& view)
     {
         auto& data = *state;
+        if (view.ID == graphics::ContactShadows.Value)
+        {
+            const auto count = data.Receivers.Record(data.Recorder, view, data.Shadows);
+            if (count && !data.ShadowsReported)
+            {
+                Logger::Info("graphics: {} contact shadow triangles in one batch", count);
+                data.ShadowsReported = true;
+            }
+            return;
+        }
         if (view.ID == graphics::Sky.Value)
         {
             if (data.Dome.Record(view, data.Sky) && !data.SkyReported)

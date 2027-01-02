@@ -28,6 +28,14 @@ The USA driver and view upload previously wrote 104 and 76 bytes per camera sele
 
 Native interface drawing and HUD placement both use the 640 × 480 logical canvas defined by `FrameSurface::Canvas`. The stock path continues to query the XDK viewport.
 
+### Contact shadows
+
+Subscribe to `graphics::ContactShadows` for the scene pass before ground cover. USA 0x1700B0 supplied up to eight contacts. [ContactShadows](../src/display/ContactShadows.cpp) batches the triangles returned by the title's sphere query and the tangent planes of moving surfaces. The [vertex shader](../assets/shaders/Shadow.vert) projects each footprint in XZ and applies the title's colour quantization. The [fragment shader](../assets/shaders/Shadow.frag) clips to the footprint and samples the level's SDT texture. Depth testing stays enabled with writes disabled. No title memory is borrowed during playback.
+
+In two USA Veblensk frames with an ABI 78 mod drawing in all eight views, the cursor stayed fixed from 0x1EE836 through 0x1EEA35. The shadow interval alone previously advanced 500 bytes in the camera test. The first remaining writer was inside the call to 0x15AC90. A full frame advanced 14,220 bytes. Other effects vary between runs.
+
+An offscreen Vulkan test compared a static receiver triangle with a plane covering the same footprint. Both playback modes produced the same 524,288 covered pixels at 2048 × 1024, including the expected half-opacity response on a half-alpha test mask. A second, occluded shadow left those pixels unchanged. A visual comparison against a moving in-game receiver remains open.
+
 ### Sky
 
 Subscribe to `graphics::Sky` for the camera background. [SkyDome](../src/display/SkyDome.cpp) records one draw before world geometry. The [vertex shader](../assets/shaders/Sky.vert) generates 32 sectors from one 84-byte index buffer and removes camera translation. The [fragment shader](../assets/shaders/Sky.frag) samples the gradient and the selected cylindrical or planar cloud layer directly. The title's middle band pass only writes intermediate alpha. Cloud alpha controls the final RGB mix, so the native shader needs just the two colour columns of the gradient.
