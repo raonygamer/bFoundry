@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <thread>
+#include <unordered_map>
 
 namespace foundry::graphics
 {
@@ -27,7 +28,7 @@ namespace foundry::graphics
             std::vector<FilterBlock> Blocks;          ///< Per-live-pass storage, empty for static layers.
             std::vector<FilterParameters> Parameters; ///< Views of the finished constant blocks.
             std::atomic<bool> Ready = true;           ///< Publishes this layer independently.
-            bool Enabled = true;                      ///< Result of this picture's recording.
+            bool Enabled = false;                     ///< Requested at admission, immutable while the worker runs.
             bool Failed = false;                      ///< Suppress callbacks after an exception.
             bool Warned = false;                      ///< Suppress repeated recording failures.
             bool Motion = false;                      ///< Reachable velocity read.
@@ -70,23 +71,94 @@ namespace foundry::graphics
             {
                 try
                 {
-                    Enabled = !Failed && Source.Record(picture, Blocks);
-                    if (Enabled)
-                    {
-                        const auto order = Graph.GetOrder(Output);
-                        for (std::size_t i = 0; i < order.size(); ++i)
-                            Parameters[order[i]] = { { Blocks[i].Vertex }, { Blocks[i].Fragment } };
-                        Enabled = Graph.Prepare({ .Output = Output, .Vertex = Vertex, .Parameters = Parameters, .Size = picture.Size, .Replace = true });
-                    }
+                    Source.Record(picture, Blocks);
+                    const auto order = Graph.GetOrder(Output);
+                    for (std::size_t i = 0; i < order.size(); ++i)
+                        Parameters[order[i]] = { { Blocks[i].Vertex }, { Blocks[i].Fragment } };
+                    Failed = !Graph.Prepare({ .Output = Output, .Vertex = Vertex, .Inputs = {}, .Parameters = Parameters, .Size = picture.Size, .Replace = true });
                 }
                 catch (...)
                 {
                     Failed = true;
-                    Enabled = false;
                     Logger::Warn("graphics: filter {} recording failed", Output.Value);
                 }
                 Ready.store(true, std::memory_order_release);
                 Ready.notify_one();
+            }
+        };
+
+        /// One immutable traversal and its recording order, rebuilt only on registration changes.
+        struct Variant
+        {
+            std::vector<ScenePass> Host; ///< Native declarations shared by all registrations.
+            FrameGraph Graph;            ///< Combined host operations and layer outputs.
+            std::vector<Layer*> Order;   ///< Live layers in consumption order.
+
+            /// @param layers All registered layers in stable priority order.
+            /// @param adding Newly registered provider whose dependencies must all resolve.
+            /// @return Whether both host and provider operations form a valid traversal.
+            bool Compile(std::span<const std::unique_ptr<Layer>> layers, const FilterProvider* adding)
+            {
+                std::vector<FramePass> passes;
+                std::unordered_map<Identifier, Layer*> outputs;
+                std::unordered_map<Identifier, Identifier> tails;
+                for (const auto& layer : layers)
+                    if (!outputs.emplace(layer->Output, layer.get()).second)
+                        return false;
+                for (const auto& host : Host)
+                {
+                    if (outputs.contains(host.Node.Name))
+                        return false;
+                    passes.push_back(host.Node);
+                }
+
+                // Expand each colour chain in priority order. A layer naming another layer
+                // follows it before the next sibling. Missing providers leave dormant branches.
+                std::vector<Layer*> pending;
+                const auto append = [&](Identifier after)
+                {
+                    for (auto it = layers.rbegin(); it != layers.rend(); ++it)
+                        if ((*it)->After == after)
+                            pending.push_back(it->get());
+                };
+                for (const auto& host : Host)
+                {
+                    if (!host.PublishesColor)
+                        continue;
+                    auto tail = host.Node.Name;
+                    append(tail);
+                    while (!pending.empty())
+                    {
+                        const auto* layer = pending.back();
+                        pending.pop_back();
+                        passes.push_back({ layer->Output, { tail }, host.Node.Stage });
+                        tail = layer->Output;
+                        append(tail);
+                    }
+                    if (tail != host.Node.Name)
+                        tails.emplace(host.Node.Name, tail);
+                }
+                // Native consumers see the final scene colour for each incoming dependency.
+                for (auto& pass : std::span(passes).first(Host.size()))
+                    for (auto& input : pass.After)
+                        if (const auto it = tails.find(input); it != tails.end())
+                            input = it->second;
+
+                if (!Graph.Compile(passes))
+                    return false;
+                std::vector<std::uint32_t> stages;
+                for (const auto& host : Host)
+                    if (!std::ranges::contains(stages, host.Node.Stage))
+                        stages.push_back(host.Node.Stage);
+                std::ranges::sort(stages);
+                for (auto stage : stages)
+                    for (auto id : Graph.GetStage(stage))
+                        if (const auto it = outputs.find(id); it != outputs.end())
+                            Order.push_back(it->second);
+                return !adding || std::ranges::all_of(layers, [&](const auto& layer)
+                {
+                    return &layer->Source != adding || std::ranges::contains(Order, layer.get());
+                });
             }
         };
     }
@@ -103,21 +175,37 @@ namespace foundry::graphics
         };
 
         Renderer& Recorder;                         ///< Shared device.
-        std::vector<Identifier> Boundaries;         ///< Supported scene inputs.
+        std::vector<Variant> Variants;              ///< Host and provider schedules.
+        std::span<Layer* const> Active;             ///< Current variant, valid until the next edit.
         std::vector<std::unique_ptr<Layer>> Layers; ///< Stable while recording.
         std::atomic<Task> Pending = Task::Idle;     ///< Work handoff.
         std::thread Worker;                         ///< Created only for dynamic providers.
         std::uint64_t Picture = 0;                  ///< Snapshot for this batch.
         Extent Size;                                ///< Dimensions at admission.
-        bool Motion = false;                        ///< Cached velocity demand.
-        bool Dynamic = false;                       ///< At least one callback to record.
+        bool Dynamic = false;                       ///< At least one requested callback in this picture.
 
         /// @param renderer Owning recorder.
-        /// @param boundaries Supported scene inputs.
-        State(Renderer& renderer, std::span<const Identifier> boundaries) :
-            Recorder(renderer),
-            Boundaries(boundaries.begin(), boundaries.end())
+        explicit State(Renderer& renderer) :
+            Recorder(renderer)
         {
+        }
+
+        /// @param adding Provider being added, or null on withdrawal.
+        /// @return Whether all variants compiled. Rejected registrations leave the previous graphs intact.
+        bool Rebuild(const FilterProvider* adding)
+        {
+            std::vector<Variant> next;
+            for (const auto& variant : Variants)
+            {
+                auto& replacement = next.emplace_back();
+                replacement.Host = variant.Host;
+                if (!replacement.Compile(Layers, adding))
+                    return false;
+            }
+            Active = {};
+            Size = {};
+            Variants = std::move(next);
+            return true;
         }
 
         /// Await the previous batch before editing its storage.
@@ -141,20 +229,19 @@ namespace foundry::graphics
         /// Publish each independent layer before advancing to the next.
         void Record()
         {
-            for (const auto& layer : Layers)
-                if (!layer->Blocks.empty())
+            for (auto* layer : Active)
+                if (layer->Enabled && !layer->Blocks.empty())
                     layer->Record({ Picture, Size, layer->Output });
         }
 
-        /// Recompute resource demand only on registration changes.
+        /// Keep a worker only while there are dynamic providers.
         void Update()
         {
-            Motion = std::ranges::any_of(Layers, &Layer::Motion);
-            Dynamic = std::ranges::any_of(Layers, [](const auto& layer)
+            const bool dynamic = std::ranges::any_of(Layers, [](const auto& layer)
             {
                 return !layer->Blocks.empty();
             });
-            if (!Dynamic)
+            if (!dynamic)
                 Stop();
             else if (!Worker.joinable())
             {
@@ -181,14 +268,37 @@ namespace foundry::graphics
         }
     };
 
-    bool FilterProvider::Record(const FilterFrame&, std::span<FilterBlock>)
+    bool FilterProvider::IsEnabled(std::uint64_t, Identifier) const
     {
         return true;
     }
 
-    FilterStack::FilterStack(Renderer& renderer, std::span<const Identifier> boundaries) :
-        state(std::make_unique<State>(renderer, boundaries))
+    void FilterProvider::Record(const FilterFrame&, std::span<FilterBlock>)
     {
+    }
+
+    FilterStack::FilterStack(Renderer& renderer) :
+        state(std::make_unique<State>(renderer))
+    {
+    }
+
+    bool FilterStack::AddSchedule(std::span<const ScenePass> passes)
+    {
+        if (!state->Layers.empty() || passes.empty())
+            return false;
+        Variant variant;
+        variant.Host.assign(passes.begin(), passes.end());
+        if (!variant.Compile({}, nullptr))
+            return false;
+        state->Variants.push_back(std::move(variant));
+        return true;
+    }
+
+    std::span<const Identifier> FilterStack::GetStage(std::size_t variant, std::uint32_t stage) const noexcept
+    {
+        if (variant >= state->Variants.size())
+            return {};
+        return state->Variants[variant].Graph.GetStage(stage);
     }
 
     FilterStack::~FilterStack()
@@ -210,7 +320,7 @@ namespace foundry::graphics
         {
             for (const auto& description : source.Describe())
             {
-                if (!std::ranges::contains(data.Boundaries, description.After) || std::ranges::contains(pending, description.Output, &Layer::Output))
+                if (!description.After || data.Variants.empty())
                     return false;
                 auto& layer = pending.emplace_back(std::make_unique<Layer>(data.Recorder, source, order, description));
                 if (!layer->Compile(description))
@@ -225,6 +335,14 @@ namespace foundry::graphics
             return false;
         const auto position = std::ranges::upper_bound(data.Layers, order, {}, &Layer::Order);
         data.Layers.insert(position, std::make_move_iterator(pending.begin()), std::make_move_iterator(pending.end()));
+        if (!data.Rebuild(&source))
+        {
+            std::erase_if(data.Layers, [&](const auto& layer)
+            {
+                return &layer->Source == &source;
+            });
+            return false;
+        }
         data.Update();
         return true;
     }
@@ -236,12 +354,9 @@ namespace foundry::graphics
         {
             return &layer->Source == &source;
         });
+        // Removing a provider can only prune branches of a previously valid schedule.
+        state->Rebuild(nullptr);
         state->Update();
-    }
-
-    bool FilterStack::NeedsVelocity() const noexcept
-    {
-        return state->Motion;
     }
 
     bool FilterStack::IsEmpty() const noexcept
@@ -249,16 +364,46 @@ namespace foundry::graphics
         return state->Layers.empty();
     }
 
-    void FilterStack::Begin(std::uint64_t picture, Extent size)
+    bool FilterStack::Admit(std::uint64_t picture, std::size_t variant)
     {
         auto& data = *state;
         data.Drain();
         data.Picture = picture;
+        data.Size = {};
+        data.Active = {};
+        data.Dynamic = false;
+        if (variant >= data.Variants.size())
+            return false;
+        data.Active = data.Variants[variant].Order;
+        bool motion = false;
+        for (auto* layer : data.Active)
+        {
+            try
+            {
+                layer->Enabled = !layer->Failed && layer->Source.IsEnabled(picture, layer->Output);
+            }
+            catch (...)
+            {
+                layer->Enabled = false;
+                layer->Failed = true;
+                Logger::Warn("graphics: filter {} selection failed", layer->Output.Value);
+            }
+            motion |= layer->Enabled && layer->Motion;
+            data.Dynamic |= layer->Enabled && !layer->Blocks.empty();
+        }
+        return motion;
+    }
+
+    void FilterStack::Begin(Extent size)
+    {
+        auto& data = *state;
+        if (data.Size.Width || !size.Width || !size.Height)
+            return;
         data.Size = size;
         if (!data.Dynamic)
             return;
-        for (const auto& layer : data.Layers)
-            if (!layer->Blocks.empty())
+        for (auto* layer : data.Active)
+            if (layer->Enabled && !layer->Blocks.empty())
                 layer->Ready.store(false, std::memory_order_relaxed);
         if (data.Worker.joinable())
         {
@@ -269,28 +414,27 @@ namespace foundry::graphics
             data.Record();
     }
 
-    void FilterStack::Apply(Identifier after, FrameSurface& surface)
+    void FilterStack::Apply(Identifier output, FrameSurface& surface)
     {
         if (!state->Size.Width || surface.GetPictureIndex() != state->Picture)
             return;
-        for (auto& layer : state->Layers)
+        const auto found = std::ranges::find(state->Active, output, &Layer::Output);
+        if (found == state->Active.end() || !(*found)->Enabled)
+            return;
+        auto* layer = *found;
+        if (!layer->Ready.load(std::memory_order_acquire))
+            layer->Ready.wait(false, std::memory_order_acquire);
+        if (layer->Failed)
+            return;
+        const auto* pass = state->Recorder.GetCurrentPass();
+        if (!pass || (layer->Motion && !pass->Velocity))
+            return;
+        const std::array inputs = { pass->Color, pass->Depth, pass->Velocity };
+        const bool submitted = layer->Blocks.empty() ? layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Parameters = {}, .Replace = true }) : layer->Graph.Submit(surface, inputs);
+        if (!submitted && !layer->Warned)
         {
-            if (layer->After != after)
-                continue;
-            if (!layer->Ready.load(std::memory_order_acquire))
-                layer->Ready.wait(false, std::memory_order_acquire);
-            if (!layer->Enabled)
-                continue;
-            const auto* pass = state->Recorder.GetCurrentPass();
-            if (!pass || (layer->Motion && !pass->Velocity))
-                continue;
-            const std::array inputs = { pass->Color, pass->Depth, pass->Velocity };
-            const bool submitted = layer->Blocks.empty() ? layer->Graph.Record(surface, { .Output = layer->Output, .Vertex = layer->Vertex, .Inputs = inputs, .Replace = true }) : layer->Graph.Submit(surface, inputs);
-            if (!submitted && !layer->Warned)
-            {
-                Logger::Warn("graphics: filter {} unavailable", layer->Output.Value);
-                layer->Warned = true;
-            }
+            Logger::Warn("graphics: filter {} unavailable", layer->Output.Value);
+            layer->Warned = true;
         }
     }
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/graphics/FrameGraph.hpp>
+#include <foundry/graphics/FilterStack.hpp>
 
 namespace foundry::display
 {
@@ -37,13 +37,14 @@ namespace foundry::display
         static constexpr Identifier Interface = Identifier("foundry:interface");
 
         /// Compile both first-person variants before recording begins.
-        SceneSchedule();
+        /// @param filters Shared graph registry for this scene.
+        explicit SceneSchedule(graphics::FilterStack& filters);
         /// @param deferred Whether the weapon must remain sharp after scene blur.
         /// @param input Currently live simulation inputs.
         /// @return Ordered native operations, with exactly one first-person slot per picture.
         std::span<const Identifier> Get(bool deferred, Input input) const noexcept;
 
     private:
-        std::array<graphics::FrameGraph, 2> plans; ///< Normal and deferred first-person rendering.
+        graphics::FilterStack& registry; ///< Holds both first-person variants and their extensions.
     };
 }

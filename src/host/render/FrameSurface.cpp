@@ -278,6 +278,7 @@ namespace foundry::host::render
         else
             skipped.fetch_add(1, std::memory_order_relaxed);
         active = false;
+        filterVelocity = false;
         repeat = false;
         rejected = false;
         reserved = false;

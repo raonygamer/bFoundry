@@ -3,6 +3,8 @@
 #include <foundry/display/SceneSchedule.hpp>
 #include <foundry/graphics/Composition.hpp>
 
+#include <foundry/host/render/null/NullRenderer.hpp>
+
 #include <algorithm>
 
 namespace foundry::host::tests
@@ -13,7 +15,9 @@ namespace foundry::host::tests
         {
             using namespace graphics;
             using Schedule = display::SceneSchedule;
-            const Schedule schedule;
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            FilterStack filters(renderer);
+            const Schedule schedule(filters);
             for (bool deferred : { false, true })
             {
                 std::vector<Identifier> order;

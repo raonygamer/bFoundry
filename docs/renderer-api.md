@@ -10,8 +10,8 @@
 flowchart TD
     Guest[Visibility, camera and effect inputs] --> Driver[SceneDriver and input hooks]
     Driver --> Title[SceneRenderer]
-    Graph[FrameGraph] --> Schedule[SceneSchedule]
-    Schedule -->|ordered views and resolves| Title
+    Schedule[SceneSchedule] -->|native declarations| Graph[FrameGraph]
+    Graph -->|ordered views, layers and resolves| Title
     Graph --> Filters
     Title -->|15 procedural views| Compose[Composition]
     Title --> Geometry[MeshRenderer]
@@ -23,7 +23,9 @@ flowchart TD
     Record --> Recorder[Renderer]
     Title --> Filters[FilterGraph]
     Mods --> Stack[FilterStack]
-    Stack --> Filters
+    Stack -->|named dependencies| Graph
+    Stack -->|enabled outputs| Surface
+    Stack -->|worker recording| Filters
     Filters -->|selected colour schedule| Recorder
     Title -->|finish scene| Surface
     Surface --> Canvas[Interface and overlay batches]
@@ -39,9 +41,9 @@ flowchart TD
 
 ### Scene scheduling
 
-[FrameGraph](../include/foundry/graphics/FrameGraph.hpp) compiles named operations into ordered spans. Each operation names its prerequisites and the stage where its inputs are live. Stages run in ascending order. Within a stage, dependencies come first and identifiers break ties. Missing names, cycles and dependencies on later stages reject the edit and leave the active plan intact. A mod can use this compiler for its own work and join the built-in views through the producer API. The built-in dependencies are fixed at startup.
+[FrameGraph](../include/foundry/graphics/FrameGraph.hpp) compiles named operations into ordered spans. Each operation names its prerequisites and the stage where its inputs are live. Stages run in ascending order. Within a stage, dependencies come first and identifiers break ties. Missing names, cycles and dependencies on later stages reject the edit and leave the active plan intact. A mod can use this compiler for its own work and join the built-in views through the producer API. Provider registration and withdrawal rebuild the combined schedules outside frame submission.
 
-[SceneSchedule](../src/display/SceneSchedule.cpp) compiles two plans covering 24 views and five operations. [SceneRenderer](../src/display/SceneRenderer.cpp) reads the screen effect once when visibility is ready to choose the weapon slot. The debugger can hide the weapon in either slot. Effects that have no work preserve the incoming colour.
+[SceneSchedule](../src/display/SceneSchedule.cpp) declares two plans covering 24 views and five operations. Each declares when the full scene attachments are available. The compiler splices layer outputs into the incoming dependencies of later scene operations and orders worker jobs by first use. [SceneRenderer](../src/display/SceneRenderer.cpp) reads the screen effect once when visibility is ready to choose the weapon slot. The debugger can hide the weapon in either slot. Effects that have no work preserve the incoming colour.
 
 | Live input | Recording order |
 | --- | --- |
@@ -72,15 +74,19 @@ On an RX 7600 an offscreen test drew 193 overlapping ranges. A visible and a tan
 
 ### Registering scene filters
 
-Use mod ABI 90 and rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one full-resolution result and an insertion point after `World`, `Translucent`, `LateWorld` or `ScreenTint`. Layers at a boundary run by ascending draw order and then registration order. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+Use mod ABI 91 and rebuild modules with the matching SDK. Set `ModContext::Filters` to a [FilterProvider](../include/foundry/graphics/FilterStack.hpp) during startup. The runtime registers it independently of mesh and procedural producers. Return an ordered span of layers from `Describe`. Each layer supplies a vertex shader, named fragment passes, one uniquely named full-resolution result and an `After` dependency. Name a main scene colour producer or another registered output. Siblings run by ascending draw order and then registration order. A dependent branch follows its producer before the next sibling. Withdrawing a provider suspends branches that require its outputs until registration restores them. An invalid layer rejects the provider's entire registration. The runtime drains recording and withdraws the provider before Stop. Keep the shader handles alive until then.
+
+The scene publishes colour after `Sky`, `World`, `Viewmodel`, `Characters`, `Translucent`, `Decals`, `Casings`, `LateWorld`, `Glass`, `Sparks`, `Tracers`, `Particles`, `CompositeGlow`, `CameraBlur`, `MuzzleFlash` and `ScreenTint`. A dependency on `Viewmodel` follows the weapon between the normal and focused schedules. Secondary cameras, reduced emission targets, conditional water and shadow work, repeated grass submissions and the interface have different attachment or execution lifetimes.
 
 A layer can import `SceneColor`, `SceneDepth` and `SceneVelocity`. Its selected result determines every intermediate draw and the required imports. Even a registered velocity reader incurs no motion cost if its result cannot reach the output. An unavailable required motion attachment skips that layer. Depth and motion stay out of the replacement colour pass so shaders can sample them directly. The renderer restores both before continuing the scene. Vulkan transitions declared reads before opening dynamic rendering. Draws with late bindings still use the backend's per-draw dependency tracking.
 
-For a dynamic layer, implement `Record` to populate the runtime-owned byte vectors of each reachable pass in dependency order. Return false to leave the colour unchanged. A single worker records the live draws, including shader selection, viewport, scissor, blend state and uniform bindings, while the title submits the scene. It publishes each layer independently. The recorder resolves live attachments and submits draws in dependency order. Recording falls back to inline execution if worker creation fails. Static layers use no worker. Use the supplied picture snapshot and thread-safe application data. Device commands and title memory stay on their owning threads. A provider that throws during recording loses that layer until re-registration.
+Override `IsEnabled(picture, output)` to select a layer before attachment allocation. It runs on the scene thread. Disabled layers pass through incoming colour and request no resources or recording work. Independent observers can still require velocity. The index may repeat after a rejected picture. ABI 91 moves this decision out of `Record`, which now returns void.
+
+For a dynamic layer, implement `Record` to populate the runtime-owned byte vectors of each reachable pass in dependency order. A single worker records the live draws, including shader selection, viewport, scissor, blend state and uniform bindings, while the title submits the scene. It publishes each layer independently. The recorder resolves live attachments and submits draws in dependency order. Recording falls back to inline execution if worker creation fails. Static layers use no worker. Use the supplied picture snapshot and thread-safe application data. Device commands and title memory stay on their owning threads. A provider that throws during recording loses that layer until re-registration.
 
 For a standalone graph, call `Prepare` with explicit reference dimensions and empty `Inputs`. Keep uniform storage valid until `Submit` binds the imported images on the recording thread. Synchronize access to each graph. Each submit attempt consumes the prepared work, including failures such as a changed scene size. Use `Record` for immediate execution on the recording thread.
 
-In a USA Treneska test an external module toggled a dynamic red tint after `ScreenTint` while the original HUD retained its colours. The module's unused motion reader was absent from its recording callback. Host tests check the same dependency selection, sharing between successive graphs and withdrawal during recording in both playback modes.
+In a USA Treneska test an external module toggled a dynamic red tint after `ScreenTint` while the original HUD retained its colours. The module's unused motion reader was absent from its recording callback. With ABI 91 a second test placed the filter after `MuzzleFlash` and declared a live motion input. Motion was absent, present, present and absent across four samples as the filter switched off, on, on and off. The focused weapon retained its colour after the filtered world. Host tests check dependency selection, sharing between successive graphs and withdrawal during recording in both playback modes.
 
 ### Compiled colour filters
 

@@ -126,6 +126,7 @@ namespace foundry::display
             Beams(Recorder),
             Blur(Recorder),
             Glow(Recorder),
+            Schedule(composition.GetFilters()),
             Sprites(Recorder),
             Trails(Recorder),
             Hooks(*session.Runner.Machine)
@@ -217,7 +218,7 @@ namespace foundry::display
             {
                 Advance(frame);
                 if (!filters.IsEmpty())
-                    filters.Begin(frame, size);
+                    filters.Begin(size);
             }
             for (auto id : Schedule.Get(Focused, input))
             {
@@ -255,12 +256,16 @@ namespace foundry::display
                 case SceneSchedule::Interface.Value:
                     surface.BeginInterface();
                     break;
-                default:
+                case graphics::World.Value:
+                case graphics::Characters.Value:
+                case graphics::Translucent.Value:
+                case graphics::LateWorld.Value:
                     Geometry.RenderView(frame, size, display, id);
                     break;
-                }
-                if (!filters.IsEmpty())
+                default:
                     filters.Apply(id, surface);
+                    break;
+                }
             }
         }
 
@@ -521,8 +526,12 @@ namespace foundry::display
                         Glow.Composite(surface, blur ? effects.Blend : 0.f);
                     }
                     break;
-                default:
+                case graphics::ParticleGlow.Value:
+                case graphics::Particles.Value:
                     EffectView(display, id, extent, ParticlesFailed);
+                    break;
+                default:
+                    Composition.GetFilters().Apply(id, surface);
                     break;
                 }
             }
@@ -578,11 +587,13 @@ namespace foundry::display
                 black::CameraBlur::Update(GPointer<black::CameraBlur>::Of(&blur));
                 const bool filter = blur.Intensity > CameraFilter::Threshold && display->ViewportHeight;
                 const bool flash = effects->Quad.Flash.Stage < 3 || Composition.HasOtherProducer(graphics::MuzzleFlash, producer);
-                if (filter || flash)
+                if (filter || flash || !Composition.GetFilters().IsEmpty())
                     device.RecordFrame([&](auto& surface)
                     {
                         for (auto id : Schedule.Get(Focused, SceneSchedule::CameraMotion))
                         {
+                            if (id != SceneSchedule::CameraBlur && id != graphics::MuzzleFlash)
+                                Composition.GetFilters().Apply(id, surface);
                             if (id == SceneSchedule::CameraBlur && filter)
                             {
                                 const auto& viewport = display->View.Viewport;
@@ -797,8 +808,9 @@ namespace foundry::display
             {
                 if (input == SceneSchedule::MainCamera)
                 {
-                    surface.SetFilterVelocity(state->Composition.GetFilters().NeedsVelocity());
                     state->Focused = effects.IsViewmodelDeferred();
+                    auto& filters = state->Composition.GetFilters();
+                    surface.SetFilterVelocity(!filters.IsEmpty() && filters.Admit(surface.GetPictureIndex(), state->Focused));
                     state->Fog = environment ? SceneFog(environment->Distance, environment->Color, environment->Density) : graphics::LinearFog{};
                 }
                 state->RecordScene(input, surface, display, effects);

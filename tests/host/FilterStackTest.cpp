@@ -1,5 +1,7 @@
 #include "Check.hpp"
 
+#include <foundry/display/SceneSchedule.hpp>
+#include <foundry/graphics/Composition.hpp>
 #include <foundry/graphics/FilterStack.hpp>
 #include <foundry/host/render/null/NullRenderer.hpp>
 
@@ -19,7 +21,13 @@ namespace foundry::host::tests
 
         struct Capture final : render::NullRenderer
         {
-            using NullRenderer::NullRenderer;
+            render::Capabilities Features = { .MaxTargetSize = 4096 };
+
+            const render::Capabilities& GetCapabilities() const noexcept override
+            {
+                return Features;
+            }
+
             std::vector<render::PassInfo> Passes;
             bool Valid = true;
 
@@ -48,14 +56,20 @@ namespace foundry::host::tests
                 return Layers;
             }
 
-            bool Record(const FilterFrame& frame, std::span<FilterBlock> blocks) override
+            bool Active = true;
+
+            bool IsEnabled(std::uint64_t, Identifier) const override
+            {
+                return Active;
+            }
+
+            void Record(const FilterFrame& frame, std::span<FilterBlock> blocks) override
             {
                 ++Calls;
                 Worker = std::this_thread::get_id();
-                Valid &= frame.Size.Width && frame.Output == Final && blocks.size() == 2 && blocks[0].Pass == Reduced && blocks[1].Pass == Final;
+                Valid &= frame.Size.Width && frame.Output == Layers[0].Output && blocks.size() == 2 && blocks[0].Pass == Reduced && blocks[1].Pass == frame.Output;
                 for (auto& block : blocks)
                     block.Fragment.assign(1, std::byte{ 7 });
-                return true;
             }
         };
 
@@ -63,31 +77,34 @@ namespace foundry::host::tests
         {
             for (bool threaded : { false, true })
             {
-                auto backend = std::make_unique<Capture>(render::Format::RGBA16);
+                auto backend = std::make_unique<Capture>();
                 auto& log = *backend;
                 render::Renderer renderer(std::move(backend), threaded);
                 render::FrameSurface surface(renderer);
                 Effect first;
                 Effect second;
-                FilterStack stack(renderer, std::array{ Anchor });
+                FilterStack stack(renderer);
+                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { Anchor }, true } }));
                 first.Layers[0].After = {};
                 RUNNER_CHECK(!stack.Attach(first) && stack.IsEmpty());
                 first.Layers[0].After = Anchor;
-                RUNNER_CHECK(stack.Attach(first) && !stack.Attach(first) && !stack.NeedsVelocity());
-                second.Passes[0].Reads[1] = SceneVelocity;
-                RUNNER_CHECK(stack.Attach(second) && stack.NeedsVelocity());
-                stack.Detach(second);
-                RUNNER_CHECK(!stack.NeedsVelocity());
-                second.Passes[0].Reads[1] = SceneDepth;
-                RUNNER_CHECK(stack.Attach(second));
+                RUNNER_CHECK(stack.Attach(first) && !stack.Attach(first) && !stack.Admit(0, 0));
+                RUNNER_CHECK(!stack.Attach(second));
+                second.Passes[0].Name = second.Layers[0].Output = Identifier("test:second");
+                second.Layers[0].After = Final;
+                RUNNER_CHECK(stack.Attach(second, -1));
+                RUNNER_CHECK(!stack.Admit(surface.GetPictureIndex(), 0));
                 const auto size = surface.Begin();
                 const auto before = *renderer.GetCurrentPass();
-                stack.Begin(surface.GetPictureIndex(), size);
-                stack.Apply(Anchor, surface);
+                stack.Begin(size);
+                for (auto id : stack.GetStage(0, 0))
+                    if (id != Anchor)
+                        stack.Apply(id, surface);
                 const auto after = *renderer.GetCurrentPass();
                 RUNNER_CHECK(before.Color == after.Color && before.Depth == after.Depth);
                 surface.Present();
-                stack.Begin(10, size);
+                RUNNER_CHECK(!stack.Admit(10, 0));
+                stack.Begin(size);
                 stack.Detach(first);
                 stack.Detach(second);
                 RUNNER_CHECK(first.Valid && second.Valid && first.Calls == 2 && second.Calls == 2);
@@ -98,6 +115,81 @@ namespace foundry::host::tests
                 RUNNER_CHECK(log.Passes[1].Reads[1] == before.Depth && log.Passes[1].Color == log.Passes[2].Reads[0]);
                 RUNNER_CHECK(log.Passes.back().Color == before.Color);
             }
+        });
+
+        const TestCase FilterSelection("Only enabled reachable layers request velocity before attachment selection", []
+        {
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<Capture>();
+                auto& log = *backend;
+                log.Features.Velocity = true;
+                render::Renderer renderer(std::move(backend), threaded);
+                render::FrameSurface surface(renderer);
+                Effect effect;
+                effect.Passes[0].Reads[1] = SceneVelocity;
+                FilterStack stack(renderer);
+                RUNNER_CHECK(stack.AddSchedule(std::array{ ScenePass{ { Anchor }, true } }));
+                RUNNER_CHECK(stack.Attach(effect));
+                for (bool enabled : { false, true, false, true })
+                {
+                    effect.Active = enabled;
+                    const bool motion = stack.Admit(surface.GetPictureIndex(), 0);
+                    RUNNER_CHECK(motion == enabled);
+                    surface.SetFilterVelocity(motion);
+                    stack.Begin(surface.Begin());
+                    RUNNER_CHECK(bool(renderer.GetCurrentPass()->Velocity) == enabled);
+                    stack.Apply(Final, surface);
+                    surface.Present();
+                }
+                stack.Detach(effect);
+                surface.Begin();
+                RUNNER_CHECK(!renderer.GetCurrentPass()->Velocity);
+                surface.Present();
+                renderer.Finish();
+                RUNNER_CHECK(effect.Valid && effect.Calls == 2 && log.Valid && log.Passes.size() == 4);
+                RUNNER_CHECK(log.Passes[1].Reads[1] && log.Passes[3].Reads[1]);
+            }
+        });
+
+        const TestCase FilterDependencies("Combined scene graphs move with the weapon and prune unloaded dependencies", []
+        {
+            using Schedule = display::SceneSchedule;
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            Effect first;
+            Effect next;
+            Effect sibling;
+            FilterStack stack(renderer);
+            const Schedule schedule(stack);
+            first.Layers[0].After = Viewmodel;
+            next.Passes[0].Name = next.Layers[0].Output = Identifier("test:next");
+            next.Layers[0].After = Final;
+            next.Passes[0].Reads[1] = SceneVelocity;
+            sibling.Passes[0].Name = sibling.Layers[0].Output = Identifier("test:sibling");
+            sibling.Layers[0].After = Viewmodel;
+            RUNNER_CHECK(!stack.Attach(next));
+            RUNNER_CHECK(stack.Attach(first) && stack.Attach(next, -10) && stack.Attach(sibling, 2));
+            for (bool deferred : { false, true })
+            {
+                const auto stage = schedule.Get(deferred, deferred ? Schedule::Foreground : Schedule::Geometry);
+                const std::array expected = { Viewmodel, Final, next.Layers[0].Output, sibling.Layers[0].Output, deferred ? ScreenTint : Characters };
+                RUNNER_CHECK(!std::ranges::search(stage, expected).empty());
+                RUNNER_CHECK(stack.Admit(0, deferred));
+            }
+            stack.Detach(first);
+            RUNNER_CHECK(!stack.Admit(1, 0));
+            RUNNER_CHECK(!std::ranges::contains(schedule.Get(false, Schedule::Geometry), next.Layers[0].Output));
+            first.Layers[0].After = next.Layers[0].Output;
+            RUNNER_CHECK(!stack.Attach(first));
+            first.Layers[0].After = ParticleHalo;
+            RUNNER_CHECK(!stack.Attach(first));
+            first.Layers[0].After = Characters;
+            RUNNER_CHECK(stack.Attach(first) && stack.Admit(2, 1));
+            const std::array expected = { Characters, Final, next.Layers[0].Output, Translucent };
+            RUNNER_CHECK(!std::ranges::search(schedule.Get(true, Schedule::Geometry), expected).empty());
+            stack.Detach(sibling);
+            stack.Detach(next);
+            stack.Detach(first);
         });
     }
 }

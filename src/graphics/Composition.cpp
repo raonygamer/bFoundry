@@ -45,7 +45,7 @@ namespace foundry::graphics
     };
 
     Composition::Composition(host::render::Renderer& recorder, std::uint32_t matrices) :
-        filters(std::make_unique<FilterStack>(recorder, std::array{ World, Translucent, LateWorld, ScreenTint })),
+        filters(std::make_unique<FilterStack>(recorder)),
         renderer(recorder),
         capacity(matrices)
     {
