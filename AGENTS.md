@@ -128,3 +128,13 @@ Source folders: `apt/` holds the layouts and calls of EA's Apt, the game's Flash
 The runtime is built as part of bRunner, as its `packages/bFoundry` submodule, or on its own with `-DBRUNNER_SOURCE_DIR` set to a bRunner checkout. Keep it free of Windows-only and xbev3-era code: the static recompiler's `X86Context` hooks, safetyhook, D3D12, DirectWrite and WIC are gone. Features ported from [Blackout Legacy](https://github.com/raonygamer/blackout-legacy)'s runtime are rebuilt on bJIT hooks and bRunner's parts.
 
 Name each game function and address the runtime hooks in a `game::CodeSite` with the code that shows it is there, so that a fix is left out rather than misplaced where the game differs.
+
+### Shared SDK for built-in features and mods
+
+When a built-in feature needs a capability that a mod could reasonably use, expose it through the owning subsystem's public SDK and use that same API in bFoundry. Built-in and external callers follow the same registration, ordering, lifetime and error-handling rules. If the public API falls short, extend it at the point of ownership. Do not add a privileged path for built-in callers.
+
+Keep package discovery, dependency resolution and module lifecycle in the loader. Let each subsystem define its own typed API. Do not add feature-specific registration fields to [ModContext](include/foundry/Mod.hpp), teach the loader about individual subsystems or special-case a particular mod. These boundaries can live in one binary.
+
+Tie registrations to their owner. On failed startup, shutdown or reload, withdraw callbacks and finish any work that could still call into the module before releasing its state or unloading its code.
+
+When reviewing a new capability, trace one built-in use and verify that an external mod can do the same through the SDK alone. For example, BLACK and a mod should submit meshes through the same renderer API. The renderer should generate motion vectors on demand without either producer linking to the consumer.
