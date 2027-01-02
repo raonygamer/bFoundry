@@ -1,6 +1,7 @@
 #include <foundry/graphics/Scene.hpp>
 
 #include <foundry/host/render/Renderer.hpp>
+#include <foundry/host/support/ContentHash.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -39,27 +40,28 @@ namespace foundry::graphics
         };
     }
 
+    static_assert(std::tuple_size_v<decltype(SceneUniforms::Instances)> == host::render::InstanceBatch::Capacity);
     static_assert(sizeof(Affine) == 48 && sizeof(InstanceData) == 16);
     static_assert(offsetof(SceneUniforms, Instances) == 128 && sizeof(SceneUniforms) <= 16384);
 
     /// CPU pose arena and the table banks referenced by the current frame.
     struct Scene::Storage
     {
-        host::render::Renderer& Recorder;                                                             ///< Receives work in title thread order.
-        host::render::BufferHandle Table;                                                             ///< One bank for current poses, two when retaining history.
-        SceneUniforms Uniforms;                                                                       ///< Reused until each batch has been copied into the recorder.
-        std::array<host::render::IndexedDraw, std::tuple_size_v<decltype(Uniforms.Instances)>> Draws; ///< Scratch for ordered runs.
-        std::vector<Affine> Matrices;                                                                 ///< Latest poses, packed in contiguous world and skin ranges.
-        std::vector<Record> Records;                                                                  ///< Allocation metadata addressed by instance slot.
-        std::vector<std::uint64_t> Dirty;                                                             ///< One bit per changed starting slot.
-        std::vector<Range> Free;                                                                      ///< Disjoint free intervals in increasing order.
-        std::array<View, MaxViews> Cameras;                                                           ///< Last sealed projection and extent per view.
-        std::array<Projection, MaxViews> Previous;                                                    ///< Previous valid projection or the current one on reset.
-        std::uint32_t Valid = 0;                                                                      ///< Cameras retaining history in this frame.
-        std::uint32_t Views = 0;                                                                      ///< Number of active view slots.
-        std::uint64_t Frame = 0;                                                                      ///< Incremented once for each successful seal.
-        bool History = false;                                                                         ///< Whether the table holds both current and prior poses.
-        bool Sealed = false;                                                                          ///< Draws allowed and editing closed.
+        host::render::Renderer& Recorder;                                                           ///< Receives work in title thread order.
+        host::render::BufferHandle Table;                                                           ///< One bank for current poses, two when retaining history.
+        std::array<host::render::IndexedInstance, host::render::InstanceBatch::Capacity> Instances; ///< Scratch reused after snapshotting each batch.
+        std::vector<Affine> Matrices;                                                               ///< Latest poses, packed in contiguous world and skin ranges.
+        std::vector<Record> Records;                                                                ///< Allocation metadata addressed by instance slot.
+        std::vector<std::uint64_t> Dirty;                                                           ///< One bit per changed starting slot.
+        std::vector<Range> Free;                                                                    ///< Disjoint free intervals in increasing order.
+        std::array<View, MaxViews> Cameras;                                                         ///< Last sealed projection and extent per view.
+        std::array<std::array<Projection, 2>, MaxViews> Headers;                                    ///< Current and prior projection per view.
+        std::array<std::uint64_t, MaxViews> Versions = {};                                          ///< Cached vertex header hashes, invalidated at seal.
+        std::uint32_t Valid = 0;                                                                    ///< Cameras retaining history in this frame.
+        std::uint32_t Views = 0;                                                                    ///< Number of active view slots.
+        std::uint64_t Frame = 0;                                                                    ///< Incremented once for each successful seal.
+        bool History = false;                                                                       ///< Whether the table holds both current and prior poses.
+        bool Sealed = false;                                                                        ///< Draws allowed and editing closed.
 
         /// @param recorder Destination for the scene's commands.
         /// @param count Bounded capacity in affine matrices.
@@ -246,7 +248,8 @@ namespace foundry::graphics
             const bool continuous = history && !rebuild && i < data.Views && camera.ID == old.ID && camera.Size == old.Size && !camera.Cut;
             if (continuous)
                 data.Valid |= 1u << i;
-            data.Previous[i] = continuous ? old.Clip : camera.Clip;
+            data.Headers[i] = { camera.Clip, continuous ? old.Clip : camera.Clip };
+            data.Versions[i] = 0;
             old = camera;
         }
         data.Views = static_cast<std::uint32_t>(cameras.size());
@@ -348,47 +351,32 @@ namespace foundry::graphics
                 return std::unexpected(Error::InvalidInstance);
         }
 
-        auto& uniforms = data.Uniforms;
-        uniforms.Clip = data.Cameras[view].Clip;
-        uniforms.PreviousClip = data.Previous[view];
-        auto& draws = data.Draws;
-        auto call = state;
-        call.Pipeline.ColorFormat = data.Recorder.GetCurrentPass()->ColorFormat;
-        call.VertexStorage = data.Table;
+        const auto header = std::as_bytes(std::span(data.Headers[view]));
+        auto& version = data.Versions[view];
+        if (!version)
+            version = host::support::HashContents(header.data(), header.size());
         host::render::Frustum camera;
         if (!bounds.empty())
-            camera = host::render::Frustum::FromClip(uniforms.Clip);
+            camera = host::render::Frustum::FromClip(data.Cameras[view].Clip);
         while (!sections.empty())
         {
-            const auto count = std::min(sections.size(), uniforms.Instances.size());
-            std::size_t used = 0;
-            for (std::uint32_t i = 0; i < count; ++i)
+            const auto count = std::min(sections.size(), data.Instances.size());
+            for (std::size_t i = 0; i < count; ++i)
             {
                 const auto& part = sections[i];
-                uniforms.Instances[i] = data.Reference(part.Object.Slot, 1u << view);
-                if (used && bounds.empty())
-                {
-                    auto& last = draws[used - 1];
-                    if (last.FirstIndex == part.FirstIndex && last.Count == part.Count && last.VertexOffset == part.VertexOffset)
-                    {
-                        ++last.InstanceCount;
-                        continue;
-                    }
-                }
-                draws[used++] = { part.Count, 1, part.FirstIndex, part.VertexOffset, i };
+                const auto instance = data.Reference(part.Object.Slot, 1u << view);
+                data.Instances[i] = { part.Count, part.FirstIndex, part.VertexOffset, std::bit_cast<std::array<std::uint32_t, 4>>(instance) };
             }
-            const auto bytes = offsetof(SceneUniforms, Instances) + count * sizeof(InstanceData);
-            call.VertexUniforms = { std::as_bytes(std::span(&uniforms, 1)).first(bytes) };
             if (data.Table)
             {
-                const auto ranges = std::span(draws).first(used);
-                if (bounds.empty())
-                    data.Recorder.Draw(call, { indices, ranges });
-                else
+                host::render::InstanceBatch batch = { indices, data.Table, { header, version }, std::span(data.Instances).first(count) };
+                if (!bounds.empty())
                 {
-                    data.Recorder.Draw(call, { indices, ranges, &camera, bounds.first(count) });
+                    batch.Camera = &camera;
+                    batch.Bounds = bounds.first(count);
                     bounds = bounds.subspan(count);
                 }
+                data.Recorder.DrawInstances(state, batch);
             }
             sections = sections.subspan(count);
         }

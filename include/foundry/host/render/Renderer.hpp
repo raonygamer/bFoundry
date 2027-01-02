@@ -47,6 +47,29 @@ namespace foundry::host::render
     /// The vector holds PaperWhite, Peak, a highlight flag of zero or one, and padding.
     constexpr std::uint32_t HDROutputConstants = 1;
 
+    /// Geometry and one shader-defined uint4 record for an indexed instance.
+    struct IndexedInstance
+    {
+        std::uint32_t Count;               ///< Number of indices.
+        std::uint32_t FirstIndex;          ///< First element of the index buffer.
+        std::int32_t VertexOffset;         ///< Signed vertex base.
+        std::array<std::uint32_t, 4> Data; ///< Vertex constants indexed by instance number.
+    };
+
+    /// Ordered inputs for playback-side instance packing.
+    struct InstanceBatch
+    {
+        static constexpr std::size_t Capacity = 512;     ///< Maximum records in one vertex block.
+        static constexpr std::size_t HeaderLimit = 8192; ///< Remaining bytes of a portable 16 KiB block.
+
+        BufferHandle Indices;                       ///< Persistent index buffer.
+        BufferHandle Storage;                       ///< Vertex storage table.
+        UniformData Header;                         ///< Shared vertex constants preceding the uint4 array.
+        std::span<const IndexedInstance> Instances; ///< Borrowed through DrawInstances.
+        const Frustum* Camera = nullptr;            ///< Optional world-space visibility planes.
+        std::span<const DrawBounds> Bounds = {};    ///< One sphere per instance when Camera is supplied.
+    };
+
     /// Records frames and passes and dispatches them to the selected backend in order.
     ///
     /// Threaded playback owns snapshots of transient inputs. TryBeginFrame bounds the recording lead
@@ -251,6 +274,13 @@ namespace foundry::host::render
         /// @note The caller may reuse spans on return. All sections share one attachment snapshot.
         ///       Split a batch wherever a section needs to sample the result of an earlier section.
         void Draw(const DrawCall& call, const IndexedBatch& indexed = {});
+
+        /// Pack instance uniforms and coalesce contiguous identical geometry on playback.
+        /// @param call Shared material and geometry state without vertex constants, storage or inline indices.
+        /// @param instances At most InstanceBatch::Capacity elements. The header is a whole number of
+        /// uint4 vectors within HeaderLimit. Its version identifies only the header, never the packed block.
+        /// @note Bounded instances retain individual visibility and draw order.
+        void DrawInstances(const DrawCall& call, const InstanceBatch& instances);
 
         /// Ends the pass and frame, optionally keeping the previous image visible.
         ///
@@ -496,6 +526,16 @@ namespace foundry::host::render
             IndexedBatch Indexed; ///< Ranges in this batch's byte arena, empty for a single draw.
         };
 
+        /// References one shared state and compact inputs for playback-side expansion.
+        struct InstanceCommand
+        {
+            std::size_t Index;                          ///< Shared state in Draws, including the vertex header.
+            BufferHandle Indices;                       ///< Persistent index storage.
+            std::span<const IndexedInstance> Instances; ///< Owned records in submission order.
+            const Frustum* Camera;                      ///< Optional snapshot of visibility planes.
+            std::span<const DrawBounds> Bounds;         ///< Spheres corresponding to the instance records.
+        };
+
         /// Closes a frame and applies its display choices.
         struct PresentCommand
         {
@@ -515,15 +555,16 @@ namespace foundry::host::render
         };
 
         /// One operation in the ordered stream from recording to playback.
-        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, SceneInfo, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand, MarkCommand>;
+        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, SceneInfo, ClearCommand, DrawCommand, InstanceCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand, MarkCommand>;
 
         /// Unit of work transferred to the render thread with storage retained for reuse.
         struct Batch
         {
-            std::vector<Command> Commands; ///< Operations in recording order.
-            std::vector<DrawCall> Draws;   ///< Draw inputs stored outside the command variant to keep it small.
-            support::ByteArena Bytes;      ///< Arena backing transient data referenced by the batch.
-            std::uint32_t Presents = 0;    ///< Number of frame boundaries charged to playback until this batch completes.
+            std::vector<Command> Commands;                           ///< Operations in recording order.
+            std::vector<DrawCall> Draws;                             ///< Draw inputs stored outside the command variant to keep it small.
+            std::array<IndexedDraw, InstanceBatch::Capacity> Ranges; ///< Playback scratch shared by all instance commands.
+            support::ByteArena Bytes;                                ///< Arena backing transient data referenced by the batch.
+            std::uint32_t Presents = 0;                              ///< Number of frame boundaries charged to playback until this batch completes.
         };
 
         /// State of the frame being executed, independent of recording progress.
@@ -593,6 +634,16 @@ namespace foundry::host::render
         /// @param queued Batch owning the command data and referenced bytes.
         /// @param command Operation to process.
         void Execute(Batch& queued, const Command& command);
+        /// @param call Select attachment format and motion variants for the recording pass.
+        void Resolve(DrawCall& call) const;
+        /// @param call Material and geometry borrowed until this snapshot returns.
+        /// @param vertex Vertex block or shared instance header.
+        /// @return Mutable draw in the recording batch.
+        DrawCall& Snapshot(const DrawCall& call, UniformData vertex);
+        /// @param queued Owner of the index range scratch.
+        /// @param call Resolved state whose header is extended for the duration of the draw.
+        /// @param command Ordered records and optional bounds.
+        void PlayInstances(Batch& queued, DrawCall& call, const InstanceCommand& command);
         /// Sends a draw to the backend if a playback pass is open.
         ///
         /// @param call Inputs kept alive through the draw.

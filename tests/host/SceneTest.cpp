@@ -17,6 +17,7 @@ namespace foundry::host::tests
         {
             graphics::Projection Previous;                 ///< Previous view projection read by the shader.
             std::vector<graphics::InstanceData> Instances; ///< Addressed prefix of the uniform block.
+            std::vector<render::DrawBounds> Bounds;        ///< Copied visibility inputs.
             std::vector<render::IndexedDraw> Draws;        ///< Consecutive sections as issued.
         };
 
@@ -65,6 +66,7 @@ namespace foundry::host::tests
                 snapshot.Instances.resize(refs.size() / sizeof(graphics::InstanceData));
                 std::memcpy(snapshot.Instances.data(), refs.data(), snapshot.Instances.size() * sizeof(graphics::InstanceData));
                 snapshot.Draws.assign(indexed.Ranges.begin(), indexed.Ranges.end());
+                snapshot.Bounds.assign(indexed.Bounds.begin(), indexed.Bounds.end());
             }
         };
 
@@ -170,6 +172,51 @@ namespace foundry::host::tests
             scene.EndFrame();
             RUNNER_CHECK(log->Sizes.at(0) == 16 * sizeof(Affine));
             RUNNER_CHECK(log->Uploads.size() == 1 && log->Uploads.at(0).size() == 1);
+        });
+
+        /// Playback must take no references to provider scratch, even when page and camera boundaries overlap.
+        const TestCase InstancePacking("Playback assembles per-view constants and preserves bounded section identity", []
+        {
+            using namespace graphics;
+            for (bool threaded : { false, true })
+            {
+                auto backend = std::make_unique<SceneRecorder>();
+                const auto* log = backend.get();
+                render::Renderer renderer(std::move(backend), threaded);
+                Scene scene(renderer, 4);
+                Provider provider(scene);
+                const auto a = provider.Spawn({}).value();
+                const auto b = provider.Spawn({}).value();
+                View views[] = { { 1, { 64, 64 } }, { 2, { 32, 32 } } };
+                views[1].Clip[12] = 7.f;
+                std::vector<Section> sections(513, { a, 6, 2, -1 });
+                std::vector<render::DrawBounds> spheres(513);
+                spheres.front().Radius = 3.f;
+                spheres.back().Radius = 5.f;
+                RUNNER_CHECK(scene.Seal(views, false));
+                renderer.BeginPass({ 1 }, {}, { 64, 64 }, false);
+                RUNNER_CHECK(provider.Draw(1, {}, { 1 }, sections, spheres));
+                spheres.clear();
+                sections.assign(3, { b, 3 });
+                RUNNER_CHECK(provider.Draw(0, {}, { 1 }, sections));
+                sections[0].Object = a;
+                RUNNER_CHECK(provider.Draw(0, {}, { 1 }, sections));
+                scene.EndFrame();
+                RUNNER_CHECK(provider.Destroy(a) && provider.Destroy(b));
+                renderer.Present({ 1 }, { 64, 64 }, render::Format::BGRA8);
+                renderer.Finish();
+                RUNNER_CHECK(log->Batches.size() == 4);
+                const auto& first = log->Batches.at(0);
+                const auto& next = log->Batches.at(1);
+                RUNNER_CHECK(first.Draws.size() == 512 && first.Draws.back().FirstInstance == 511);
+                RUNNER_CHECK(first.Bounds.size() == 512 && first.Bounds.front().Radius == 3.f);
+                RUNNER_CHECK(next.Bounds.size() == 1 && next.Bounds.front().Radius == 5.f);
+                RUNNER_CHECK(next.Draws.front().FirstInstance == 0 && next.Draws.front().VertexOffset == -1);
+                RUNNER_CHECK(next.Previous[12] == 7.f && log->Batches.at(2).Previous[12] == 0.f);
+                RUNNER_CHECK(log->Batches.at(2).Instances.front().Current == b.Slot);
+                RUNNER_CHECK(log->Batches.back().Instances.front().Current == a.Slot);
+                RUNNER_CHECK(log->Batches.back().Draws.size() == 1 && log->Batches.back().Draws.front().InstanceCount == 3);
+            }
         });
 
         /// Validate ownership across unload and slot reuse, including a rejected list beyond a page boundary.

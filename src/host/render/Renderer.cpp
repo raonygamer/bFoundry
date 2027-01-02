@@ -4,6 +4,7 @@
 #include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <type_traits>
 #include <utility>
 
@@ -343,6 +344,40 @@ namespace foundry::host::render
         }
     }
 
+    void Renderer::Resolve(DrawCall& draw) const
+    {
+        if (pass->ColorFormat != Format::Unknown)
+            draw.Pipeline.ColorFormat = pass->ColorFormat;
+        if (pass->Velocity && draw.Velocity.Fragment)
+        {
+            if (draw.Velocity.Vertex)
+                draw.Pipeline.VertexShader = draw.Velocity.Vertex;
+            draw.Pipeline.FragmentShader = draw.Velocity.Fragment;
+            draw.Pipeline.WriteVelocity = true;
+        }
+    }
+
+    DrawCall& Renderer::Snapshot(const DrawCall& call, UniformData vertex)
+    {
+        // Snapshot borrowed ranges before the producer reuses its storage.
+        DrawCall& recorded = batch->Draws.emplace_back(call);
+        Resolve(recorded);
+        for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
+        {
+            if (call.VertexBuffers[i].Buffer || call.Vertices[i].empty())
+                recorded.Vertices[i] = {};
+            else
+                recorded.Vertices[i] = Copy(call.Vertices[i]);
+        }
+        recorded.Indices = Copy(call.Indices);
+        recorded.VertexUniforms = Copy(vertex, vertexVersion, vertexBytes);
+        recorded.FragmentUniforms = Copy(call.FragmentUniforms, fragmentVersion, fragmentBytes);
+        const bool fallback = call.Fallback.VertexShader && call.Fallback.FragmentShader;
+        recorded.FallbackVertexData = fallback ? Copy(call.FallbackVertexData) : std::span<const std::byte>{};
+        recorded.FallbackFragmentData = fallback ? Copy(call.FallbackFragmentData) : std::span<const std::byte>{};
+        return recorded;
+    }
+
     void Renderer::Draw(const DrawCall& call, const IndexedBatch& indexed)
     {
         if (!pass)
@@ -360,46 +395,19 @@ namespace foundry::host::render
         }
         const auto format = pass->ColorFormat;
         const bool motion = pass->Velocity && call.Velocity.Fragment;
-        const auto resolve = [&](DrawCall& draw)
-        {
-            if (format != Format::Unknown)
-                draw.Pipeline.ColorFormat = format;
-            if (motion)
-            {
-                if (draw.Velocity.Vertex)
-                    draw.Pipeline.VertexShader = draw.Velocity.Vertex;
-                draw.Pipeline.FragmentShader = draw.Velocity.Fragment;
-                draw.Pipeline.WriteVelocity = true;
-            }
-        };
         if (!threaded)
         {
             if (motion || (format != Format::Unknown && call.Pipeline.ColorFormat != format))
             {
                 auto resolved = call;
-                resolve(resolved);
+                Resolve(resolved);
                 Play(resolved, indexed);
                 return;
             }
             Play(call, indexed);
             return;
         }
-        // Snapshot borrowed ranges before the producer reuses its storage.
-        DrawCall& recorded = batch->Draws.emplace_back(call);
-        resolve(recorded);
-        for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
-        {
-            if (call.VertexBuffers[i].Buffer || call.Vertices[i].empty())
-                recorded.Vertices[i] = {};
-            else
-                recorded.Vertices[i] = Copy(call.Vertices[i]);
-        }
-        recorded.Indices = Copy(call.Indices);
-        recorded.VertexUniforms = Copy(call.VertexUniforms, vertexVersion, vertexBytes);
-        recorded.FragmentUniforms = Copy(call.FragmentUniforms, fragmentVersion, fragmentBytes);
-        const bool fallback = call.Fallback.VertexShader && call.Fallback.FragmentShader;
-        recorded.FallbackVertexData = fallback ? Copy(call.FallbackVertexData) : std::span<const std::byte>{};
-        recorded.FallbackFragmentData = fallback ? Copy(call.FallbackFragmentData) : std::span<const std::byte>{};
+        Snapshot(call, call.VertexUniforms);
         IndexedBatch sections = indexed;
         if (sections.Buffer)
         {
@@ -414,6 +422,38 @@ namespace foundry::host::render
             }
         }
         Emplace<DrawCommand>(batch->Draws.size() - 1, sections);
+    }
+
+    void Renderer::DrawInstances(const DrawCall& call, const InstanceBatch& instances)
+    {
+        if (!pass || !instances.Storage || !instances.Indices || !GetCapabilities().Buffers || !GetCapabilities().MaxVertexStorageBytes ||
+            !call.Indices.empty() || call.VertexStorage || !call.VertexUniforms.Bytes.empty() ||
+            instances.Instances.empty() || instances.Instances.size() > InstanceBatch::Capacity ||
+            instances.Header.Bytes.size() > InstanceBatch::HeaderLimit || instances.Header.Bytes.size() % 16 ||
+            (instances.Camera ? instances.Bounds.size() != instances.Instances.size() : !instances.Bounds.empty()))
+            return;
+        if (!threaded)
+        {
+            auto draw = call;
+            Resolve(draw);
+            draw.VertexStorage = instances.Storage;
+            draw.VertexUniforms = instances.Header;
+            PlayInstances(*batch, draw, { 0, instances.Indices, instances.Instances, instances.Camera, instances.Bounds });
+            return;
+        }
+
+        auto& draw = Snapshot(call, instances.Header);
+        draw.VertexStorage = instances.Storage;
+        const auto bytes = Copy(std::as_bytes(instances.Instances));
+        InstanceCommand command = { batch->Draws.size() - 1, instances.Indices, { reinterpret_cast<const IndexedInstance*>(bytes.data()), instances.Instances.size() }, nullptr, {} };
+        if (instances.Camera)
+        {
+            const auto camera = Copy(std::as_bytes(std::span(instances.Camera, 1)));
+            command.Camera = reinterpret_cast<const Frustum*>(camera.data());
+            const auto bounds = Copy(std::as_bytes(instances.Bounds));
+            command.Bounds = { reinterpret_cast<const DrawBounds*>(bounds.data()), instances.Bounds.size() };
+        }
+        Emplace<InstanceCommand>(command);
     }
 
     void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown)
@@ -760,6 +800,40 @@ namespace foundry::host::render
         queued.Presents = 0;
     }
 
+    void Renderer::PlayInstances(Batch& queued, DrawCall& call, const InstanceCommand& command)
+    {
+        // The header can be shared across a view. Only playback assembles the shader block.
+        const auto header = call.VertexUniforms;
+        std::array<std::byte, InstanceBatch::HeaderLimit + InstanceBatch::Capacity * sizeof(IndexedInstance::Data)> block;
+        auto* cursor = block.data();
+        if (!header.Bytes.empty())
+        {
+            std::memcpy(cursor, header.Bytes.data(), header.Bytes.size());
+            cursor += header.Bytes.size();
+        }
+        auto& ranges = queued.Ranges;
+        std::size_t used = 0;
+        for (std::uint32_t i = 0; i < command.Instances.size(); ++i)
+        {
+            const auto& instance = command.Instances[i];
+            std::memcpy(cursor, instance.Data.data(), sizeof(instance.Data));
+            cursor += sizeof(instance.Data);
+            if (used && !command.Camera)
+            {
+                auto& last = ranges[used - 1];
+                if (last.FirstIndex == instance.FirstIndex && last.Count == instance.Count && last.VertexOffset == instance.VertexOffset)
+                {
+                    ++last.InstanceCount;
+                    continue;
+                }
+            }
+            ranges[used++] = { instance.Count, 1, instance.FirstIndex, instance.VertexOffset, i };
+        }
+        call.VertexUniforms = { std::span(block.data(), cursor) };
+        Play(call, { command.Indices, std::span(ranges).first(used), command.Camera, command.Bounds });
+        call.VertexUniforms = header;
+    }
+
     void Renderer::Play(const DrawCall& call, const IndexedBatch& indexed)
     {
         if (playback.Pass)
@@ -885,6 +959,10 @@ namespace foundry::host::render
                        [&](const DrawCommand& c)
         {
             Play(queued.Draws[c.Index], c.Indexed);
+        },
+                       [&](const InstanceCommand& c)
+        {
+            PlayInstances(queued, queued.Draws[c.Index], c);
         },
                        [&](const PresentCommand& c)
         {

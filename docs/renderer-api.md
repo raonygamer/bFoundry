@@ -64,6 +64,12 @@ In a USA Treneska run at 384 × 216, an external producer observed the weapon be
 
 The renderer advances mesh and image residency on admission of a scene, including pictures with empty display lists. A gap in scene pictures also releases the reflection and emission attachments and temporal glow history. The interface can retire unused images independently during a long run of menus. Resource owners queue destruction after the last command using each handle.
 
+### Instance recording
+
+BLACK and mod producers use [Provider::Draw](../src/graphics/Scene.cpp). The scene validates the complete section list and resolves instance ownership and motion history while the provider is live. A sealed view supplies a versioned 128-byte projection pair. The recorder shares this header between adjacent batches for the same view. Each ordered record carries three 32-bit geometry fields and four shader words, totalling 28 bytes.
+
+[Renderer::DrawInstances](../src/host/render/Renderer.cpp) snapshots the records, state and optional visibility inputs before returning. Playback appends the shader words to the header and builds the indexed ranges in reusable batch scratch. Each new packed block is unversioned because two draws can share a header and have different instance data. Equal geometry merges only across adjacent instances without per-instance bounds. Synchronous mode performs the same packing inline. Guest addresses and provider callbacks stay on the recording side.
+
 ### Indexed visibility
 
 Mod ABI 90 adds optional [bounds](../include/foundry/host/render/DrawTypes.hpp) to indexed batches. Rebuild modules against this SDK. For a list whose visibility is already known, omit bounds. BLACK uses this path for its existing visible lists. Otherwise pass one world-space sphere per section to [Provider::Draw](../include/foundry/graphics/Scene.hpp). Include animation and displacement in the radius. A negative radius keeps a range unconditionally. The shared scene builds inward-facing planes from the sealed projection. The lower-level recorder also accepts a caller-supplied frustum. It snapshots the planes and bounds alongside the ranges for threaded playback.
@@ -324,7 +330,7 @@ The table participates in descriptor caching. Replacing bytes between draws orde
 
 1. Create instances with `Provider::Spawn`. Each consumes a contiguous world matrix followed by its joint matrices. Use `Update` only for changed poses. Recreate the instance if its joint count changes.
 2. Call `Scene::Seal` once with stable camera slots. It uploads adjacent dirty poses together. With history enabled it keeps two banks, switching each changed pose independently. Static objects keep their bank. A change in history demand rebuilds the table. If the two-bank table exceeds device limits, retry without history.
-3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
+3. Inside a pass call `Provider::Draw` for each run sharing state and bindings. Consecutive equal sections without individual bounds become instances. Runs over 512 references split in order. Each page carries two projections and a 16-byte reference per section. The vertex shader uses `FoundryObject()` to read the reference and `FoundryPosition` to transform rigid or skinned geometry. For velocity, use both matrix indices and projections. Check `History` before using the previous result.
 4. Call `Scene::EndFrame` after the last view. Release an instance with `Destroy` during editing. Destroying a provider withdraws all its remaining instances while previously recorded draws retain their snapshots.
 
 ### Motion vectors
@@ -750,6 +756,19 @@ At `c73e64b2` the same observer sampled 108,871 published pictures across Trenes
 | Veblensk | On | 1,816 | 1,135 | 0.548 | 0.216 | 0.015 | 0.004 | 0.784 | 0.323 |
 
 Times are milliseconds per picture. CPU time sums scheduler runtime over the sampled intervals, divided by published pictures. All CPU includes all 23 process threads. The other 19 threads together used under 0.001 ms per picture in each case. CPU threads and GPU work overlap. Title CPU includes game logic. The title occupied about 99% of one core in Treneska. Veblensk combat varies enough to mask the cost of motion in FPS even though the GPU interval increased by 0.011 ms.
+
+#### Playback-side instance packing
+
+The same 384 × 216 observer compared the combined schedules at `c963e469` with packing moved to playback. All 109,022 pictures in the second sample were published. The figures below are milliseconds per published picture except FPS. Title submission and playback are overlapping intervals. Worker CPU measures scheduled CPU time, excluding waits.
+
+| Scene | Motion | FPS before → after | Submission before → after | Playback before → after | Worker CPU before → after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Treneska | Off | 2,768 → 2,819 | 0.145 → 0.139 | 0.291 → 0.293 | 0.272 → 0.274 |
+| Treneska | On | 2,679 → 2,718 | 0.150 → 0.146 | 0.301 → 0.301 | 0.280 → 0.281 |
+| Veblensk | Off | 1,671 → 1,731 | 0.092 → 0.090 | 0.246 → 0.243 | 0.226 → 0.222 |
+| Veblensk | On | 1,781 → 1,806 | 0.091 → 0.090 | 0.249 → 0.245 | 0.229 → 0.224 |
+
+Submission fell in all four comparisons. Treneska playback CPU rose slightly and the title still occupied approximately one core. At this camera the motion-off 1% low fell from 1,536 to 1,517 FPS. The runs were sequential and Veblensk combat was variable. Differences this small need repeated measurements before attributing them to one change.
 
 ### Acceptance criteria
 
