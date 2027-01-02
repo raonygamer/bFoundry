@@ -135,6 +135,27 @@ namespace foundry::display
                 Watch.Attach(*session.Runner.Machine);
         }
 
+        /// @param code Executable containing the inlined interface submissions.
+        void BindInterfaceEnds(const game::CodeSearch& code)
+        {
+            // These nonempty branches inline Batch2D::Flush immediately before Draw2D::End.
+            // The native End already consumes the complete queue under the recording lock.
+            // Resume on the call so every end hook observes the same batch and state.
+            constexpr std::string_view Flush = "F6 05 ? ? ? ? 10 75 11 B9 08 00 00 00 BE ? ? ? ? BF ? ? ? ? F3 A5 6A 08 BA ? ? ? ? B9 BE 00 00 00 E8";
+            constexpr std::array Sites = {
+                game::CodeSite{ 0x000DA92B, Flush }, game::CodeSite{ 0x000DA986, "E8 ? ? ? ? 89 1D ? ? ? ? E8 ? ? ? ? 8B 4C 24 30" },
+                game::CodeSite{ 0x0020A06C, Flush }, game::CodeSite{ 0x0020A0C1, "E8 ? ? ? ? C7 05 ? ? ? ? 00 00 00 00 E8 ? ? ? ? 8B 0D" },
+                game::CodeSite{ 0x0020B30E, Flush }, game::CodeSite{ 0x0020B363, "E8 ? ? ? ? C7 05 ? ? ? ? 00 00 00 00 E8 ? ? ? ? 5F 5E 5B" }
+            };
+            if (!game::Present(code, "inline interface batches", Sites))
+                return;
+            for (std::size_t i = 0; i < Sites.size(); i += 2)
+                Hooks.HookInstruction(Sites[i].Address, [resume = Sites[i + 1].Address](bjit::hook::InstructionContext& context)
+                {
+                    context.ContinueAt(resume);
+                });
+        }
+
         /// @param device Frame recorder synchronized with presentation.
         /// @return Whether the environment and transient layers are bound.
         bool BindTint(host::d3d::Direct3D& device)
@@ -796,6 +817,8 @@ namespace foundry::display
         data.Interface.SetShaders(vertex("Interface.vert.spv"), fragment("Interface.frag.spv"));
         if (!data.Interface.Install(data.Hooks, *session.Direct3D))
             Logger::Warn("graphics: interface batches unavailable");
+        else
+            data.BindInterfaceEnds(game::CodeSearch(*session.Runner.Machine));
         data.Blur.SetShaders(vertex("CameraBlur.vert.spv"), fragment("CameraReduce.frag.spv"), fragment("CameraComposite.frag.spv"));
         data.Glow.SetShaders(fragment("GlowBlur.frag.spv"), fragment("GlowScale.frag.spv"));
         const bool mirrored = data.BindWater(session);
