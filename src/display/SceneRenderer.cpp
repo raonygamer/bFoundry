@@ -329,6 +329,7 @@ namespace foundry::display
         std::array<float, 3> Eye = {};                                                  ///< World-space camera captured with the active draw list.
         render::DrawCall Surface;                                                       ///< Rigid lit mesh.
         std::array<graphics::Affine, std::numeric_limits<std::int8_t>::max()> Matrices; ///< Reused scratch space for one signed-byte joint count.
+        render::DrawCall Gloss;                                                         ///< Lightmapped geometry with a projected highlight.
         render::DrawCall World;                                                         ///< Pipeline for lightmapped world geometry.
         std::unordered_map<bjit::guest::Address, Geometry> Strips;                      ///< Geometry keyed by the strip record across resorting.
         /// BLACK's seven lists in initialization order. The main glow pass consumes list three
@@ -818,7 +819,7 @@ namespace foundry::display
             Recorder.DestroyShader(Muzzle.Pipeline.VertexShader);
             Recorder.DestroyShader(Character.Pipeline.VertexShader);
             Recorder.DestroyShader(TintShader);
-            for (const auto* draw : { &WeaponDraw, &Water, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
+            for (const auto* draw : { &WeaponDraw, &Water, &Gloss, &World, &Color, &Surface, &Volume, &Ground, &Sky, &Shadows, &Decals, &Glass, &Tracers, &Particles, &Sparks })
             {
                 Recorder.DestroyShader(draw->Pipeline.VertexShader);
                 Recorder.DestroyShader(draw->Pipeline.FragmentShader);
@@ -847,6 +848,8 @@ namespace foundry::display
                 return &Surface;
             case 4:
                 return &Reflective;
+            case 8:
+                return &Gloss;
             case 10:
                 return &Volume;
             default:
@@ -876,7 +879,7 @@ namespace foundry::display
                     if (!entry.Parameters)
                         return;
                 }
-                else if (kind == 1)
+                else if (kind == 1 || kind == 8)
                 {
                     const auto& material = *reinterpret_cast<const black::WorldMaterial*>(entry.Material.Get());
                     base = Images.Bind(material.Base);
@@ -1051,6 +1054,7 @@ namespace foundry::display
         setup(data.WeaponDraw, vertex("Skin.vert.spv"), fragment("Reflect.frag.spv"));
         setup(data.Reflective, vertex("Reflect.vert.spv"), data.WeaponDraw.Pipeline.FragmentShader);
         setup(data.Water, vertex("Water.vert.spv"), fragment("Water.frag.spv"));
+        setup(data.Gloss, vertex("Gloss.vert.spv"), fragment("Gloss.frag.spv"));
         setup(data.World, vertex("World.vert.spv"), fragment("World.frag.spv"));
         setup(data.Color, vertex("Color.vert.spv"), fragment("Color.frag.spv"));
         setup(data.Volume, vertex("LightVolume.vert.spv"), fragment("LightVolume.frag.spv"));
@@ -1104,6 +1108,14 @@ namespace foundry::display
         layout.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(WorldVertex, Position) };
         layout.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, UV) };
         layout.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(WorldVertex, LightUV) };
+        using black::GlossVertex;
+        auto& gloss = data.Gloss.Pipeline;
+        gloss.BindingCount = 1;
+        gloss.Bindings[0].Stride = sizeof(GlossVertex);
+        gloss.AttributeCount = 3;
+        gloss.Attributes[0] = { 0, 0, { VertexComponent::Float32, 3 }, offsetof(GlossVertex, Position) };
+        gloss.Attributes[1] = { 1, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, UV) };
+        gloss.Attributes[2] = { 2, 0, { VertexComponent::Float32, 2 }, offsetof(GlossVertex, LightUV) };
         using black::SurfaceVertex;
         for (auto* pipeline : { &data.Color.Pipeline, &data.Surface.Pipeline, &data.Reflective.Pipeline })
         {
@@ -1519,6 +1531,14 @@ namespace foundry::display
         const auto bytes = std::as_bytes(std::span(&stationary, 1));
         const render::UniformData world = { bytes, host::support::HashContents(bytes.data(), bytes.size()) };
         WorldParameters moving = stationary;
+
+        struct GlossParameters
+        {
+            graphics::LinearFog Fog;  ///< Same atmosphere as the diffuse world program.
+            std::array<float, 3> Eye; ///< World-space camera origin.
+        };
+
+        const GlossParameters gloss = { view.Fog, data.Eye };
         const auto frame = black::GameTimer::Frame ? *black::GameTimer::Frame : 0u;
         std::size_t submitted = 0;
         for (const auto& item : data.Pending)
@@ -1531,6 +1551,14 @@ namespace foundry::display
             {
                 color.Cutoff = SurfaceCutoff(material.Flags);
                 draw.FragmentUniforms = { std::as_bytes(std::span(&color, 1)) };
+            }
+            else if (material.Kind == 8)
+            {
+                const auto& mapped = *item.Entry.Material.As<const black::GlossMaterial>();
+                auto& slot = draw.Textures[2];
+                slot = data.Images.Bind(mapped.Gloss);
+                slot.Sampler.U = slot.Sampler.V = render::AddressMode::ClampToEdge;
+                draw.FragmentUniforms = { std::as_bytes(std::span(&gloss, 1)) };
             }
             else if (material.Kind == 10)
             {

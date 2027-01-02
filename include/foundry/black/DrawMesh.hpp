@@ -100,7 +100,7 @@ namespace black
     /// Lightmapped world material. USA 0x171533 and 0x17153D select the base and light map.
     struct WorldMaterial
     {
-        DrawMaterial Header;               ///< Kind one.
+        DrawMaterial Header;               ///< Kind one or the prefix of kind eight.
         GPointer<const DrawTexture> Light; ///< Secondary indexed lighting texture.
         GPointer<const DrawTexture> Base;  ///< Repeating surface detail.
     };
@@ -125,6 +125,26 @@ namespace black
     };
 
     static_assert(sizeof(WorldVertex) == 28 && offsetof(WorldVertex, UV) == 12 && offsetof(WorldVertex, LightUV) == 20);
+
+    /// Material eight at USA 0x171459, extending the lightmapped pair by a projected highlight.
+    struct GlossMaterial
+    {
+        WorldMaterial World;               ///< Lighting and diffuse image in slots one and zero.
+        GPointer<const DrawTexture> Gloss; ///< Clamped highlight map in slot two.
+    };
+
+    /// Declaration at USA 0x289DB4. The program reads positions and both texture coordinate sets.
+    struct GlossVertex
+    {
+        std::array<float, 3> Position; ///< Local position.
+        std::uint32_t Normal;          ///< Packed normal, unused by the projection.
+        std::uint32_t Tint;            ///< Vertex colour, unused by the final combiner.
+        std::array<float, 2> UV;       ///< Base image.
+        std::array<float, 2> LightUV;  ///< Lighting image.
+    };
+
+    static_assert(offsetof(GlossMaterial, Gloss) == 12 && sizeof(GlossMaterial) == 16);
+    static_assert(offsetof(GlossVertex, UV) == 20 && offsetof(GlossVertex, LightUV) == 28 && sizeof(GlossVertex) == 36);
 
     /// Character and first-person skin data for material kinds five and seven.
     /// @note USA 0x171969 uses the same palette routine for characters, with the declaration

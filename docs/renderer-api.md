@@ -263,6 +263,10 @@ The main list at USA 0x1EE94B goes through `graphics::World`. It shares the titl
 
 All 206 kind-one strips at the Veblensk test position were stationary. A local 256 × 256 Vulkan comparison used a moving two-axis gradient and an independent fixed light map. All 65,536 pixels matched the CPU reference in each playback mode across eight stationary and moving bands. The [host test](../tests/host/SkinningTest.cpp) checks all 256 signed rates including counter values on both sides of the high bit.
 
+Material eight at USA 0x171350 uses the 36-byte [GlossVertex](../include/foundry/black/DrawMesh.hpp) layout at 0x289DB4. [Gloss.vert](../assets/shaders/Gloss.vert) projects the local view direction and attenuates the highlight with distance before interpolation, following the program at 0x2A8398. [Gloss.frag](../assets/shaders/Gloss.frag) uses base alpha to mask the third, clamped image and adds the highlight to the diffuse result before fog.
+
+A local 256 × 256 Vulkan test compared 64 patches with varying base and light map alpha against a CPU projection and blend. Maximum channel error was under one 8-bit step in all four runs at distances two and ten with synchronous and worker playback. The first opaque submission grew from 364 to 372 meshes in Vratska Dockyard and from 309 to 326 in Naszran Foundry.
+
 The list at USA 0x1EE9A5 uses `graphics::Translucent`. Its comparator at 0x156DA0 breaks ties on descending signed depth. The two world views have independent transform handles. Both take the original packed 24-byte stream for [vertex colour](../assets/shaders/Color.vert) or [lit surfaces](../assets/shaders/Surface.vert). The material flags select depth writes, face rejection and alpha, additive or reverse subtractive blending. The colour and diffuse lighting shaders apply the cutout threshold to texture alpha. Each indexed image and palette pair remains independently resident, so a second draw can select a different palette in the same frame.
 
 [Surface lighting](../src/display/Surface.cpp) expands the nine signed coefficients from the title's lighting sample into a world-space quadratic. [Surface.frag](../assets/shaders/Surface.frag) evaluates it using the interpolated normal for materials two and five. This intentionally changes interpolation relative to vertex lighting.
@@ -552,9 +556,9 @@ A separate diagnostic run instrumented all three RenderWare draw wrappers (USA 0
 
 ### Uncapped 20% runs
 
-Linux USA, Ryzen 5 9600X, Radeon RX 7600 with RADV, Release with `-O1 -DNDEBUG`, 8-bit colour and dummy SDL audio. These measurements include the native water pass. The sampled renderer skipped material kind eight, which was present in Dockyard. The launch used `--uncapped`, VSync off, debug HTTP for placement, no instruction debugger and a private headless Gamescope display. At 1920 × 1080, `BeforeInterface` reported 384 × 216 and the presentation source was 1920 × 1080. At 800 × 600 these were 213 × 120 and 800 × 450.
+Linux USA, Ryzen 5 9600X, Radeon RX 7600 with RADV, Release with `-O1 -DNDEBUG`, 8-bit colour and dummy SDL audio. These measurements include the native water pass. The first series at `1700f148` skipped material kind eight, which was present in Dockyard. The launch used `--uncapped`, VSync off, debug HTTP for placement, no instruction debugger and a private headless Gamescope display. At 1920 × 1080, `BeforeInterface` reported 384 × 216 and the presentation source was 1920 × 1080. At 800 × 600 these were 213 × 120 and 800 × 450.
 
-An independent mod sampled the same scene boundaries as above, the title frame counter and recorder totals. A pass observer timestamped playback start, presentation and frame end in memory. Each window lasted eight seconds after a three-second warm-up for Veblensk or twelve seconds for the water levels. Veblensk used the position above. The other views used the first unit spawn. The rate counts completed backend presentations. The 1% low is the reciprocal of the mean of the slowest 1% of frame intervals. No sampled window had a skipped or repeated picture. These are short gameplay samples, independent of physical display refresh.
+An independent mod sampled the same scene boundaries as above, the title frame counter and recorder totals. A pass observer timestamped playback start, presentation and frame end in memory. Each window lasted eight seconds after a three-second warm-up for Veblensk or twelve seconds for other levels. Veblensk used the position above. The other views used the first unit spawn. The rate counts completed backend presentations. The 1% low is the reciprocal of the mean of the slowest 1% of frame intervals. No sampled window had a skipped or repeated picture. These are short gameplay samples, independent of physical display refresh.
 
 | Scene | Playback | FPS | 1% low | Title CPU ms/frame | Playback worker CPU ms/frame | Mean smoothed GPU ms |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -566,6 +570,24 @@ An independent mod sampled the same scene boundaries as above, the title frame c
 | Graznei Bridge | Worker | 2,137 | 932 | 0.464 | 0.242 | 0.291 |
 
 The other runs used a 1,000 Hz virtual refresh. CPU times are per-thread scheduled runtime from Linux `schedstat` divided by completed frames. They overlap each other and the GPU. In the first run the title thread consumed 99.1% of one core. Scene submission averaged 0.111 ms of elapsed time within that thread. The main event thread used 0.021 ms CPU per frame, SDL audio 0.007 ms and the remaining 19 threads combined 0.001 ms. Total CPU time was 0.907 ms per frame across 1.44 cores. The corresponding synchronous run used 0.992 ms per frame across 0.98 cores.
+
+#### With projected highlights
+
+The repeat covered all eight missions at 1920 × 1080 with a 1,000 Hz virtual display and the same placement and timing procedure. CPU columns measure scheduled time per completed frame. The p99 column measures the 99th percentile of elapsed intervals between backend presentations.
+
+| Scene | FPS | 1% low | p99 ms | Title CPU ms | Worker CPU ms | Total CPU ms | Mean smoothed GPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Veblensk | 1,568 | 722 | 1.031 | 0.630 | 0.250 | 0.910 | 0.320 |
+| Treneska Border Crossing | 2,568 | 1,087 | 0.688 | 0.377 | 0.295 | 0.694 | 0.344 |
+| Naszran Foundry | 1,962 | 791 | 0.867 | 0.502 | 0.270 | 0.796 | 0.319 |
+| Tivliz Asylum | 2,038 | 832 | 0.821 | 0.484 | 0.232 | 0.740 | 0.284 |
+| Naszran Town | 2,726 | 1,015 | 0.673 | 0.362 | 0.186 | 0.571 | 0.284 |
+| Vratska Dockyard | 1,980 | 831 | 0.873 | 0.499 | 0.312 | 0.835 | 0.359 |
+| Graznei Bridge | 2,095 | 955 | 0.852 | 0.473 | 0.241 | 0.736 | 0.292 |
+| Spetriniv Gulag | 2,944 | 1,148 | 0.587 | 0.335 | 0.196 | 0.553 | 0.262 |
+| Veblensk, synchronous | 1,011 | 653 | 1.337 | 0.955 | — | 0.982 | 0.325 |
+
+In Veblensk the worker run completed 12,560 frames in 8.010 seconds, 55% more frames per second than synchronous playback. Title scene submission took 0.105 ms on average. Worker playback averaged 0.278 ms of elapsed time including 0.080 ms from the presentation callback to frame end. Main thread, SDL audio and remaining CPU costs averaged 0.022, 0.007 and 0.001 ms per frame respectively. This measures the current scene coverage in short views. A full mission and visual parity with the original renderer remain unverified.
 
 ### Acceptance criteria
 
