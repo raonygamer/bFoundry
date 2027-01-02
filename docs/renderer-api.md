@@ -505,6 +505,25 @@ The asset library can serve additional types without depending on graphics. The 
 
 ## Performance and acceptance
 
+### Veblensk scene timing
+
+A Linux USA comparison at `429110b6` used the same Release binary (`-O1 -DNDEBUG`) with and without `--native-renderer`. Both paths used Vulkan on an RX 7600, `--gpu-threads=2`, 8-bit colour, an 800 × 600 headless display, 35% render scale, vsync off and a 30 FPS cap. Each process started with a fresh profile. The debugger placed the player in unit one at (-72.4, -3.698, 33.92) with heading -1.18, pitch zero, HUD and weapon enabled.
+
+An independent timing mod measured elapsed time on the title thread from USA 0x1EE836 to 0x1EEB49. It read the renderer's smoothed GPU timer at the end of that interval. Each sample window began one second after scenario readiness and lasted six seconds (180 scenes). Neither native window registered a skipped frame.
+
+| Run order | Title median (ms) | Title p95 (ms) | Title p99 (ms) | Median smoothed GPU time (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Stock 1 | 1.053 | 1.774 | 2.239 | 0.258 |
+| Native 1 | 0.350 | 0.490 | 0.656 | 0.200 |
+| Native 2 | 0.383 | 0.491 | 0.598 | 0.219 |
+| Stock 2 | 0.854 | 1.107 | 1.307 | 0.261 |
+
+The title interval covers scene submission. It excludes later interface work, presentation and asynchronous CPU playback. The GPU timer covers the frame and weights each new reading by one eighth. The two paths still differ in effect coverage. These measurements do not establish full-frame parity or uncapped throughput.
+
+A separate diagnostic run instrumented all three RenderWare draw wrappers (USA 0x2ABC0, 0x2ABE0 and 0x2AC00) and the corresponding indexed, sequential and inline XDK entries (0x269F10, 0x269E40 and 0x269C90). The stock control reached the indexed and inline pairs over 500 times each. No probe at these six sites fired during native startup through the title screen, Veblensk gameplay or automatic fire in Tivliz. Both mission runs crossed the scene start and end probes at least 501 times each. These probes measure draw entry coverage only. In this build the intro film quads reached the interface batch without a texture. Other sequences and inline command writers still require coverage.
+
+### Acceptance criteria
+
 Linux x86-64, GCC, branch base `af7a040`. At that revision [DrawCall](../include/foundry/host/render/DrawTypes.hpp) measures 1,256 bytes before payloads. The [threaded recorder](../src/host/render/Renderer.cpp) copies this record and the indices. [Vulkan playback](../src/host/render/vulkan/VulkanDraw.cpp) streams those indices again. Adding a scene API above that same per-draw path would leave the main copying costs intact.
 
 The proposed bulk command stores a range into prepared scene data. The common visible reference needs just two 32-bit indices, one instance and one section binding. Resolve generation checks before packing. The binding addresses a prepared mesh section and material including any overrides. Keep order in the array itself. Large tables can split into pages. Resolve one pipeline per compatible run. The recorder now has persistent index ranges and a direct indexed batch command. An indirect command remains to be implemented. Carry those through playback without expanding every item to a queued `DrawCall`.
